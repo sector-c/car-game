@@ -1,0 +1,120 @@
+using System;
+using Godot;
+
+namespace CarVisuals;
+
+/// <summary>
+/// Shows a carkit GLB and moves its wheels, lamps and detail levels. It holds no physics.
+/// The nose faces Godot's forward, -Z. The origin is on the ground, halfway between the axles.
+/// Wheels are numbered front left, front right, rear left, rear right.
+/// </summary>
+[GlobalClass]
+public partial class CarVisual : Node3D
+{
+    private static readonly string[] WheelNames = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" };
+
+    [Export] public PackedScene? Model { get; set; }
+
+    /// <summary>Distance in meters at which each level gives way to the next, then the distance where the car disappears. 0 means never.</summary>
+    [Export] public float[] LevelDistances { get; set; } = { 20f, 50f, 120f, 0f };
+
+    /// <summary>Radians, positive steers right.</summary>
+    public float SteerAngle { get; set; }
+    public bool HeadLampsOn { get; set; }
+    public bool BrakeLampsOn { get; set; }
+
+    private readonly Wheel[] _wheels = new Wheel[4];
+    private StandardMaterial3D? _head, _brake;
+    private bool _ready;
+
+    private sealed class Wheel
+    {
+        public required Node3D Hub;
+        public Vector3 Rest;
+        public Node3D[] Meshes = Array.Empty<Node3D>();
+        public Basis[] MeshBasis = Array.Empty<Basis>();
+        public float Travel, Rate, Angle;
+    }
+
+    /// <summary>travel is meters above the resting place, positive when compressed. spinRate is radians per second, positive forward.</summary>
+    public void SetWheel(int index, float travel, float spinRate)
+    {
+        if (!_ready) return;
+        _wheels[index].Travel = travel;
+        _wheels[index].Rate = spinRate;
+    }
+
+    public override void _Ready()
+    {
+        if (Model is null)
+        {
+            GD.PushError($"{Name}: set Model to an imported carkit GLB.");
+            return;
+        }
+        var car = Model.Instantiate<Node3D>();
+        car.RotateY(Mathf.Pi);          // glTF noses point to +Z, Godot's forward is -Z
+        AddChild(car);
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (car.FindChild(WheelNames[i], true, false) is not Node3D hub)
+            {
+                GD.PushError($"{Name}: the model has no {WheelNames[i]} node.");
+                return;
+            }
+            var wheel = _wheels[i] = new Wheel { Hub = hub, Rest = hub.Position };
+            int n = hub.GetChildCount();
+            wheel.Meshes = new Node3D[n];
+            wheel.MeshBasis = new Basis[n];
+            for (int k = 0; k < n; k++)
+            {
+                wheel.Meshes[k] = hub.GetChild<Node3D>(k);
+                wheel.MeshBasis[k] = wheel.Meshes[k].Basis;
+            }
+        }
+        foreach (var node in car.FindChildren("*", nameof(MeshInstance3D), true, false))
+            SetUpMesh((MeshInstance3D)node);
+        _ready = true;
+    }
+
+    private void SetUpMesh(MeshInstance3D mesh)
+    {
+        string name = mesh.Name;
+        int at = name.LastIndexOf("_lod", StringComparison.Ordinal);
+        if (at >= 0 && int.TryParse(name.AsSpan(at + 4), out int level))
+        {
+            float End(int k) => k < LevelDistances.Length ? LevelDistances[k] : 0f;
+            mesh.VisibilityRangeBegin = level == 0 ? 0f : End(level - 1);
+            mesh.VisibilityRangeEnd = End(level);
+        }
+        mesh.LodBias = 128f;             // the levels are hand built, so keep Godot from simplifying them further
+
+        // Each car gets its own lamp material. Otherwise one car braking would light up every car.
+        if (name.StartsWith("lamps_head", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _head ??= Own(mesh));
+        else if (name.StartsWith("lamps_brake", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _brake ??= Own(mesh));
+    }
+
+    private static StandardMaterial3D? Own(MeshInstance3D mesh)
+    {
+        var copy = mesh.Mesh.SurfaceGetMaterial(0)?.Duplicate() as StandardMaterial3D;
+        if (copy is not null) copy.EmissionEnabled = true;
+        return copy;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_ready) return;
+        for (int i = 0; i < 4; i++)
+        {
+            Wheel w = _wheels[i];
+            w.Angle = Mathf.PosMod(w.Angle + w.Rate * (float)delta, Mathf.Tau);
+            w.Hub.Position = w.Rest + new Vector3(0, w.Travel, 0);
+            w.Hub.Basis = new Basis(Vector3.Up, i < 2 ? -SteerAngle : 0f);
+            // The left wheels are the right model turned around, so spin in the hub's axes, not the mesh's own.
+            var spin = new Basis(Vector3.Right, w.Angle);
+            for (int k = 0; k < w.Meshes.Length; k++) w.Meshes[k].Basis = spin * w.MeshBasis[k];
+        }
+        if (_head is not null) _head.EmissionEnergyMultiplier = HeadLampsOn ? 3f : 0f;
+        if (_brake is not null) _brake.EmissionEnergyMultiplier = BrakeLampsOn ? 4f : 0f;
+    }
+}
