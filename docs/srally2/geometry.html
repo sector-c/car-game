@@ -3,38 +3,57 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Rally 2 • Geometry lab</title>
 <style>
-*{box-sizing:border-box}body{background:#10191d;color:#eff5f3;font:15px system-ui;margin:4vh auto;padding:0 4%;max-width:1250px}
+*{box-sizing:border-box}body{background:#10191d;color:#eff5f3;font:15px system-ui;margin:3vh auto;padding:0 4%;max-width:1400px}
 h1{font:700 clamp(26px,4vw,44px) system-ui;letter-spacing:-.045em;margin:.2em 0}
 small,output{font:13px monospace;color:#9de9cd}p{color:#b7c7cc;line-height:1.5}
-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
-button,select,::file-selector-button{font:inherit;border:1px solid #48606a;color:white;background:#1c3037;padding:9px;border-radius:6px;cursor:pointer}
+nav{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:12px 0}
+label{white-space:nowrap}label input[type=range]{vertical-align:middle;width:110px}
+button,select,input[type=number],::file-selector-button{font:inherit;border:1px solid #48606a;color:white;background:#1c3037;padding:7px 9px;border-radius:6px;cursor:pointer}
 button:hover,select:hover{border-color:#98f5d1}input{accent-color:#91e1cf}
-canvas{display:block;width:100%;height:55vh;min-height:280px;cursor:grab;touch-action:none;background:radial-gradient(#1c333c,#10191d);border:1px solid #34505a;border-radius:12px}
+#view{display:block;width:100%;height:60vh;min-height:280px;cursor:grab;touch-action:none;border:1px solid #34505a;border-radius:12px}
+#sheets{overflow:auto;max-height:75vh;border:1px solid #34505a;border-radius:12px}#sheets canvas{display:block;image-rendering:pixelated;background:#000}
+[hidden]{display:none!important}
 </style>
-<small>MODEL 3 &nbsp; / &nbsp; SEGA RALLY 2 &nbsp; / &nbsp; 20632–20635</small>
+<small>MODEL 3 &nbsp; / &nbsp; SEGA RALLY 2</small>
 <h1>Geometry lab</h1>
-<p>Open your arcade ROM set to inspect its polygon records. The ZIP stays on this device.</p>
-<nav><input id="file" type="file" accept=".zip"><output id="status">Waiting for srally2.zip</output></nav>
+<p>Open your arcade ROM set to inspect its polygon records, textures and vehicle assemblies. The ZIP stays on this device.</p>
+<nav><input id="file" type="file" accept=".zip" aria-label="ROM set"><output id="status">Waiting for srally2.zip</output></nav>
 <main hidden>
 <nav><select id="car" aria-label="Car"></select>
-<select id="level" aria-label="Body variant"><option value="0">Primary body</option><option value="24">Alternate body</option><option value="56">Third body</option><option value="60">Simplified body</option><option value="68">Smallest variant</option></select>
-<label>Record <input id="id" type="number" min="0" max="2715" style="width:72px"></label>
-<label><input id="wheels" type="checkbox" checked> Wheels</label>
-<label><input id="glass" type="checkbox" checked> Cabin</label>
+<select id="body" aria-label="Body variant"><option value="0">Player, primary</option><option value="24">Player, reduced</option><option value="56">Rival, level 0</option><option value="60">Rival, level 1 and 2</option><option value="68">Rival, level 3</option></select>
+<select id="mode" aria-label="Shading"><option value="0">Textured</option><option value="1">Untextured</option><option value="2">Part colors</option><option value="3">Normals</option></select>
+<label><input id="wire" type="checkbox"> Wireframe</label>
+<label>Record <input id="id" type="number" min="0" max="2932" style="width:80px"></label>
 <button id="assemble">Reassemble</button>
-<label><input id="wire" type="checkbox"> Wireframe</label></nav>
-<canvas></canvas>
-<nav><button id="reset">3/4 view</button><button id="side">Side</button><button id="top">Top</button><button id="front">Front</button><label>Zoom <input id="zoom" type="range" min="0.4" max="4" value="1" step=".05"></label></nav>
+<select id="set" aria-label="Course textures"></select>
+<button id="showsheets">Texture memory</button></nav>
+<nav id="parts"></nav>
+<nav id="motion">
+<label>Steer <input id="steer" type="range" min="-0.9" max="0.9" value="0" step=".01"></label>
+<label>Wheel spin <input id="spin" type="range" min="0" max="6.283" value="0" step=".01"></label>
+<label>Suspension <input id="ride" type="range" min="0.2" max="0.45" value="0.33" step=".005"></label>
+<label>Heading <input id="heading" type="range" min="-3.14" max="3.14" value="0" step=".01"></label>
+<label><input id="drive" type="checkbox"> Drive</label>
+<label>Plate <select id="plate"><option value="-1">Default</option></select></label></nav>
+<canvas id="view"></canvas>
+<div id="sheets" hidden><canvas width="2048" height="1024"></canvas><canvas width="2048" height="1024"></canvas></div>
+<nav><button id="reset">3/4 view</button><button id="rear">Rear 3/4</button><button id="side">Side</button><button id="top">Top</button><button id="front">Front</button><label>Zoom <input id="zoom" type="range" min="0.4" max="4" value="1" step=".05"></label></nav>
 <output id="stats"></output>
-<p>Drag to rotate. Type a record number to isolate any mesh in the second region. Car labels follow the name table. The wheel and cabin overlays are static and shared across variants for comparison. Colors show geometry only.</p>
+<p>Drag to rotate. Type a record number to isolate any mesh in the directory. Scenery records need the matching course textures. Lighting is an approximation of the Real3D board; geometry, texture mapping, part placement and reflection coordinates follow the traced program.</p>
 </main>
 <script>
 'use strict';
-const el = id => document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
-const hex=n=>'0x'+n.toString(16).toUpperCase();
-let rom,words,scene=[],yaw=-.65,pitch=.32,manual=false;
-const crc=[0xe11dcf8b,0x96acef3f,0x6c281281,0xfa65819,0xee79585f,0x3a99148f,0x618f056,0xccf31b85,0x90f30936,0x4f804fa,0x2d6c97d6,0xa14ee871,0xbba829a3,0xead2eb31,0xcc5881b8,0x5cb69ffd,0x6829a801,0xf5a24f24,0x45a09245,0x7937473f];
+const el=id=>document.getElementById(id), canvas=el('view'), hex=n=>'0x'+n.toString(16).toUpperCase();
 function check(ok,msg='Unexpected ROM layout'){if(!ok)throw Error(msg)}
+
+/* ---------- ROM access ---------- */
+// [chip, extension, crc, megabytes]. Program chips, vertex/texture chips, and the two banked regions the cars use.
+const EPR=[[20632,17,0x6829a801],[20633,18,0xf5a24f24],[20634,19,0x45a09245],[20635,20,0x7937473f]];
+const MPR=[0xe11dcf8b,0x96acef3f,0x6c281281,0xfa65819,0xee79585f,0x3a99148f,0x618f056,0xccf31b85,0x90f30936,0x4f804fa,0x2d6c97d6,0xa14ee871,0xbba829a3,0xead2eb31,0xcc5881b8,0x5cb69ffd];
+const BANK0=[[20602,1,0x60cfa72a],[20603,2,0xad0d8eb8],[20604,3,0x99c5f396],[20605,4,0x00513401]];
+const BANK5=[[20610,9,0xb6e0ff4e],[20611,10,0x5d9f8ba2],[20612,11,0x721a44b6],[20613,12,0x2938c0d9]];
+const MODELS=2933, INDEXED=2716, CARS=0xeaa0c, STRIDE=344;
+let rom,words,bank0,bank5;
 async function readZip(file){
   check(file.size<220e6,'Expected a single arcade ZIP');
   const buf=await file.arrayBuffer(), z=new DataView(buf), u=i=>z.getUint32(i,true), h=i=>z.getUint16(i,true);
@@ -43,123 +62,422 @@ async function readZip(file){
   check(end>=0,'Missing ZIP directory');
   const files=new Map();
   for(let n=h(end+10),p=u(end+16);n--;){
-    const name=new TextDecoder().decode(new Uint8Array(buf,p+46,h(p+28)));
-    files.set(name,p);p+=46+h(p+28)+h(p+30)+h(p+32);
+    files.set(new TextDecoder().decode(new Uint8Array(buf,p+46,h(p+28))),p);
+    p+=46+h(p+28)+h(p+30)+h(p+32);
   }
-  const v=new Uint8Array(64<<20), c=new Uint8Array(8<<20);
-  for(let j=0;j<20;j++){
-    const gfx=j<16, name=(gfx?'mpr-':'epr-')+(20616+j)+'.'+(gfx?26+j:j+1),p=files.get(name);
-    check(p!==undefined && u(p+16)===crc[j] && u(p+24)===(gfx?4:2)*1048576,'Wrong or missing '+name);
-    el('status').textContent='Reading '+name;
-    const local=u(p+42),start=local+30+h(local+26)+h(local+28);
-    const slice=file.slice(start,start+u(p+20));
+  async function entry(name,crc,size){
+    const p=files.get(name);
+    check(p!==undefined && u(p+16)===crc && u(p+24)===size,'Wrong or missing '+name);
     check([0,8].includes(h(p+10)),'Expected stored or deflated ROMs');
-    const data=new Uint8Array(await (h(p+10)?new Response(slice.stream().pipeThrough(new DecompressionStream('deflate-raw'))):slice).arrayBuffer());
-    check(data.length===u(p+24));
-    const out=gfx?v:c,step=gfx?32:8;
-    for(let k=0,d=gfx?j*2:(19-j)*2;k<data.length;k+=2,d+=step){
-      out[d]=data[k+(gfx?0:1)];out[d+1]=data[k+(gfx?1:0)];
-    }
+    el('status').textContent='Reading '+name;
+    const local=u(p+42),start=local+30+h(local+26)+h(local+28),raw=file.slice(start,start+u(p+20));
+    const data=new Uint8Array(await (h(p+10)?new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))):raw).arrayBuffer());
+    check(data.length===size);return data;
   }
-  rom=new DataView(c.buffer);words=new DataView(v.buffer);
-}
-const ptr=i=>rom.getUint32(0xa4ba8+16*i);
-const word=i=>words.getUint32(4*i,true);
-function mesh(id,offset=[0,0,0],wheel=false,verify=false){
-  let p=ptr(id),end=id===2715?0x715893:ptr(id+1),last=[],faces=[],counts=[0,0];
-  check(p>=0x3c0000&&end<=0x715893&&p<end);
-  while(p<end){
-    const a=word(p),b=word(p+1),n=a&64?4:3,points=[];
-    for(let k=0;k<4;k++)if(a&(1<<k)){check(k<last.length);points.push(last[k])}
-    p+=7;counts[n-3]++;
-    while(points.length<n){
-      points.push(verify?0:offset.map((x,k)=>x+(word(p+k)>>8)/2048));p+=4;
+  // The highest chip number holds the most significant 16-bit lane. from skips into the chip.
+  async function lanes(chips,prefix,size,from){
+    const out=new Uint8Array(8<<20);
+    for(let j=0;j<4;j++){
+      const [n,x,crc]=chips[j],data=await entry(prefix+n+'.'+x,crc,size);
+      for(let k=0,d=(3-j)*2;d<out.length;k+=2,d+=8){out[d]=data[from+k+1];out[d+1]=data[from+k]}
     }
-    check(points.length===n && !!(b&4)===(p===end),'Boundary mismatch at '+id);
-    last=points;if(!verify)faces.push({points,wheel});
+    return new DataView(out.buffer);
   }
-  return {faces,counts};
+  rom=await lanes(EPR,'epr-',2<<20,0);
+  bank0=await lanes(BANK0,'mpr-',4<<20,0);
+  bank5=await lanes(BANK5,'mpr-',4<<20,2<<20);
+  const v=new Uint16Array(32<<20);
+  for(let j=0;j<16;j++){
+    const data=await entry('mpr-'+(20616+j)+'.'+(26+j),MPR[j],4<<20);
+    for(let k=0,d=j;k<data.length;k+=2,d+=16)v[d]=data[k]|data[k+1]<<8;
+  }
+  words=new DataView(v.buffer);
 }
+const r32=a=>rom.getUint32(a),rf=a=>rom.getFloat32(a);
+const ptr=i=>r32(0xa4ba8+16*i),kind=i=>r32(0xa4bac+16*i);
+const field=(slot,o)=>r32(CARS+STRIDE*slot+o),ffield=(slot,o)=>rf(CARS+STRIDE*slot+o);
+
+/* ---------- Polygon lists ---------- */
+// A model is a directory index, a VROM word address (>= 0x3C0000), a program byte address (0x200000 patches)
+// or a banked address (0xFFxxxxxx, reflection shells and brake discs).
+function source(ref){
+  if(ref<MODELS){
+    check(ptr(ref)>>>24!==0xff||kind(ref)===1,'Record '+ref+' is animation data, not a polygon list');
+    return source(ptr(ref));
+  }
+  if(ref>>>24===0xff){const o=(ref&0xffffff)+4;return i=>bank0.getUint32(o+4*i)}   // size word first
+  if(ref>=0x3c0000)return i=>words.getUint32(4*(ref+i),true);
+  return i=>r32(ref+4*i);
+}
+function walk(ref,visit){
+  const get=source(ref);let p=0,last=[];const n=[0,0];
+  for(;;){
+    const h=[];for(let k=0;k<7;k++)h.push(get(p++));
+    const count=h[0]&64?4:3,face=[];
+    for(let k=0;k<4;k++)if(h[0]&1<<k){check(k<last.length);face.push(last[k])}
+    while(face.length<count){face.push([get(p),get(p+1),get(p+2),get(p+3)]);p+=4}
+    check(face.length===count);
+    last=face;n[count-3]++;visit(h,face);
+    if(h[1]&4)return {words:p,tris:n[0],quads:n[1]};
+  }
+}
+
+/* ---------- Texture memory ---------- */
+const GROUPS=0xa4aa8;
+const SWIZZLE=(()=>{const d=[0,1,4,5,8,9,12,13,2,3,6,7,10,11,14,15],t=[];for(let b=0;b<64;b++)t.push((b^1)>>4<<4|d[(b^1)&15]);return t})();
+const tileOf=h=>({x:(h&63)*32,y:(h>>>7&31)*32,w:32<<(h>>>14&7),h:32<<(h>>>17&7),page:h>>>20&1});
+const memory=[new Uint16Array(2048*1024),new Uint16Array(2048*1024)];
+function group(g){
+  const n=r32(GROUPS+8*g),p=r32(GROUPS+4+8*g),list=[];
+  for(let i=0;i<n;i++)list.push([r32(p+12*i),r32(p+12*i+4),r32(p+12*i+8)]);
+  return list;
+}
+const texWord=a=>a<0x4000000?words.getUint32(a,true):bank5.getUint32(a&0x7fffff);
+function texel(a){ // 16-bit samples, low half of each word first
+  const w=texWord((a&~3)>>>0);return a&2?w>>>16:w&0xffff;
+}
+function upload([a,header,size]){
+  check(texWord(a)===size+8&&texWord(a+4)===header,'Texture packet mismatch at '+hex(a));
+  const t=tileOf(header),out=memory[t.page];let {x,y,w,h}=t,p=a+8;
+  for(let m=0;w>=8&&h>=8;){
+    for(let ty=0;ty<h;ty+=8)for(let tx=0;tx<w;tx+=8,p+=128)
+      for(let i=0;i<64;i++)out[(y+ty+(i>>3))*2048+x+tx+(i&7)]=texel(p+2*SWIZZLE[i]);
+    w>>=1;h>>=1;m++;x=2048-(2048>>m)+(t.x>>m);y=1024-(1024>>m)+(t.y>>m);
+  }
+}
+
+/* ---------- WebGL ---------- */
+const gl=canvas.getContext('webgl2',{antialias:true,stencil:true,preserveDrawingBuffer:true});
+const VS=`#version 300 es
+layout(location=0) in vec3 pos;layout(location=1) in vec3 nrm;layout(location=2) in vec3 fnrm;
+layout(location=3) in vec2 uv;layout(location=4) in uvec4 tile;layout(location=5) in uint flags;layout(location=6) in vec4 col;
+uniform mat4 model,vp;uniform mat3 sphere;uniform vec4 sphereMap; // scale u, v and offset u, v
+uniform bool reflecting;uniform ivec4 retile;uniform int reflPage;uniform vec3 eye;
+out vec3 wp,wn,fn;out vec2 tc;flat out uvec4 t;flat out uint f;flat out vec4 c;
+void main(){
+  vec4 w=model*vec4(pos,1);wp=w.xyz;wn=mat3(model)*nrm;fn=mat3(model)*fnrm;tc=uv;t=tile;f=flags;c=col;
+  if(retile.z==0&&retile.x>=0)t.xy=uvec2(retile.xy);
+  if(reflecting){
+    vec3 n=sphere*nrm;
+    tc=(vec2(-n.x*sphereMap.x,n.y*sphereMap.y)*.5+.5-sphereMap.zw)*vec2(retile.zw);
+    t=uvec4(retile);
+    w.xyz+=normalize(eye-w.xyz)*.03; // the shells hug the body, so keep them from fighting it
+    f=(f&~0x7feu)|(7u<<1)|(reflPage==1?16u:0u)|1u|64u;
+  }
+  gl_Position=vp*w;
+}`;
+// flags: 0 textured, 1-3 format, 4 page, 5 contour, 6 unlit, 7 double sided, 8 specular, 9-10 shininess, 11 mirror v, 12 mirror u
+const FS=`#version 300 es
+precision highp float;precision highp int;precision highp usampler2D;
+in vec3 wp,wn,fn;in vec2 tc;flat in uvec4 t;flat in uint f;flat in vec4 c;
+uniform usampler2D mem[2];uniform vec3 eye,sun,tint;uniform int mode;uniform float alpha;uniform bool solid;
+out vec4 o;
+vec4 decode(uint v){
+  uint k=f>>1&7u;
+  if(k==0u)return vec4(v>>10&31u,v>>5&31u,v&31u,(v>>15^1u)*31u)/31.;
+  if(k==7u)return vec4(v>>12&15u,v>>8&15u,v>>4&15u,v&15u)/15.;
+  if(k<3u)return vec4(vec3(v&15u),v>>4&15u)/15.;
+  if(k==3u)return vec4(vec3(v>>8&15u),v>>12&15u)/15.;
+  if(k==4u)return vec4(vec3(v>>12&15u),v>>8&15u)/15.;
+  return vec4(vec3(k==5u?v&255u:v>>8&255u)/255.,1);
+}
+int wrap(int i,int n,bool m){int k=i-n*2*int(floor(float(i)/float(n*2)));return m&&k>=n?2*n-1-k:k&(n-1);}
+vec4 fetch(ivec2 p,int m){
+  ivec2 s=ivec2(t.zw)>>m,q=ivec2(wrap(p.x,s.x,(f>>12&1u)==1u),wrap(p.y,s.y,(f>>11&1u)==1u));
+  q+=ivec2(2048-(2048>>m)+int(t.x>>m),1024-(1024>>m)+int(t.y>>m));
+  return decode((f>>4&1u)==1u?texelFetch(mem[1],q,0).r:texelFetch(mem[0],q,0).r);
+}
+vec4 bilinear(int m){
+  vec2 p=tc/float(1<<m)-.5;ivec2 i=ivec2(floor(p));vec2 a=fract(p);
+  return mix(mix(fetch(i,m),fetch(i+ivec2(1,0),m),a.x),mix(fetch(i+ivec2(0,1),m),fetch(i+1,m),a.x),a.y);
+}
+void main(){
+  bool twoSided=(f>>7&1u)==1u;float away=dot(fn,eye-wp);
+  if(!twoSided&&away<=0.)discard;
+  if(solid){o=vec4(tint,alpha);return;}
+  vec4 base=c;
+  if((f&1u)==1u){
+    vec2 dx=dFdx(tc),dy=dFdy(tc);
+    float lod=.5*log2(max(max(dot(dx,dx),dot(dy,dy)),1e-6));
+    float top=log2(float(min(t.z,t.w)))-3.;lod=clamp(lod,0.,top);
+    int m=int(lod);vec4 s=bilinear(m);if(float(m)<top)s=mix(s,bilinear(m+1),lod-float(m));
+    if((f>>5&1u)==1u){if(s.a<.5)discard;s.a=1.;}
+    if(mode==0)base=vec4((f>>1&7u)==0u||(f>>1&7u)==7u?s.rgb:s.rgb*c.rgb,s.a*c.a);
+    else base=vec4(.72,.75,.76,c.a*(s.a<.5&&(f>>1&7u)==7u?0.:1.));
+  }
+  if(mode==2)base.rgb=tint;
+  vec3 n=normalize(wn);if(away<0.)n=-n;
+  if(mode==3){o=vec4(n*.5+.5,1);return;}
+  float light=1.;vec3 shine=vec3(0);
+  if((f>>6&1u)==0u||mode==2){
+    light=min(1.15,.5+.72*max(0.,dot(n,sun)));
+    if((f>>8&1u)==1u&&mode<2)shine=vec3(pow(max(0.,dot(n,normalize(sun+normalize(eye-wp)))),float(8u<<(f>>9&3u))))*.35;
+  }
+  o=vec4(base.rgb*light+shine,base.a*alpha);
+}`;
+const GROUNDVS=`#version 300 es
+uniform mat4 vp;uniform float y;out vec2 p;
+void main(){p=vec2(gl_VertexID&1,gl_VertexID>>1)*12.-6.;gl_Position=vp*vec4(p.x,y,p.y,1);}`;
+const GROUNDFS=`#version 300 es
+precision highp float;in vec2 p;out vec4 o;
+void main(){vec2 g=abs(fract(p*2.)-.5)/fwidth(p*2.);float l=1.-min(1.,min(.5/fwidth(p.x*2.)-g.x,.5/fwidth(p.y*2.)-g.y));
+o=vec4(mix(vec3(.36,.42,.43),vec3(.5,.57,.57),clamp(l,0.,1.)*.6),smoothstep(5.5,1.5,length(p)));}`;
+function program(vs,fs){
+  const p=gl.createProgram();
+  for(const [type,text] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+    const s=gl.createShader(type);gl.shaderSource(s,text);gl.compileShader(s);
+    check(gl.getShaderParameter(s,gl.COMPILE_STATUS),gl.getShaderInfoLog(s));gl.attachShader(p,s);
+  }
+  gl.linkProgram(p);check(gl.getProgramParameter(p,gl.LINK_STATUS),gl.getProgramInfoLog(p));
+  const at={};for(let i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(p,i).name;at[n.replace('[0]','')]=gl.getUniformLocation(p,n)}
+  return {p,at};
+}
+let main,ground,memTex;
+function initGL(){
+  check(gl,'This browser does not offer WebGL2');
+  main=program(VS,FS);ground=program(GROUNDVS,GROUNDFS);
+  memTex=memory.map((_,i)=>{
+    const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,2048,1024);
+    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+    return t;
+  });
+}
+const SIZE=44,meshes=new Map();
+function mesh(ref){
+  if(meshes.has(ref))return meshes.get(ref);
+  const faces=[];const info=walk(ref,(h,f)=>faces.push([h,f]));
+  const total=info.tris*3+info.quads*4,buf=new ArrayBuffer(total*SIZE),d=new DataView(buf);
+  const solid=[],clear=[],lines=[],lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let v=0;
+  for(const [h,face] of faces){
+    const textured=h[6]>>>10&1,opaque=h[6]>>>23&1,scale=h[1]&64?1:.125;
+    let flags=textured|(h[6]>>>7&7)<<1|(h[4]>>>6&1)<<4|(h[6]>>>31)<<5|(h[6]>>>16&1)<<6|(h[1]>>>4&1)<<7|(h[0]>>>7&1)<<8|(h[6]>>>5&3)<<9|(h[2]&1)<<11|(h[2]>>>1&1)<<12;
+    const list=opaque?solid:clear,first=v;
+    for(const p of face){
+      const o=v++*SIZE;
+      for(let k=0;k<3;k++){
+        const x=(p[k]>>8)/2048;d.setFloat32(o+4*k,x,true);lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
+        d.setInt8(o+12+k,p[k]<<24>>24);d.setInt8(o+16+k,Math.max(-127,Math.min(127,Math.round((h[1+k]>>8)/32768))));
+      }
+      d.setFloat32(o+20,(p[3]>>>16)*scale,true);d.setFloat32(o+24,(p[3]&65535)*scale,true);
+      const t=[((h[4]&31)<<1|h[5]>>>7&1)*32,(h[5]&31)*32,32<<(h[3]>>>3&7),32<<(h[3]&7)];
+      t.forEach((x,k)=>d.setUint16(o+28+2*k,x,true));
+      d.setUint32(o+36,flags,true);
+      d.setUint32(o+40,h[4]>>>24|(h[4]>>>16&255)<<8|(h[4]>>>8&255)<<16|(opaque?255:Math.round((h[6]>>>18&31)*255/32))<<24,true);
+    }
+    const n=face.length;
+    for(let k=2;k<n;k++)list.push(first,first+k-1,first+k);
+    for(let k=0;k<n;k++)lines.push(first+k,first+(k+1)%n);
+  }
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,buf,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array([...solid,...clear,...lines]),gl.STATIC_DRAW);
+  [[3,gl.FLOAT,0],[3,gl.BYTE,12,1],[3,gl.BYTE,16,1],[2,gl.FLOAT,20],[4,gl.UNSIGNED_SHORT,28,0,1],[1,gl.UNSIGNED_INT,36,0,1],[4,gl.UNSIGNED_BYTE,40,1]].forEach(([n,type,o,norm,int],i)=>{
+    gl.enableVertexAttribArray(i);
+    if(int)gl.vertexAttribIPointer(i,n,type,SIZE,o);else gl.vertexAttribPointer(i,n,type,!!norm,SIZE,o);
+  });
+  gl.bindVertexArray(null);
+  const m={vao,solid:solid.length,clear:clear.length,lines:lines.length,lo,hi,...info};
+  meshes.set(ref,m);return m;
+}
+
+/* ---------- Matrices, column major ---------- */
+const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[4*c+r]+=a[4*k+r]*b[4*c+k];return o};
+const move=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
+const turnY=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
+const turnX=a=>{const c=Math.cos(a),s=Math.sin(a);return [1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]};
+const ID=move(0,0,0),rot=m=>[m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]];
+
+/* ---------- Vehicle assembly ---------- */
+const NONE=2695, SUN=[.839,1,.57].map(x=>x/Math.hypot(.839,1,.57));   // from a captured shadow matrix
+const SHELLS=0x12d848, COURSE=0x12d8c8, MENU=0xe2bb44;
+const PARTS=[['wheels','Wheels',1],['brakes','Brakes',1],['glass','Windows',1],['crew','Crew',1],['stickers','Plates',1],['banner','Driver names',1],['exhaust','Exhaust',1],['extra','Extra trim',1],['pod','Safari kit',0],['lamps','Lamps lit',0],['reflect','Reflections',1],['shadow','Shadow',1]];
+const TINT={body:[.45,.78,.72],wheels:[.95,.66,.35],brakes:[.8,.35,.3],glass:[.35,.45,.7],crew:[.85,.8,.5],stickers:[.9,.9,.95],banner:[.7,.5,.9],exhaust:[.6,.6,.6],extra:[.5,.85,.4],pod:[.95,.85,.3],lamps:[1,.95,.6],reflect:[.5,.7,1]};
+// Tile positions of the eight numbered plates and driver-name banners the program assigns to entrants.
+const PLATES=[0xe27f56,0xe27e5e,0xe27f46,0xe27f48,0xe27f4a,0xe27f4e,0xe27d5c,0xe27d5e],BANNERS=[0xe0bc5c,0xe0bcdc,0xe0bd44,0xe0bd48,0xe0bd4c,0xe0bd50,0xe0bd54,0xe0bd58];
+let manual=false,distance=0;
+const on=k=>el('p-'+k).checked, val=k=>el(k).valueAsNumber;
+function reflection(){
+  const c=+el('set').value-1;
+  if(c<0)return {body:MENU,win:MENU,scale:1,speed:0,world:false};
+  const e=COURSE+0x280*c;return {body:r32(e+8),win:r32(e+4),scale:rf(e+12),speed:rf(e+16),world:true};
+}
+function assembly(){
+  if(manual)return [{ref:val('id'),part:'body',m:ID}];
+  const s=+el('car').value,o=+el('body').value,rival=o>=0x38,lod=rival?(o-0x38)/4:0,list=[],f=k=>field(s,k);
+  const add=(part,ref,m=ID,extra)=>{if(ref&&ref!==NONE&&(part==='body'||on(part)))list.push({ref,part,m,...extra})};
+  // Rival plates carry a placeholder tile, so they always need an entrant.
+  const pick=+el('plate').value,entrant=pick<0&&rival?1:pick,tile=h=>entrant<0?undefined:tileOf(h[entrant]);
+  add('body',f(o));
+  if(s===6)add('body',o===0?2491:o===24?2576:2621);
+  if(s===5)add('body',rival?0x202118:0x200004);
+  add('stickers',f(rival?0x88:o?0x2c:0x14),[1.002,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],{tile:tile(PLATES)});
+  add('exhaust',f(rival?0x8c:0x30));add('pod',f(rival?0x90:0x34));
+  if(!rival)add('extra',f(0xdc));
+  add('extra',f(0xc4));add('banner',f(0xd8),ID,{tile:tile(BANNERS)});
+  for(let i=0;i<4;i++){
+    const side=i&1,front=i<2,at=[0,4,8].map(k=>ffield(s,0x94+12*i+k));
+    let m=move(at[0],at[1]-.2+val('ride'),at[2]);
+    if(front)m=mul(m,turnY(-val('steer')));
+    const spun=mul(m,turnX(val('spin')));
+    add('brakes',2688+side,m);add('brakes',2918+side,spun);
+    add('wheels',rival?f((side?0x58:0x48)+4*lod):f(side?0x20:0x1c),spun);
+  }
+  add('crew',f(0x138),move(...[0x140,0x144,0x148].map(k=>ffield(s,k))));add('crew',f(0x13c),move(...[0x14c,0x150,0x154].map(k=>ffield(s,k))));
+  if(on('lamps')){add('lamps',f(0xc8));add('lamps',f(0xd0));add('lamps',s===0?0x2005e0:s===1?0x201380:f(0xcc));if(on('pod'))add('lamps',f(0xd4))}
+  add('glass',s===3?0x20aa44:f(0x134));
+  if(on('reflect')&&lod<3){
+    const r=reflection(),row=SHELLS+16*s;
+    const alpha=ffield(s,0xe8)*(r.world?1/(1+(rival?lod:0)):.5),scroll=(distance*r.speed)%1;
+    add('reflect',r32(row),ID,{map:r.body,world:r.world,scale:1,offset:0,alpha});
+    add('reflect',r32(row+4),ID,{map:r.win,world:r.world,road:r.world,scale:r.scale,offset:-scroll,alpha:ffield(s,0xe4)*(r.world?1:.7)});
+    add('reflect',r32(row+12),ID,{map:r.win,world:r.world,road:r.world,scale:r.scale,offset:-scroll,alpha:r.world?1:.7});
+  }
+  return list;
+}
+
+/* ---------- Drawing ---------- */
+let yaw=-.65,pitch=.32,items=[],pending=false;
+function draw(){if(!pending){pending=true;requestAnimationFrame(render)}}
+function render(){
+  pending=false;if(!main||!items.length)return;
+  const w=canvas.width=Math.round(canvas.clientWidth*devicePixelRatio),h=canvas.height=Math.round(canvas.clientHeight*devicePixelRatio);
+  if(!w||!h)return;
+  gl.viewport(0,0,w,h);gl.clearColor(.075,.13,.155,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+  // Frame the first item (the body or the isolated record).
+  const b=mesh(items[0].ref),centre=b.lo.map((x,i)=>(x+b.hi[i])/2),radius=Math.max(.05,Math.hypot(...b.hi.map((x,i)=>x-b.lo[i]))/2);
+  const fov=.42,dist=radius/Math.sin(fov/2)*(manual?1.05:.86)/val('zoom')*Math.max(1,1.35*h/w);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  // Model space is left-handed (x right, y up, z forward), so the view mirrors x. Otherwise liveries read backwards.
+  const back=[sy*cp,sp,cy*cp],right=[-cy,0,sy],up=[-sy*sp,cp,-cy*sp],eye=centre.map((x,i)=>x+back[i]*dist);
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const view=[right[0],up[0],back[0],0,right[1],up[1],back[1],0,right[2],up[2],back[2],0,-dot(right,eye),-dot(up,eye),-dot(back,eye),1];
+  const near=Math.max(dist-radius*3,dist*.02),far=dist+radius*8,t=1/Math.tan(fov/2);
+  const vp=mul([t*h/w,0,0,0,0,t,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0],view);
+  const mode=+el('mode').value,floor=manual?0:groundY();
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  const shadow=!manual&&on('shadow');
+  if(shadow){
+    gl.useProgram(ground.p);gl.uniformMatrix4fv(ground.at.vp,false,vp);gl.uniform1f(ground.at.y,floor);
+    gl.enable(gl.BLEND);gl.depthMask(false);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.depthMask(true);
+  }
+  const u=main.at;gl.useProgram(main.p);
+  gl.uniform1iv(u.mem,[0,1]);gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform3fv(u.eye,eye);
+  const a=-val('heading'),light=manual?back.map((x,i)=>.55*x+.6*up[i]+.35*right[i]):[SUN[0]*Math.cos(a)+SUN[2]*Math.sin(a),SUN[1],-SUN[0]*Math.sin(a)+SUN[2]*Math.cos(a)];
+  const len=Math.hypot(...light),sun=light.map(x=>x/len);
+  gl.uniform3fv(u.sun,sun);gl.uniform1i(u.mode,mode);
+  const setup=(it,model)=>{
+    gl.uniformMatrix4fv(u.model,false,model);gl.uniform3fv(u.tint,TINT[it.part]||TINT.body);gl.uniform1f(u.alpha,it.alpha??1);
+    gl.uniform1i(u.reflecting,it.map?1:0);gl.uniform4i(u.retile,-1,0,0,0);
+    if(it.tile)gl.uniform4i(u.retile,it.tile.x,it.tile.y,0,0);
+    if(it.map){
+      const t=tileOf(it.map);gl.uniform4i(u.retile,t.x,t.y,t.w,t.h);gl.uniform1i(u.reflPage,t.page);
+      gl.uniformMatrix3fv(u.sphere,false,rot(it.world?turnY(val('heading')+(it.road?Math.PI:0)):view));gl.uniform4f(u.sphereMap,1,it.scale,0,it.offset);
+    }
+  };
+  gl.uniform1i(u.solid,0);
+  if(shadow){ // one darkening per pixel, as layered polygons do on the board
+    const g=floor+.004,L=sun,flat=[1,0,0,0,-L[0]/L[1],0,-L[2]/L[1],0,0,0,1,0,g*L[0]/L[1],g,g*L[2]/L[1],1],m=mesh(field(+el('car').value,0xe0));
+    gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,255);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);
+    setup({part:'body',alpha:23/32},flat);gl.uniform1i(u.solid,1);gl.uniform3f(u.tint,0,0,0);gl.uniform3f(u.eye,0,0,0);
+    gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-1);
+    gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.solid+m.clear,gl.UNSIGNED_INT,0);
+    gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);gl.uniform1i(u.solid,0);gl.uniform3fv(u.eye,eye);
+  }
+  gl.disable(gl.BLEND);
+  for(const it of items){const m=mesh(it.ref);if(m.solid&&!it.map){setup(it,it.m);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.solid,gl.UNSIGNED_INT,0)}}
+  gl.enable(gl.BLEND);gl.depthMask(false);
+  for(const it of items){const m=mesh(it.ref),from=it.map?0:m.solid,n=m.solid+m.clear-from;if(n&&(!it.map||mode===0)){setup(it,it.m);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,4*from)}}
+  if(el('wire').checked){
+    gl.uniform1i(u.solid,1);
+    for(const it of items){if(it.map)continue;const m=mesh(it.ref);setup(it,it.m);gl.uniform3f(u.tint,.62,1,.85);gl.uniform1f(u.alpha,.55);gl.bindVertexArray(m.vao);gl.drawElements(gl.LINES,m.lines,gl.UNSIGNED_INT,4*(m.solid+m.clear))}
+  }
+  gl.depthMask(true);
+}
+function groundY(){ // lowest tyre
+  const s=+el('car').value;let y=0;
+  for(let i=0;i<4;i++)y=Math.min(y,ffield(s,0x98+12*i)-.2+val('ride')+mesh(field(s,0x1c+4*(i&1))).lo[1]);
+  return y;
+}
+function refresh(){
+  try{
+    items=assembly();
+    const m=mesh(items[0].ref);let n=0,t=0;for(const it of items){const k=mesh(it.ref);t+=k.tris;n+=k.quads}
+    const id=items[0].ref;
+    el('stats').textContent=(id<MODELS?'Record '+id+' at '+hex(ptr(id)):hex(id))+'   /   '+m.tris+' triangles + '+m.quads+' quads   /   '+(t+n)+' polygons in '+items.length+' parts';
+    draw();
+  }catch(err){el('stats').textContent=err.message}
+}
+function loadTextures(){
+  memory.forEach(m=>m.fill(0));
+  const c=+el('set').value;
+  group(0).forEach(upload);if(c)group(c).forEach(upload);group(16+Number(el('car').value)).forEach(upload);
+  memory.forEach((m,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,memTex[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,2048,1024,gl.RED_INTEGER,gl.UNSIGNED_SHORT,m)});
+  paintSheets();
+}
+function paintSheets(){
+  if(el('sheets').hidden)return;
+  el('sheets').querySelectorAll('canvas').forEach((c,i)=>{
+    const g=c.getContext('2d'),im=g.createImageData(2048,1024),d=new Uint32Array(im.data.buffer),m=memory[i];
+    for(let k=0;k<m.length;k++){const v=m[k],r=v>>10&31,b=v&31,y=v>>5&31;d[k]=0xff000000|(b<<3|b>>2)<<16|(y<<3|y>>2)<<8|(r<<3|r>>2)}
+    g.putImageData(im,0,0);
+  });
+}
+function selectBody(){manual=false;el('id').value=field(+el('car').value,+el('body').value);refresh()}
+
+/* ---------- Page wiring ---------- */
+for(const [k,label,checked] of PARTS){
+  const l=document.createElement('label'),i=document.createElement('input');
+  i.type='checkbox';i.id='p-'+k;i.checked=!!checked;i.onchange=refresh;l.append(i,' '+label);el('parts').append(l);
+}
+el('set').add(new Option('Menu textures only',0));
+for(let g=1;g<=6;g++)el('set').add(new Option('Course set '+g+(g===4?' (Desert)':''),g));
+for(let i=0;i<8;i++)el('plate').add(new Option('Entrant '+(i+1),i));
 el('file').onchange=async e=>{
   if(!e.target.files.length)return;
   e.target.disabled=true;document.querySelector('main').hidden=true;
   try{
-    await readZip(e.target.files[0]);
-    let count=0;
-    for(let i=0;i<2716;i++){const [t,q]=mesh(i,undefined,false,true).counts;count+=t+q}
+    if(!main)initGL();
+    await readZip(e.target.files[0]);meshes.clear();
+    let count=0,tex=0;
+    for(let i=0;i<INDEXED;i++){
+      const n=walk(i,()=>{});count+=n.tris+n.quads;
+      check(ptr(i)+n.words===(i===INDEXED-1?0x715893:ptr(i+1)),'Boundary mismatch at '+i);
+    }
     check(count===201301);
+    for(let g=0;g<32;g++)for(const [a,h,size] of group(g)){check(texWord(a)===size+8&&texWord(a+4)===h,'Texture mismatch at '+hex(a));tex++}
+    check(tex===977);
     el('car').replaceChildren();
     for(let i=0;i<8;i++){
-      let a=rom.getUint32(0xf23ec+4*i),name='';
+      let a=r32(0xf23ec+4*i),name='';
       for(let k=0;k<8&&rom.getUint8(a+k);k++)name+=String.fromCharCode(rom.getUint8(a+k));
       el('car').add(new Option(i+'   '+name.trim(),i));
     }
-    el('status').textContent='2,716 records verified';
-    document.querySelector('main').hidden=false;selectBody();
+    el('status').textContent='2,716 polygon records and 977 texture packets verified';
+    document.querySelector('main').hidden=false;loadTextures();selectBody();
   }catch(err){el('status').textContent=err.message}
   finally{e.target.disabled=false}
 };
-function selectBody(){
-  manual=false;
-  el('id').value=rom.getUint32(0xeaa0c+344*Number(el('car').value)+Number(el('level').value));
-  refresh();
-}
-function refresh(){
-  const id=el('id').valueAsNumber;if(!Number.isInteger(id)||id<0||id>2715)return;
-  const body=mesh(id),base=0xeaa0c+344*Number(el('car').value);
-  scene=body.faces;
-  el('wheels').disabled=manual;
-  el('glass').disabled=manual;
-  if(!manual&&el('glass').checked){
-    const target=rom.getUint32(base+308);
-    let k=0;while(k<2716&&ptr(k)!==target)k++;
-    check(k<2716);
-    for(const f of mesh(k).faces)scene.push({...f,glass:true});
-  }
-  if(!manual&&el('wheels').checked)for(let j=0;j<4;j++){
-    const offset=[0,4,8].map(k=>rom.getFloat32(base+148+12*j+k));
-    scene.push(...mesh(rom.getUint32(base+4+4*j),offset,true).faces);
-  }
-  el('stats').textContent='VROM '+hex(ptr(id))+'   /   '+body.counts[0]+' triangles + '+body.counts[1]+' quads   /   '+scene.length+' polygons shown';
-  draw();
-}
-function draw(){
-  if(!scene.length)return;
-  const w=canvas.width=canvas.clientWidth*devicePixelRatio,h=canvas.height=canvas.clientHeight*devicePixelRatio;
-  const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
-  let lo=Infinity,hi=-Infinity,top=Infinity,bot=-Infinity;
-  const list=scene.map(({points,wheel,glass})=>{
-    const pts=points.map(([x,y,z])=>{
-      const u=x*c-z*s,d=x*s+z*c,v=-a*y+b*d;
-      lo=Math.min(lo,u);hi=Math.max(hi,u);top=Math.min(top,v);bot=Math.max(bot,v);
-      return [u,v,b*y+a*d];
-    });
-    return {pts,wheel,glass,z:pts.reduce((v,p)=>v+p[2],0)/pts.length};
-  });
-  const scale=.83*el('zoom').value*Math.min(w/(hi-lo||1),h/(bot-top||1));
-  ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.translate(-(hi+lo)/2,-(top+bot)/2);
-  const wire=el('wire').checked;
-  ctx.lineWidth=.72*devicePixelRatio/scale;
-  for(const {pts,wheel,glass} of list.sort((l,r)=>l.z-r.z)){
-    ctx.beginPath();for(const [x,y] of pts)ctx.lineTo(x,y);ctx.closePath();
-    if(!wire){
-      const [o,p,q]=pts,u=p.map((x,i)=>x-o[i]),v=q.map((x,i)=>x-o[i]);
-      const [x,y,z]=[1,2,0].map((k,i)=>u[k]*v[(k+1)%3]-v[k]*u[(k+1)%3]);
-      const light=Math.abs((.25*x-.75*y+.6*z)/(Math.hypot(x,y,z)||1));
-      ctx.fillStyle=glass?'#425873':wheel?'hsl(32 72% '+(26+44*light)+'%)':'hsl(172 38% '+(32+47*light)+'%)';ctx.fill();
-    }
-    ctx.strokeStyle=wire?(glass?'#9baeff':wheel?'#ffc489':'#8bdace'):'#163337';ctx.stroke();
-  }
-}
-for(const name of ['car','level'])el(name).onchange=selectBody;
-el('id').onchange=()=>{manual=true;refresh()};el('wheels').onchange=el('glass').onchange=refresh;
+el('car').onchange=()=>{loadTextures();selectBody()};el('body').onchange=selectBody;
+el('set').onchange=()=>{loadTextures();refresh()};
+el('id').onchange=()=>{const id=val('id');if(Number.isInteger(id)&&id>=0&&id<MODELS){manual=true;refresh()}};
 el('assemble').onclick=selectBody;
-el('wire').onchange=el('zoom').oninput=window.onresize=draw;
-for(const [id,y,p] of [['side',Math.PI/2,0],['top',Math.PI/2,Math.PI/2],['front',0,0],['reset',-.65,.32]]){
+for(const k of ['steer','spin','ride','heading'])el(k).oninput=refresh;
+el('plate').onchange=refresh;el('mode').onchange=el('wire').onchange=el('zoom').oninput=window.onresize=draw;
+el('showsheets').onclick=()=>{const s=el('sheets');s.hidden=!s.hidden;canvas.hidden=!s.hidden;el('showsheets').textContent=s.hidden?'Texture memory':'Back to 3D';paintSheets();draw()};
+let last;
+function tick(now){
+  if(!el('drive').checked)return;
+  const dt=Math.min(.05,(now-(last??now))/1000);last=now;distance+=dt*12;
+  el('spin').value=(val('spin')+dt*12/.3)%(2*Math.PI);refresh();requestAnimationFrame(tick);
+}
+el('drive').onchange=()=>{last=undefined;requestAnimationFrame(tick)};
+for(const [id,y,p] of [['side',Math.PI/2,0],['top',Math.PI/2,Math.PI/2],['front',0,0],['reset',-.65,.32],['rear',-2.5,.3]]){
   el(id).onclick=()=>{yaw=y;pitch=p;el('zoom').value=1;draw()};
 }
 let drag;
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};
 canvas.onlostpointercapture=()=>drag=null;
-canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.01;pitch+=(e.clientY-drag[1])*.01;drag=[e.clientX,e.clientY];draw()}};
+canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.01;pitch=Math.max(-1.57,Math.min(1.57,pitch+(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];draw()}};
+canvas.addEventListener('wheel',e=>{e.preventDefault();el('zoom').value=val('zoom')*Math.exp(-e.deltaY*.001);draw()},{passive:false});
 </script>
