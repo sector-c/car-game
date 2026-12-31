@@ -81,7 +81,9 @@ def inspect(path):
         print(f"{name:8} livery " + " ".join("{w}x{h}@{x},{y}".format(**p) for p in parts))
         print(f"{'':8} shells " + " ".join(f"{i} ({s} words)" for i, s in zip(ids, sizes)))
 
-    for course in range(5):
+    for course in range(6):
+        name_at = u32(0xF27B8 + 4*course)
+        name = image[name_at:image.index(0, name_at)].decode("ascii").strip()
         base = COURSES + 0x280*course
         rows = []
         while True:
@@ -89,7 +91,7 @@ def inspect(path):
             if rows[-1][0] == 999:
                 break
         body = tile(rows[0][2])
-        print(f"course {course+1}: body map {body}, {len(rows)} window ranges, "
+        print(f"course {course+1} {name}: body map {body}, {len(rows)} window ranges, "
               f"scale {rows[0][3]:.3g}, scroll {rows[0][4]:.3g}")
 
 
