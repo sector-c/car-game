@@ -53,7 +53,7 @@ def extras(m, lv):
         lamps = [("lamps_head", "head", on("front", x, y, .035), r, (.1, .05, 1)) for x, y, r in ((.49, .60, .062), (.34, .605, .055))]
         lamps += [("lamps_head", "head", (x, .80, 1.98), .088, (0, .05, 1)) for x in (.12, .34)]      # spotlight pod
         lamps += [("lamps_brake", "brake", on("rear", .56, .81, .025), .055, (.1, 0, -1)),
-                  ("lamps_brake", "indicator", on("rear", .56, .68, .025), .042, (.1, 0, -1))]
+                  ("body", "indicator", on("rear", .56, .68, .025), .042, (.1, 0, -1))]
         for part, color, at, r, axis in lamps:
             m.disc(part, color, at, r, axis, n, .06)
 
