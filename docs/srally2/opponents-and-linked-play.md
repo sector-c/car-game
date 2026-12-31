@@ -2,7 +2,7 @@
 
 How the arcade 20632–20635 program paces the computer cars, why first place is always reachable, and what changes when cabinets are linked. Addresses are hexadecimal program offsets, equal to RAM addresses at run time.
 
-Each finding is marked **live** (seen in the game running in MAME 0.264) or **code** (read from the disassembly only). The cabinet link itself was never run.
+Each finding is marked **live** (seen in the running game) or **code** (read from the disassembly only). Computer cars were checked in MAME 0.264 and Supermodel r888, the cabinet link in Supermodel r888 with its simulated network board.
 
 ## Opponents run a fixed pace
 
@@ -17,6 +17,7 @@ speed  = min(speed + accel, top * corner)
 - The formula has no player position, rank, clock or difficulty input. **There is no rubber-banding of computer cars.** (code)
 - With the player parked and with the gas held, the five Desert rivals ran at the same 194, 180, 170, 160 and 150 km/h. (live)
 - Rivals skip the standing start. They are created at 250 km/h and clamped to top speed on the first tick after GO. (live)
+- All 16 rivals across the four championship courses reached exactly their table top speed and never exceeded top speed times the corner factor. (live)
 - Two things can still disturb a rival: a collision pushes it sideways or forward, and within 19 road sections ahead of the player a rival directly behind a slower rival drops to 1 km/h below it (0x33380).
 - Difficulty changes the time allowance table (0xE58C8 normal length, 0xE5B48 long). No use of it was found in the rival code. (code)
 
@@ -52,17 +53,21 @@ Player top speed is a per-car, per-course value at 0xEFBA0 + car × 0x204 + cour
 
 ## What changes in a linked race
 
-- **No computer cars.** 0x3FF38 takes a separate branch that enables only the other cabinets' cars. (code)
-- **Catch-up boost for trailing players.** At 0x39F88 the game measures the gap to the leader in road sections, capped at 10. With `f = max(0.1, 1 - gap/10)`, top speed rises by `30 * (1 - f)` km/h, so 3 km/h per section up to 27. The speed lost through two impact terms (0x3A81C) is also multiplied by f. The leader gets nothing. (code, effect live)
-- **The boost can be switched off.** 0x2C854 records whether each player is holding the brake more than halfway when the game mode is confirmed. At race start the host (0x3FC68) sets the flag shown as CORRECTION only if every player did. When set, 0x39F84 skips the boost. (code)
-- **Shared clock.** The host owns the timer. A checkpoint reached by any linked player extends it for everyone (0x3EB38 and 0x3EDD0). (code)
-- **Shared finish.** When any linked player's finish flag is up, each cabinet runs its own finish routine (0x3EC50). (code)
-- **Host-ranked positions.** The host orders the cars and the others read their position from its data (0x2C4A4 and 0x2C530). (code)
+Two, three and four cabinets were linked and raced on Desert. All of this section is **live** unless marked.
 
-To see the boost without a link, two branches (0x39F1C and 0x39F84) were replaced with no-ops so the handicap code ran against computer cars. In the Escort on Desert, with the gas held and the gap at its cap, effective top speed went from 266 to about 293 km/h. At the same frame the speedometer value was 199.8 instead of 180.7 km/h.
+- **No computer cars.** Only the other cabinets' cars are on the road (0x3FF38).
+- **Three laps by default** on Desert, instead of one.
+- **Catch-up boost for trailing players.** At 0x39F88 the game measures the gap to the leader in road slices, capped at 10. With `f = max(0.1, 1 - gap/10)`, top speed rises by `30 * (1 - f)` km/h, so 3 km/h per slice up to 27. With the gap at its cap, the trailing Escort's top speed read 290.5 km/h against 263.7 with the boost off. The leader gets nothing. The speed lost through two impact terms (0x3A81C) is also multiplied by f. (last point: code)
+- **The boost can be switched off with the brake.** Every player has to hold the brake more than halfway at the moment the final menu choice locks in and the race loads (0x2C854 and 0x2C978). With both players braking the boost was gone. With only one braking it stayed. Holding the brake earlier in the menus kept a confirmation from registering, so press it just before the last screen closes.
+- **Shared clock.** A checkpoint reached by the leader gave the extra time to a car 77 slices behind within a few frames (0x3EB38 and 0x3EDD0).
+- **Shared finish.** The race ended for both cabinets when the leader finished, with the other car still on slice 77 of 256 (0x3EC50).
+- **Host-ranked positions.** The host orders the cars and the others read their position from its data (0x2C4A4 and 0x2C530). (code)
+- **Simpler road with three or four players.** See [tracks.md](tracks.md).
+
+For the finish test the lap count was set to 1 and the timer was held in RAM. The autopilot steering is a test script and not part of the game. The network board in Supermodel is a simulation, so real cabinet timing could differ.
 
 ## Reproduction
 
 `python3 probe_opponents.py /path/to/srally2.zip`, beside [verify_vehicle.py](verify_vehicle.py), prints the rival tables, player top speeds and position limits.
 
-Open questions: the third value in the rival record, exact finish line positions, and behavior on real linked cabinets.
+Open questions: the third value in the rival record and exact finish line positions.
