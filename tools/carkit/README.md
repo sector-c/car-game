@@ -14,6 +14,10 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `build.py` | Checks, GLB export and the preview sheet |
 | `measure.py` | Prints the measurements of the eight original cars from your own `srally2.zip` |
 
+## What keeps a car from looking soft
+
+`crease` on a feature line, `bumper` and `arch_lip` in the spec give crisp edges. `Mesh.patch` lays shaped lamps on the skin. `Painter.lens`, `badge`, `grille` and the automatic window trim carry the small detail. An optional `stickers(p)` in the car file paints after the trim.
+
 ## What the GLB holds
 
 Metres, Y up, front toward +Z, ground at 0, origin halfway between the axles.
