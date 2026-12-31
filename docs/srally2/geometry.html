@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Rally 2 • Geometry lab</title>
+<style>
+*{box-sizing:border-box}body{background:#10191d;color:#eff5f3;font:15px system-ui;margin:4vh auto;padding:0 4%;max-width:1250px}
+h1{font:700 clamp(26px,4vw,44px) system-ui;letter-spacing:-.045em;margin:.2em 0}
+small,output{font:13px monospace;color:#9de9cd}p{color:#b7c7cc;line-height:1.5}
+nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
+button,select,::file-selector-button{font:inherit;border:1px solid #48606a;color:white;background:#1c3037;padding:9px;border-radius:6px;cursor:pointer}
+button:hover,select:hover{border-color:#98f5d1}input{accent-color:#91e1cf}
+canvas{display:block;width:100%;height:55vh;min-height:280px;cursor:grab;touch-action:none;background:radial-gradient(#1c333c,#10191d);border:1px solid #34505a;border-radius:12px}
+</style>
+<small>MODEL 3 &nbsp; / &nbsp; SEGA RALLY 2 &nbsp; / &nbsp; 20632–20635</small>
+<h1>Geometry lab</h1>
+<p>Open your arcade ROM set to inspect its polygon records. The ZIP stays on this device.</p>
+<nav><input id="file" type="file" accept=".zip"><output id="status">Waiting for srally2.zip</output></nav>
+<main hidden>
+<nav><select id="car" aria-label="Car"></select>
+<select id="level" aria-label="Body variant"><option value="0">Primary body</option><option value="24">Alternate body</option><option value="56">Third body</option><option value="60">Simplified body</option><option value="68">Smallest variant</option></select>
+<label>Record <input id="id" type="number" min="0" max="2715" style="width:72px"></label>
+<label><input id="wheels" type="checkbox" checked> Wheels</label>
+<label><input id="glass" type="checkbox" checked> Cabin</label>
+<button id="assemble">Reassemble</button>
+<label><input id="wire" type="checkbox"> Wireframe</label></nav>
+<canvas></canvas>
+<nav><button id="reset">3/4 view</button><button id="side">Side</button><button id="top">Top</button><button id="front">Front</button><label>Zoom <input id="zoom" type="range" min="0.4" max="4" value="1" step=".05"></label></nav>
+<output id="stats"></output>
+<p>Drag to rotate. Type a record number to isolate any mesh in the second region. Car labels follow the name table. The wheel and cabin overlays are static and shared across variants for comparison. Colors show geometry only.</p>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const hex=n=>'0x'+n.toString(16).toUpperCase();
+let rom,words,scene=[],yaw=-.65,pitch=.32,manual=false;
+const crc=[0xe11dcf8b,0x96acef3f,0x6c281281,0xfa65819,0xee79585f,0x3a99148f,0x618f056,0xccf31b85,0x90f30936,0x4f804fa,0x2d6c97d6,0xa14ee871,0xbba829a3,0xead2eb31,0xcc5881b8,0x5cb69ffd,0x6829a801,0xf5a24f24,0x45a09245,0x7937473f];
+function check(ok,msg='Unexpected ROM layout'){if(!ok)throw Error(msg)}
+async function readZip(file){
+  check(file.size<220e6,'Expected a single arcade ZIP');
+  const buf=await file.arrayBuffer(), z=new DataView(buf), u=i=>z.getUint32(i,true), h=i=>z.getUint16(i,true);
+  let end=buf.byteLength-22;
+  while(end>=0 && u(end)!==0x06054b50)end--;
+  check(end>=0,'Missing ZIP directory');
+  const files=new Map();
+  for(let n=h(end+10),p=u(end+16);n--;){
+    const name=new TextDecoder().decode(new Uint8Array(buf,p+46,h(p+28)));
+    files.set(name,p);p+=46+h(p+28)+h(p+30)+h(p+32);
+  }
+  const v=new Uint8Array(64<<20), c=new Uint8Array(8<<20);
+  for(let j=0;j<20;j++){
+    const gfx=j<16, name=(gfx?'mpr-':'epr-')+(20616+j)+'.'+(gfx?26+j:j+1),p=files.get(name);
+    check(p!==undefined && u(p+16)===crc[j] && u(p+24)===(gfx?4:2)*1048576,'Wrong or missing '+name);
+    el('status').textContent='Reading '+name;
+    const local=u(p+42),start=local+30+h(local+26)+h(local+28);
+    const slice=file.slice(start,start+u(p+20));
+    check([0,8].includes(h(p+10)),'Expected stored or deflated ROMs');
+    const data=new Uint8Array(await (h(p+10)?new Response(slice.stream().pipeThrough(new DecompressionStream('deflate-raw'))):slice).arrayBuffer());
+    check(data.length===u(p+24));
+    const out=gfx?v:c,step=gfx?32:8;
+    for(let k=0,d=gfx?j*2:(19-j)*2;k<data.length;k+=2,d+=step){
+      out[d]=data[k+(gfx?0:1)];out[d+1]=data[k+(gfx?1:0)];
+    }
+  }
+  rom=new DataView(c.buffer);words=new DataView(v.buffer);
+}
+const ptr=i=>rom.getUint32(0xa4ba8+16*i);
+const word=i=>words.getUint32(4*i,true);
+function mesh(id,offset=[0,0,0],wheel=false,verify=false){
+  let p=ptr(id),end=id===2715?0x715893:ptr(id+1),last=[],faces=[],counts=[0,0];
+  check(p>=0x3c0000&&end<=0x715893&&p<end);
+  while(p<end){
+    const a=word(p),b=word(p+1),n=a&64?4:3,points=[];
+    for(let k=0;k<4;k++)if(a&(1<<k)){check(k<last.length);points.push(last[k])}
+    p+=7;counts[n-3]++;
+    while(points.length<n){
+      points.push(verify?0:offset.map((x,k)=>x+(word(p+k)>>8)/2048));p+=4;
+    }
+    check(points.length===n && !!(b&4)===(p===end),'Boundary mismatch at '+id);
+    last=points;if(!verify)faces.push({points,wheel});
+  }
+  return {faces,counts};
+}
+el('file').onchange=async e=>{
+  if(!e.target.files.length)return;
+  e.target.disabled=true;document.querySelector('main').hidden=true;
+  try{
+    await readZip(e.target.files[0]);
+    let count=0;
+    for(let i=0;i<2716;i++){const [t,q]=mesh(i,undefined,false,true).counts;count+=t+q}
+    check(count===201301);
+    el('car').replaceChildren();
+    for(let i=0;i<8;i++){
+      let a=rom.getUint32(0xf23ec+4*i),name='';
+      for(let k=0;k<8&&rom.getUint8(a+k);k++)name+=String.fromCharCode(rom.getUint8(a+k));
+      el('car').add(new Option(i+'   '+name.trim(),i));
+    }
+    el('status').textContent='2,716 records verified';
+    document.querySelector('main').hidden=false;selectBody();
+  }catch(err){el('status').textContent=err.message}
+  finally{e.target.disabled=false}
+};
+function selectBody(){
+  manual=false;
+  el('id').value=rom.getUint32(0xeaa0c+344*Number(el('car').value)+Number(el('level').value));
+  refresh();
+}
+function refresh(){
+  const id=el('id').valueAsNumber;if(!Number.isInteger(id)||id<0||id>2715)return;
+  const body=mesh(id),base=0xeaa0c+344*Number(el('car').value);
+  scene=body.faces;
+  el('wheels').disabled=manual;
+  el('glass').disabled=manual;
+  if(!manual&&el('glass').checked){
+    const target=rom.getUint32(base+308);
+    let k=0;while(k<2716&&ptr(k)!==target)k++;
+    check(k<2716);
+    for(const f of mesh(k).faces)scene.push({...f,glass:true});
+  }
+  if(!manual&&el('wheels').checked)for(let j=0;j<4;j++){
+    const offset=[0,4,8].map(k=>rom.getFloat32(base+148+12*j+k));
+    scene.push(...mesh(rom.getUint32(base+4+4*j),offset,true).faces);
+  }
+  el('stats').textContent='VROM '+hex(ptr(id))+'   /   '+body.counts[0]+' triangles + '+body.counts[1]+' quads   /   '+scene.length+' polygons shown';
+  draw();
+}
+function draw(){
+  if(!scene.length)return;
+  const w=canvas.width=canvas.clientWidth*devicePixelRatio,h=canvas.height=canvas.clientHeight*devicePixelRatio;
+  const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
+  let lo=Infinity,hi=-Infinity,top=Infinity,bot=-Infinity;
+  const list=scene.map(({points,wheel,glass})=>{
+    const pts=points.map(([x,y,z])=>{
+      const u=x*c-z*s,d=x*s+z*c,v=-a*y+b*d;
+      lo=Math.min(lo,u);hi=Math.max(hi,u);top=Math.min(top,v);bot=Math.max(bot,v);
+      return [u,v,b*y+a*d];
+    });
+    return {pts,wheel,glass,z:pts.reduce((v,p)=>v+p[2],0)/pts.length};
+  });
+  const scale=.83*el('zoom').value*Math.min(w/(hi-lo||1),h/(bot-top||1));
+  ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.translate(-(hi+lo)/2,-(top+bot)/2);
+  const wire=el('wire').checked;
+  ctx.lineWidth=.72*devicePixelRatio/scale;
+  for(const {pts,wheel,glass} of list.sort((l,r)=>l.z-r.z)){
+    ctx.beginPath();for(const [x,y] of pts)ctx.lineTo(x,y);ctx.closePath();
+    if(!wire){
+      const [o,p,q]=pts,u=p.map((x,i)=>x-o[i]),v=q.map((x,i)=>x-o[i]);
+      const [x,y,z]=[1,2,0].map((k,i)=>u[k]*v[(k+1)%3]-v[k]*u[(k+1)%3]);
+      const light=Math.abs((.25*x-.75*y+.6*z)/(Math.hypot(x,y,z)||1));
+      ctx.fillStyle=glass?'#425873':wheel?'hsl(32 72% '+(26+44*light)+'%)':'hsl(172 38% '+(32+47*light)+'%)';ctx.fill();
+    }
+    ctx.strokeStyle=wire?(glass?'#9baeff':wheel?'#ffc489':'#8bdace'):'#163337';ctx.stroke();
+  }
+}
+for(const name of ['car','level'])el(name).onchange=selectBody;
+el('id').onchange=()=>{manual=true;refresh()};el('wheels').onchange=el('glass').onchange=refresh;
+el('assemble').onclick=selectBody;
+el('wire').onchange=el('zoom').oninput=window.onresize=draw;
+for(const [id,y,p] of [['side',Math.PI/2,0],['top',Math.PI/2,Math.PI/2],['front',0,0],['reset',-.65,.32]]){
+  el(id).onclick=()=>{yaw=y;pitch=p;el('zoom').value=1;draw()};
+}
+let drag;
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.01;pitch+=(e.clientY-drag[1])*.01;drag=[e.clientX,e.clientY];draw()}};
+</script>
