@@ -25,9 +25,12 @@ button:hover,select:hover{border-color:#98f5d1}input{accent-color:#91e1cf}
 <label><input id="wire" type="checkbox"> Wireframe</label>
 <label>Record <input id="id" type="number" min="0" max="2932" style="width:80px"></label>
 <button id="assemble">Reassemble</button>
+<select id="anim" aria-label="Animation"><option value="">People and objects</option></select>
 <select id="set" aria-label="Course"></select>
 <button id="showsheets">Texture memory</button></nav>
 <nav id="parts"></nav>
+<nav id="player" hidden><label><input id="play" type="checkbox" checked> Play</label>
+<label>Frame <input id="frame" type="range" min="0" max="1" value="0" step="1" style="width:260px"></label><output id="stage"></output></nav>
 <nav id="motion">
 <label>Steer <input id="steer" type="range" min="-0.9" max="0.9" value="0" step=".01"></label>
 <label>Wheel spin <input id="spin" type="range" min="0" max="6.283" value="0" step=".01"></label>
@@ -40,7 +43,7 @@ button:hover,select:hover{border-color:#98f5d1}input{accent-color:#91e1cf}
 <div id="sheets" hidden><canvas width="2048" height="1024"></canvas><canvas width="2048" height="1024"></canvas></div>
 <nav><button id="reset">3/4 view</button><button id="rear">Rear 3/4</button><button id="side">Side</button><button id="top">Top</button><button id="front">Front</button><label>Zoom <input id="zoom" type="range" min="0.4" max="4" value="1" step=".05"></label></nav>
 <output id="stats"></output>
-<p>Drag to rotate. Type a record number to isolate any mesh in the directory. Scenery records need the matching course. Highlights approximate the Real3D board. Geometry, textures, part placement, light levels and reflection coordinates follow the traced program.</p>
+<p>Drag to rotate. Type a record number to isolate any mesh in the directory. Scenery records need the matching course. The people list plays every animation the ROM holds, including spectators who get out of the way. Highlights approximate the Real3D board. Geometry, textures, part placement, light levels and reflection coordinates follow the traced program.</p>
 </main>
 <script>
 'use strict';
@@ -111,13 +114,20 @@ function source(ref){
 }
 // Bendable meshes: vertex count, vertices as [flag, 3 position floats, 3 normal floats], word count,
 // polygon list, then weight groups. Polygon vertices hold an index in the upper 24 bits of the first word.
+// The program scales meshes that have groups by 0.1. A vertex of weight w lies w of the way from the first joint to the second.
 function bendable(a){
-  const o=a&0xffffff,n=bank0.getUint32(o),start=o+4+28*n+4;
-  const get=i=>bank0.getUint32(start+4*i);
+  const o=a&0xffffff,n=bank0.getUint32(o),start=o+4+28*n+4,weight=new Float32Array(n);
+  let g=start+4*bank0.getUint32(start-4);const groups=bank0.getUint32(g);g+=4;
+  for(let i=0;i<groups&&i<16;i++){ // record 2791 has a damaged table
+    const count=bank0.getUint32(g),w=bank0.getFloat32(g+4);if(count>n)break;
+    for(let k=0;k<count;k++)weight[bank0.getUint32(g+8+4*k)]=w;
+    g+=8+4*count;
+  }
+  const get=i=>bank0.getUint32(start+4*i),scale=groups?204.8:2048;
   get.vertex=w=>{
     const at=o+4+28*(w[0]>>>8);check(w[0]>>>8<n,'Vertex index out of range');
     const f=k=>bank0.getFloat32(at+4*k),near=(x,m)=>Math.max(-m,Math.min(m,Math.round(x*m)));
-    return [0,1,2].map(k=>(Math.round(f(1+k)*2048)<<8)|(near(f(4+k),127)&255)).concat(w[3]);
+    return [0,1,2].map(k=>(Math.round(f(1+k)*scale)<<8)|(near(f(4+k),127)&255)).concat(w[3],weight[w[0]>>>8]);
   };
   return get;
 }
@@ -163,11 +173,13 @@ const gl=canvas.getContext('webgl2',{antialias:true,stencil:true,preserveDrawing
 const VS=`#version 300 es
 layout(location=0) in vec3 pos;layout(location=1) in vec3 nrm;layout(location=2) in vec3 fnrm;
 layout(location=3) in vec2 uv;layout(location=4) in uvec4 tile;layout(location=5) in uint flags;layout(location=6) in vec4 col;
+layout(location=7) in float weight;uniform mat3 bend; // second joint seen from the first
 uniform mat4 model,vp;uniform mat3 sphere;uniform vec4 sphereMap; // scale u, v and offset u, v
 uniform bool reflecting;uniform ivec4 retile;uniform int reflPage;uniform vec3 eye;
 out vec3 wp,wn,fn;out vec2 tc;flat out uvec4 t;flat out uint f;flat out vec4 c;
 void main(){
-  vec4 w=model*vec4(pos,1);wp=w.xyz;wn=mat3(model)*nrm;fn=mat3(model)*fnrm;tc=uv;t=tile;f=flags;c=col;
+  mat3 b=mat3(1)+weight*(bend-mat3(1));
+  vec4 w=model*vec4(b*pos,1);wp=w.xyz;wn=mat3(model)*b*nrm;fn=mat3(model)*b*fnrm;tc=uv;t=tile;f=flags;c=col;
   if(retile.z==0&&retile.x>=0)t.xy=uvec2(retile.xy);
   if(reflecting){
     vec3 n=sphere*nrm;
@@ -256,7 +268,7 @@ function initGL(){
     return t;
   });
 }
-const SIZE=44,meshes=new Map();
+const SIZE=48,meshes=new Map();
 function mesh(ref){
   if(meshes.has(ref))return meshes.get(ref);
   const faces=[];const info=walk(ref,(h,f)=>faces.push([h,f]));
@@ -275,7 +287,7 @@ function mesh(ref){
       d.setFloat32(o+20,(p[3]>>>16)*scale,true);d.setFloat32(o+24,(p[3]&65535)*scale,true);
       const t=[((h[4]&31)<<1|h[5]>>>7&1)*32,(h[5]&31)*32,32<<(h[3]>>>3&7),32<<(h[3]&7)];
       t.forEach((x,k)=>d.setUint16(o+28+2*k,x,true));
-      d.setUint32(o+36,flags,true);
+      d.setUint32(o+36,flags,true);d.setFloat32(o+44,p[4]||0,true);
       d.setUint32(o+40,h[4]>>>24|(h[4]>>>16&255)<<8|(h[4]>>>8&255)<<16|(opaque?255:Math.round((h[6]>>>18&31)*255/32))<<24,true);
     }
     const n=face.length;
@@ -285,7 +297,7 @@ function mesh(ref){
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,buf,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array([...solid,...clear,...lines]),gl.STATIC_DRAW);
-  [[3,gl.FLOAT,0],[3,gl.BYTE,12,1],[3,gl.BYTE,16,1],[2,gl.FLOAT,20],[4,gl.UNSIGNED_SHORT,28,0,1],[1,gl.UNSIGNED_INT,36,0,1],[4,gl.UNSIGNED_BYTE,40,1]].forEach(([n,type,o,norm,int],i)=>{
+  [[3,gl.FLOAT,0],[3,gl.BYTE,12,1],[3,gl.BYTE,16,1],[2,gl.FLOAT,20],[4,gl.UNSIGNED_SHORT,28,0,1],[1,gl.UNSIGNED_INT,36,0,1],[4,gl.UNSIGNED_BYTE,40,1],[1,gl.FLOAT,44]].forEach(([n,type,o,norm,int],i)=>{
     gl.enableVertexAttribArray(i);
     if(int)gl.vertexAttribIPointer(i,n,type,SIZE,o);else gl.vertexAttribPointer(i,n,type,!!norm,SIZE,o);
   });
@@ -299,7 +311,8 @@ const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r
 const move=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
 const turnY=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]};
 const turnX=a=>{const c=Math.cos(a),s=Math.sin(a);return [1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]};
-const ID=move(0,0,0),rot=m=>[m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]];
+const turnZ=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]};
+const ID=move(0,0,0),I3=[1,0,0,0,1,0,0,0,1],rot=m=>[m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]];
 
 /* ---------- Vehicle assembly ---------- */
 const NONE=2695, SUN=[.839,1,.57].map(x=>x/Math.hypot(.839,1,.57));   // from a captured shadow matrix
@@ -325,6 +338,7 @@ const rough=()=>{const c=+el('set').value;return !!c&&r32(EFFECT+0x240*(c-1)+4)=
 // The program precomputes 256 disc colors from dark grey to glowing red.
 const discColor=h=>[40+215*h*h,40+20*h**5,40].map(x=>Math.min(255,x)/255);
 function assembly(){
+  if(scene){const s=scene.show(frame);el('stage').textContent=s.label;return s.items}
   if(manual)return [{ref:val('id'),part:'body',m:ID}];
   const s=+el('car').value,o=+el('body').value,rival=o>=0x38,lod=rival?(o-0x38)/4:0,list=[],f=k=>field(s,k);
   const add=(part,ref,m=ID,extra)=>{if(ref&&ref!==NONE&&(part==='body'||on(part)))list.push({ref,part,m,...extra})};
@@ -360,6 +374,82 @@ function assembly(){
   return list;
 }
 
+/* ---------- People and objects ---------- */
+// 161 records: keyframes, frame count, joint count and flags, then parts of [model, joint, second joint or -1].
+const ANIMS=0x8d2b8, OBJECTS=0xa0824, CAMERAMEN=0xf5950, RUN=0xf58c0, JUMPERS=0xf5f80, FPS=57.5, ANGLE=Math.PI/32768;
+const RAISE=1.1306; // people stand this far above their object position
+let scene=null,frame=0;
+function animation(i){
+  const a=ANIMS+0x1ec*i,flags=r32(a+8),joints=flags&255,parts=[];
+  for(let k=0;k<joints;k++){const [model,joint,second]=[0,4,8].map(o=>r32(a+12+12*k+o)|0);if(!model)break;parts.push({model,joint,second})}
+  return {data:r32(a)&0xffffff,frames:r32(a+4),joints,parts,matrices:!!(flags&0x40000000)};
+}
+function joint(a,frame,j){
+  const o=a.data+((frame%a.frames)*a.joints+j)*(a.matrices?48:20),f=k=>bank0.getFloat32(o+4*k),turn=k=>-bank0.getInt16(o+k)*ANGLE;
+  if(a.matrices)return [f(0),f(1),f(2),0,f(3),f(4),f(5),0,f(6),f(7),f(8),0,f(9),f(10),f(11),1];
+  return mul(mul(move(f(0),f(1),f(2)),turnZ(turn(16))),mul(turnY(turn(14)),turnX(turn(12))));
+}
+function pose(i,frame,at=ID){
+  const a=animation(i);
+  return a.parts.map(p=>{
+    const m=joint(a,frame,p.joint),it={ref:p.model,part:'body',m:mul(at,m)};
+    if(p.second>=0){
+      const n=joint(a,frame,p.second),b=it.bend=[];   // transpose of the first rotation times the second
+      for(let c=0;c<3;c++)for(let r=0;r<3;r++)b.push(m[4*r]*n[4*c]+m[4*r+1]*n[4*c+1]+m[4*r+2]*n[4*c+2]);
+    }
+    return it;
+  });
+}
+// One entry of the picker: how many frames it lasts and what it shows at each.
+function choose(value){
+  const [kind,a,b]=value.split(':');
+  if(kind==='anim')return {frames:animation(+a).frames,show:t=>({label:'',items:pose(+a,t)})};
+  if(kind==='run'){ // wait, notice the car, turn a quarter and run
+    const m=r32(CAMERAMEN+4*a)+16*b,p=RUN+36*b,still=r32(m),notice=r32(m+4),run=r32(m+8);
+    const rate=rf(p),end=rf(p+4)||animation(notice).frames,early=rf(p+8),speed=rf(p+12),turn=rom.getInt16(p+16)*ANGLE;
+    const n1=60,n2=Math.ceil(end/rate),n3=30,cycle=animation(run).frames;
+    return {frames:n1+n2+n3,show:t=>{
+      const start=speed*n3/2,at=move(start,RAISE,0);   // keep the run in the middle
+      if(t<n1)return {label:'Waiting. Reacts '+early+' frames before the car arrives',items:still?[{ref:still,part:'body',m:at}]:pose(notice,0,at)};
+      if(t<n1+n2)return {label:'Sees the car',items:pose(notice,Math.floor((t-n1)*rate),at)};
+      const k=t-n1-n2,f=Math.floor(k*rate)%cycle;
+      return {label:'Gets out of the way',items:pose(run,turn<0?(cycle-f)%cycle:f,mul(move(start-speed*k,RAISE,0),turnY(-turn)))};
+    }};
+  }
+  const m=r32(JUMPERS+4*a)+36*b,still=r32(m),leap=r32(m+4),n=animation(leap).frames; // jump
+  return {frames:60+n+30,show:t=>{
+    const at=move(0,RAISE,0);
+    return t<60?{label:'Waiting. Reacts 60 frames before the car arrives',items:still?[{ref:still,part:'body',m:at}]:pose(leap,0,at)}:{label:'Jumps clear',items:pose(leap,Math.min(n-1,t-60),at)};
+  }};
+}
+function measure(){ // one steady frame around the whole motion
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  for(let k=0;k<12;k++)for(const it of scene.show(Math.floor(k*(scene.frames-1)/11)).items){
+    const b=mesh(it.ref);
+    for(let c=0;c<8;c++){
+      const v=[0,1,2].map(x=>c>>x&1?b.hi[x]:b.lo[x]);
+      for(let r=0;r<3;r++){const x=it.m[r]*v[0]+it.m[4+r]*v[1]+it.m[8+r]*v[2]+it.m[12+r];lo[r]=Math.min(lo[r],x);hi[r]=Math.max(hi[r],x)}
+    }
+  }
+  return {lo,hi};
+}
+function listAnimations(){
+  const text=a=>{let s='';for(let c;(c=rom.getUint8(a++));)s+=String.fromCharCode(c);return s},names=new Map();
+  for(let i=0;i<187;i++){const o=OBJECTS+16*i,type=r32(o);if(type===2||type===3)names.set(r32(o+4),text(r32(o+12)))}
+  for(let k=0;k<6;k++)names.set(0x8e+k,'SNOWMAN_'+(k+1));
+  for(let i=9;i<17;i++)names.set(i,'crew '+(i-8));
+  names.set(0x35,'DACHO (ostrich)');names.set(0x36,'HELI');for(const i of [0x37,0x38,0x39])names.set(i,'BIRD '+(i-0x36));
+  const groups=[['Reacts to the car',[]],['Animations',[]]];
+  for(let c=0;c<12;c++){
+    for(let v=0;v<4;v++)groups[0][1].push(['Cameraman '+(c+1)+', run '+(v+1),'run:'+c+':'+v]);
+    for(let v=0;v<2;v++)groups[0][1].push(['Cameraman '+(c+1)+', jump '+(v+1),'jump:'+c+':'+v]);
+  }
+  for(let i=0;i<161;i++)if(i<0x3a||i>0x8d)groups[1][1].push([i+'   '+(names.get(i)||'unnamed'),'anim:'+i]);
+  el('anim').replaceChildren(new Option('People and objects',''),...groups.map(([label,list])=>{
+    const g=document.createElement('optgroup');g.label=label;g.append(...list.map(([a,b])=>new Option(a,b)));return g}));
+}
+function leaveScene(){scene=null;el('anim').value='';el('player').hidden=true}
+
 /* ---------- Drawing ---------- */
 let yaw=-.65,pitch=.32,items=[],pending=false;
 function draw(){if(!pending){pending=true;requestAnimationFrame(render)}}
@@ -369,19 +459,20 @@ function render(){
   if(!w||!h)return;
   gl.viewport(0,0,w,h);gl.clearColor(.075,.13,.155,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
   // Frame the first item (the body or the isolated record).
-  const b=mesh(items[0].ref),centre=b.lo.map((x,i)=>(x+b.hi[i])/2),radius=Math.max(.05,Math.hypot(...b.hi.map((x,i)=>x-b.lo[i]))/2);
+  const b=scene?scene.box:mesh(items[0].ref),centre=b.lo.map((x,i)=>(x+b.hi[i])/2),size=b.hi.map((x,i)=>x-b.lo[i]),reach=Math.max(.05,Math.hypot(...size)/2);
+  const radius=scene?Math.max(.05,size[1]*.62,Math.hypot(size[0],size[2])*.68*h/w):reach;
   const fov=.42,dist=radius/Math.sin(fov/2)*(manual?1.05:.86)/val('zoom')*Math.max(1,1.35*h/w);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   // Model space is left-handed (x right, y up, z forward), so the view mirrors x. Otherwise liveries read backwards.
   const back=[sy*cp,sp,cy*cp],right=[-cy,0,sy],up=[-sy*sp,cp,-cy*sp],eye=centre.map((x,i)=>x+back[i]*dist);
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const view=[right[0],up[0],back[0],0,right[1],up[1],back[1],0,right[2],up[2],back[2],0,-dot(right,eye),-dot(up,eye),-dot(back,eye),1];
-  const near=Math.max(dist-radius*3,dist*.02),far=dist+radius*8,t=1/Math.tan(fov/2);
+  const near=Math.max(dist-reach*3,dist*.02),far=dist+reach*8,t=1/Math.tan(fov/2);
   const vp=mul([t*h/w,0,0,0,0,t,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0],view);
-  const mode=+el('mode').value,floor=manual?0:groundY();
+  const mode=+el('mode').value,floor=scene?b.lo[1]:manual?0:groundY();
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   const shadow=!manual&&on('shadow');
-  if(shadow){
+  if(shadow||scene&&on('shadow')){
     gl.useProgram(ground.p);gl.uniformMatrix4fv(ground.at.vp,false,vp);gl.uniform1f(ground.at.y,floor);
     gl.enable(gl.BLEND);gl.depthMask(false);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.depthMask(true);
   }
@@ -393,6 +484,7 @@ function render(){
   const setup=(it,model)=>{
     gl.uniformMatrix4fv(u.model,false,model);gl.uniform3fv(u.tint,TINT[it.part]||TINT.body);gl.uniform1f(u.alpha,it.alpha??1);
     gl.uniform3fv(u.heat,it.heat||[-1,0,0]);gl.uniform1i(u.reflecting,it.map?1:0);gl.uniform4i(u.retile,-1,0,0,0);
+    gl.uniformMatrix3fv(u.bend,false,it.bend||I3);
     if(it.tile)gl.uniform4i(u.retile,it.tile.x,it.tile.y,0,0);
     if(it.map){
       const t=tileOf(it.map);gl.uniform4i(u.retile,t.x,t.y,t.w,t.h);gl.uniform1i(u.reflPage,t.page);
@@ -437,7 +529,8 @@ function loadTextures(){
   const c=+el('set').value;
   const base=group(0),car=+el('car').value,livery=group(16+car),dirt=on('dirt')?1:0,mud=c===4;
   const tiles=new Map(group(15).map(t=>[t[0],t]));
-  for(const list of [base,c?group(c):[],livery])list.forEach(t=>upload(t));
+  // Group 13 dresses the people and stays loaded beside every course.
+  for(const list of [base,group(13),c?group(c):[],livery])list.forEach(t=>upload(t));
   // Dirty versions: rows 2-4 player mud, 5-7 rival mud, 8-10 player snow, 11-13 rival snow. The three rows of each set are equal.
   if(dirt)for(let i=0;i<8;i++)for(let k=0;k<6;k++){
     const at=row=>r32(DIRT+0x150*i+24*row+4*k);
@@ -456,7 +549,7 @@ function paintSheets(){
     g.putImageData(im,0,0);
   });
 }
-function selectBody(){manual=false;el('id').value=field(+el('car').value,+el('body').value);refresh()}
+function selectBody(){manual=false;leaveScene();el('id').value=field(+el('car').value,+el('body').value);refresh()}
 
 /* ---------- Page wiring ---------- */
 for(const [k,label,checked] of PARTS){
@@ -483,13 +576,30 @@ el('file').onchange=async e=>{
     for(let i=0;i<8;i++)el('car').add(new Option(i+'   '+text(r32(0xf23ec+4*i),8),i));
     for(let i=1;i<7;i++)el('set').add(new Option('Course '+i+'   '+text(r32(0xf27b4+4*i),10),i));
     el('status').textContent='2,716 polygon records and 977 texture packets verified';
-    document.querySelector('main').hidden=false;loadTextures();selectBody();
+    document.querySelector('main').hidden=false;listAnimations();loadTextures();selectBody();
   }catch(err){el('status').textContent=err.message}
   finally{e.target.disabled=false}
 };
 el('car').onchange=()=>{loadTextures();selectBody()};el('body').onchange=selectBody;
 el('set').onchange=()=>{el('p-pod').checked=rough();loadTextures();refresh()};
-el('id').onchange=()=>{const id=val('id');if(Number.isInteger(id)&&id>=0&&id<MODELS){manual=true;refresh()}};
+el('id').onchange=()=>{const id=val('id');if(Number.isInteger(id)&&id>=0&&id<MODELS){leaveScene();manual=true;refresh()}};
+el('anim').onchange=()=>{
+  if(!el('anim').value)return selectBody();
+  const [kind,i]=el('anim').value.split(':'),home=kind!=='anim'?0:i>=9&&i<=15?5:i==0x35||i>=0x94&&i<=0x98?4:0;
+  if(home&&+el('set').value!==home){el('set').value=home;loadTextures()} // the few that take textures from a course
+  scene=choose(el('anim').value);scene.box=measure();manual=true;frame=0;
+  el('player').hidden=false;el('frame').max=scene.frames-1;el('frame').value=0;refresh();play();
+};
+el('frame').oninput=()=>{el('play').checked=false;frame=val('frame');refresh()};
+let started=0,clock=0;
+function play(){const id=++started;clock=performance.now();requestAnimationFrame(now=>step(now,id))}
+function step(now,id){
+  if(id!==started||!scene||!el('play').checked)return;
+  const n=Math.floor((now-clock)*FPS/1000);
+  if(n>0){clock+=n*1000/FPS;frame=(frame+n)%scene.frames;el('frame').value=frame;refresh()}
+  requestAnimationFrame(t=>step(t,id));
+}
+el('play').onchange=play;
 el('assemble').onclick=selectBody;
 for(const k of ['steer','spin','ride','heading','heat'])el(k).oninput=refresh;
 el('plate').onchange=refresh;el('mode').onchange=el('wire').onchange=el('zoom').oninput=window.onresize=draw;

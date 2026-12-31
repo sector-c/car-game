@@ -2,9 +2,9 @@
 
 Open [geometry.html](geometry.html) by downloading the raw file and opening it locally in a current browser with WebGL2 and DecompressionStream. Choose the original srally2.zip. No server, network requests or extraction step are needed. The viewer contains no ROM assets. It reads 28 chips: the four program chips, the sixteen graphics chips and eight banked chips that hold reflection shells and two of the texture sets.
 
-It assembles each car with its livery, wheels, brakes, windows, crew, plates, exhaust, reflections and projected shadow. Each part has a switch. Steering, spin and suspension follow the traced wheel transform. Enter a decimal record ID to isolate any mesh, and choose a course to load its scenery textures, light levels, reflections and rough-road kit. Texture memory shows both 2048 × 1024 pages as the board would hold them. The shape of the highlights is an approximation. The traced data drives everything else.
+It assembles each car with its livery, wheels, brakes, windows, crew, plates, exhaust, reflections and projected shadow. Each part has a switch. Steering, spin and suspension follow the traced wheel transform. The people list plays every animation and shows how the cameramen react to a car. Enter a decimal record ID to isolate any mesh, and choose a course to load its scenery textures, light levels, reflections and rough-road kit. Texture memory shows both 2048 × 1024 pages as the board would hold them. The shape of the highlights is an approximation. The traced data drives everything else.
 
-[verify_textures.py](verify_textures.py) repeats the texture directory check and prints the liveries, shells and reflection maps without a browser.
+[verify_textures.py](verify_textures.py) repeats the texture directory check and prints the liveries, shells and reflection maps without a browser. [verify_animations.py](verify_animations.py) checks the animation table and counts the people on each course.
 
 ## Address conventions and validation
 
@@ -85,7 +85,8 @@ Samples are 16-bit in 8 × 8 blocks. Rows inside a block interleave as 0 1 4 5 8
 |---|---|
 | 0 | 110 packets for all cars: rival liveries, wheels, plates, menu reflection |
 | 1–6 | Courses 1 to 6: DESERT_OLD, FOREST, MOUNTAIN, DESERT, RIVIERA, SWEDISH |
-| 9, 13, 14 | Other scene sets, not matched to a course |
+| 13 | People, animals and camera gear. Resident beside every course set |
+| 9, 14 | Other scene sets, not matched to a course |
 | 15 | 284 replacement tiles: dirty liveries, numbered plates and dirty plates |
 | 16–23 | Player liveries, six packets per car in slot order |
 
@@ -188,7 +189,56 @@ The 181 type 2 entries between 2716 and 2932 are meshes that the processor bends
 2. Word count M, then M words of ordinary polygon list. The first word of each polygon vertex holds a vertex index in its upper 24 bits, and the fourth holds UV.
 3. Group count, then for each group a vertex count, a weight as a float and the vertex indices.
 
-Weights run from 0 to 1 in up to four steps, so each mesh appears to be a joint blended between two transforms. Every polygon list decodes with valid indices. The group table reads cleanly in 180 of the 181 entries. The exception is 2791. They include cloth, limbs, flags and one partial Celica body. The viewer shows them unbent. The motion data that drives them is not decoded.
+Weights run from 0 to 1 in up to four steps. A vertex of weight w lies w of the way between where the first joint and the second joint would carry it:
+
+    v' = v + w (R1⁻¹ R2 v − v), then the first joint's matrix
+
+R1 and R2 are the rotations of the two joints. The routine at 0x35AA0 does this every frame, scales the result by 0.1 and writes a new polygon list to RAM. Every polygon list decodes with valid indices. The group table of 2791 is damaged, and eleven entries (2720, 2920–2922, 2924–2928, 2931, 2932) have no groups and never bend. 2720 is a partial Celica body.
+
+The animation table uses 101 of the 181. They are the detailed people: start marshals, press, TV crews and the car crews. No reference to the other 80 has been found.
+
+## Animations
+
+The table at **0x8D2B8** holds 161 records of 0x1EC bytes:
+
+| Offset | Meaning |
+|---|---|
+| +0 | Keyframe data, a banked address at 0xFF000000 |
+| +4 | Frame count |
+| +8 | Joint count in the low byte. 0x40000000 selects matrix keyframes. The meaning of 0x20000000 is unknown |
+| +0xC | Up to 40 parts of three words: model, joint, second joint. A second joint of −1 means the part is rigid. Model 0 ends the list |
+
+A frame stores every joint in order, relative to the object and not to a parent joint. Matrix joints take 12 floats: nine rotation values, then the position. The others take 20 bytes: three position floats, then X, Y and Z angles as signed 16-bit values where 0x10000 is a full turn. A point is turned about X, then Y, then Z, then moved. In all cases a part has a second joint exactly when its model is a type 2 mesh.
+
+### Object names
+
+The table at 0xA0824 has 187 rows of type, index, function and name. Types 0 and 1 are single models, 2 and 3 are animations, and 4 runs its own function. The names are Sega's: ZOU (elephant), KIRIN (giraffe), SIMAUMA (zebra), DACHO (ostrich), pressman_start, START_HAN, TV_ACT, CAMERAMAN1–12, CAMERAMAN_JUMP1–12.
+
+Pointers at 0x12AB40 give each course its placement list. Entries are 24 bytes: type and slice as 16-bit values, position as three floats, heading and variant as 16-bit values, and a state word. Type 0xBB ends the list. Mountain has 2,760 entries, Desert 1,067, Riviera 1,242 and Swedish 1,475. The Forest pointer leads to an empty list.
+
+### People who react to the car
+
+| Course | Run | Jump | Cheer |
+|---|---|---|---|
+| Mountain | 18 | 4 | 889 |
+| Desert | 32 | 0 | 289 |
+| Riviera | 1 | 1 | 235 |
+| Swedish | 21 | 3 | 307 |
+
+**CAMERAMAN** (0x5EE24) gets out of the way. Its states are the functions 0x5E964, 0x5E7A0, 0x5E518 and 0x5E340:
+
+1. Wait. Each frame the routine at 0x5E184 divides the distance to the player's car by the closing speed. Below 15 units it returns zero, and it returns infinity when the car is moving away. Rival cars are not tested.
+2. When that time drops below the variant's limit of 60, 90 or 120 frames, play the startled animation.
+3. Turn a quarter and run in a straight line at 0.116 or 0.139 units per frame, following the ground height. Variants that turn the other way play the run backwards, so they back off while facing the road.
+4. Once there is no ground to stand on, keep going for about 20 frames and disappear. They return on the next lap.
+
+The four variants are at 0xF58C0, 36 bytes each: animation rate, last startled frame, limit in frames, running speed, turn, camera flash switch and flash position. The still model, startled animation and run animation for each cameraman are listed from 0xF5950. Odd variant numbers mirror the person.
+
+**CAMERAMAN_JUMP** (0x60640) uses the same test with a limit of 60 frames, then plays one jump and vanishes a second later. The ostrich also uses the test. The bird code calls it too, but was not traced further.
+
+**MM_ spectators** (0x650F8) stand still as a single model until a crowd flag at 0x1D1FD0 is set, then loop a 29-frame cheer. In later stages the flag depends on race position. In the first it depends on a percentage at 0x22D610 passing 95, whose source is not settled.
+
+All of these reacting people are built from rigid parts. The bending meshes belong to the larger figures seen in start, press and replay scenes.
 
 ## Test scope
 
@@ -196,9 +246,14 @@ The viewer was run in Chromium with the supplied ZIP. All 8 cars with 5 body typ
 
 Wheel matrices, the reflection mapping, the plate override, the shadow, light levels, dirt and the resident liveries were compared with memory captured from the game running in MAME 0.264. That run needed one branch at 0x79434 patched to get past the network board check. It covered the Desert course with the Escort and the attract mode.
 
+The people list was tested the same way: all 149 entries at their first, middle and last frame, plus play, pause and the way back to a car.
+
+Animation was checked against two moments of a Desert race. All 30 rigid parts of the start marshal matched the decoded joints, and so did every vertex of his nine bent meshes, within one step of the board's fixed-point format. Cameraman 2 was logged through a whole getaway. He reacted when the predicted time fell from 90.5 to 89.8 frames, turned by exactly 0x4000 and moved 0.139 units per frame. The jump, cheer and ostrich behavior comes from reading the code and was not seen live.
+
 ## Open questions
 
 - The exact highlight curve. The ROM supplies a strength (word 0 bits 26–31) and a shininess level per polygon. The curve itself is inside the Real3D chip.
-- The motion data that bends the type 2 meshes.
+- What the 80 unused type 2 meshes were for, and which scenes use the unnamed animations.
+- What the percentage at 0x22D610 measures.
 - What the effect strength at +0x08 does for each effect type.
-- Where texture groups 9, 13 and 14 are used.
+- Where texture groups 9 and 14 are used.
