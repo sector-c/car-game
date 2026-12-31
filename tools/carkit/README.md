@@ -19,9 +19,11 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 Metres, Y up, front toward +Z, ground at 0, origin halfway between the axles.
 
 - `body_lod0` to `body_lod3`, `glass_lod*`, `interior_lod*`. Show one level at a time.
-- `lamps_head_lod*` and `lamps_brake_lod*` with their own materials, so the game can light them.
+- `lamps_head_lod*` and `lamps_brake_lod*` with their own materials, so the game can light them. Everything in `lamps_brake` glows under braking, so indicators belong in `body`.
 - `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`. Move the anchor for suspension, turn it about Y to steer, and turn its children about X to spin.
 
 The JSON next to it repeats the anchors in the modeling axes, where X points to the car's right (in the GLB, +X is its left). It also gives a wider `physics_track`, because the original game keeps visual wheels and physical contact points apart. `lod_screen_size` holds the original's switching thresholds. They compare against its own size metric, so treat them as ratios.
+
+For Godot with C#, use [CarVisual](../../godot/addons/car_visual/README.md). It turns the car to face -Z and drives all of the above.
 
 Nothing in this folder contains game data.
