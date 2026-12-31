@@ -448,7 +448,7 @@ function listAnimations(){
   el('anim').replaceChildren(new Option('People and objects',''),...groups.map(([label,list])=>{
     const g=document.createElement('optgroup');g.label=label;g.append(...list.map(([a,b])=>new Option(a,b)));return g}));
 }
-function leaveScene(){scene=null;el('anim').value='';el('player').hidden=true}
+function leaveScene(){scene=null;el('anim').value='';el('player').hidden=true;if(suited)loadTextures()}
 
 /* ---------- Drawing ---------- */
 let yaw=-.65,pitch=.32,items=[],pending=false;
@@ -524,6 +524,8 @@ function refresh(){
     draw();
   }catch(err){el('stats').textContent=err.message}
 }
+const SUITS=0x131da4;let suited=false;
+function podium(){const [kind,i]=el('anim').value.split(':');return kind==='anim'&&i>=9&&i<=15}
 function loadTextures(){
   memory.forEach(m=>m.fill(0));
   const c=+el('set').value;
@@ -531,6 +533,9 @@ function loadTextures(){
   const tiles=new Map(group(15).map(t=>[t[0],t]));
   // Group 13 dresses the people and stays loaded beside every course.
   for(const list of [base,group(13),c?group(c):[],livery])list.forEach(t=>upload(t));
+  // The winners' scene dresses its crew for the chosen car by copying group 14 over seven Riviera tiles.
+  suited=c===5&&podium();
+  if(suited)for(let i=0;i<7;i++){const k=r32(SUITS+36*i+4+4*car)|0;if(k>=0)upload(group(14)[k],group(5)[r32(SUITS+36*i)][1])}
   // Dirty versions: rows 2-4 player mud, 5-7 rival mud, 8-10 player snow, 11-13 rival snow. The three rows of each set are equal.
   if(dirt)for(let i=0;i<8;i++)for(let k=0;k<6;k++){
     const at=row=>r32(DIRT+0x150*i+24*row+4*k);
@@ -587,6 +592,7 @@ el('anim').onchange=()=>{
   if(!el('anim').value)return selectBody();
   const [kind,i]=el('anim').value.split(':'),home=kind!=='anim'?0:i>=9&&i<=15?5:i==0x35||i>=0x94&&i<=0x98?4:0;
   if(home&&+el('set').value!==home){el('set').value=home;loadTextures()} // the few that take textures from a course
+  else if(suited!==(podium()&&+el('set').value===5))loadTextures();
   scene=choose(el('anim').value);scene.box=measure();manual=true;frame=0;
   el('player').hidden=false;el('frame').max=scene.frames-1;el('frame').value=0;refresh();play();
 };

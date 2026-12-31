@@ -61,7 +61,7 @@ Each record holds this set of parts. IDs are directory indexes. Entries marked a
 
 Earlier versions of this page gave each car four wheel IDs from +0x04 to +0x10, one per corner. They are really two left and right pairs, repeated at +0x1C to +0x28, and the normal pair serves both axles. The code also has per-car exceptions. The Lancer adds 2491, 2576 or 2621 to its three body types. The Escort adds an 18-face roof piece from program address 0x200004 or 0x202118. The Stratos replaces its windows with 0x20AA44. The Celica and Delta take some [lamps](#lamps) from program ROM.
 
-A ninth detailed body at ID **2492** (0x659A32, 1,921 faces) uses the Lancer texture layout and closely resembles 2489 with a wider bounding box. No car record, pointer table or immediate load in the program refers to it. It is probably a leftover, but an indirect reference cannot be ruled out.
+A ninth detailed body at ID **2492** (0x659A32, 1,921 faces) is a one-piece Lancer. It shares 2,323 of its 2,607 vertices with the player body 2489. The game's body leaves holes for the lamps and adds them as separate parts. 2492 has the head, fog and tail lamps, their lenses and the door mirrors built in, which makes it 8 cm wider if a unit is a meter. It lacks the windscreen banner and has plain window frames. No car record, pointer table or immediate load refers to it. It looks like the Lancer from before the lamps were split off so they could be switched on.
 
 Model space is left-handed: X right, Y up, Z forward. The first viewer drew it right-handed, so the cars were mirrored. The liveries read correctly now.
 
@@ -86,7 +86,8 @@ Samples are 16-bit in 8 × 8 blocks. Rows inside a block interleave as 0 1 4 5 8
 | 0 | 110 packets for all cars: rival liveries, wheels, plates, menu reflection |
 | 1–6 | Courses 1 to 6: DESERT_OLD, FOREST, MOUNTAIN, DESERT, RIVIERA, SWEDISH |
 | 13 | People, animals and camera gear. Resident beside every course set |
-| 9, 14 | Other scene sets, not matched to a course |
+| 9 | Selection menus: car and course pictures, transmission, game mode texts in Japanese and English, digits |
+| 14 | Racing overalls and caps for each car's crew, see [below](#the-winners-scene) |
 | 15 | 284 replacement tiles: dirty liveries, numbered plates and dirty plates |
 | 16–23 | Player liveries, six packets per car in slot order |
 
@@ -142,7 +143,9 @@ The disc glows under braking. The routine at 0x1D5AC keeps a heat value from 0 t
 
 ## Courses, light and the rough-road kit
 
-The global at 0x2259F8 is the course number. The name table at 0xF27B8 reads DESERT_OLD, FOREST, MOUNTAIN, DESERT, RIVIERA, SWEDISH, INVALID(6), INVALID(7) for 1 to 8. The scenery in texture groups 1 to 6 fits those names. DESERT_OLD has only seven small packets, so it looks like a leftover.
+The global at 0x2259F8 is the course number. The name table at 0xF27B8 reads DESERT_OLD, FOREST, MOUNTAIN, DESERT, RIVIERA, SWEDISH, INVALID(6), INVALID(7) for 1 to 8. The scenery in texture groups 1 to 6 fits those names. DESERT_OLD has only seven small packets, a strip of forest fence, and its course record now points at DESERT.
+
+The practice menu maps its four slots to courses through the table at 0xF1F20, which holds 3, 2, 4, 5 counting from 0. Writing 1 over the Mountain slot (0xF1F24) starts a race on **FOREST**, which the game never offers. It ran for 80 emulated seconds in MAME with road, collision, scenery, a rival car, light and snow all working. It has no spectators, and the clock stayed at 99. With no steering the car crawled along the edge, so a full lap has not been driven. Writing 0 gives the normal Desert.
 
 Course records start at 0xE8408 with a 0x60-byte stride. They hold the sun direction at +0x18, ambient light at +0x30 and sun strength at +0x34. A second table at 0x12FCC8, 0x240 bytes per course and 0x24 per row, adjusts them along the road:
 
@@ -155,7 +158,19 @@ Course records start at 0xE8408 with a 0x60-byte stride. They hold the sun direc
 | +0x14 to +0x1C | Fog color |
 | +0x20 | Fog distance |
 
-The captured Desert frame had sun 0.6 and ambient 0.695. The tables give 1.0 × 0.6 and 0.5 × 1.4, so they agree to within the 8-bit rounding of the ambient value. Effect type 1, used on both desert courses, is what fits the rough-road kit.
+At load time the rows are blended along the road into one 0x20-byte record per slice at 0x143628. Each frame the routine at 0x1CEBC acts on the type of the current slice:
+
+| Type | Courses | What it does |
+|---|---|---|
+| 0 | Mountain | Nothing extra |
+| 1 | Desert, DESERT_OLD | Selects the rough-road kit. The strength is ignored |
+| 2 | Forest, Swedish | Falling snow around the camera (0x246D8). The strength sets how much |
+| 3 | None | Nothing extra |
+| 4 | Riviera | Night: headlight beam, street lamps and brake lamp flares. The strength is 0 and ignored |
+
+The number of flakes is 300 × strength, at most 300. They drift through an 8-unit box that moves with the camera, and flakes closer than one unit are skipped. The flake is record 2712. On Swedish the snow starts at 0, rises to full strength about a quarter of the way round, and fades out by the end of the lap, while the fog closes in from 350 to 90 units. Forest has one heavy patch halfway, with fog going from 3,000 to 90.
+
+The captured Desert frame had sun 0.6 and ambient 0.695. The tables give 1.0 × 0.6 and 0.5 × 1.4, so they agree to within the 8-bit rounding of the ambient value. The same check holds on the others: ambient 0.45 on Mountain, 0.26 on Forest and 0.5 × 1.4 on Swedish, with fog density equal to 1 / distance and the fog color from the table. The player's own car is drawn in a separate view that uses the course's base sun and ambient without the row multipliers. Riviera's scenery has its own lamp direction and an ambient of 0.4, set by the night code.
 
 ## Lamps
 
@@ -193,9 +208,22 @@ Weights run from 0 to 1 in up to four steps. A vertex of weight w lies w of the 
 
     v' = v + w (R1⁻¹ R2 v − v), then the first joint's matrix
 
-R1 and R2 are the rotations of the two joints. The routine at 0x35AA0 does this every frame, scales the result by 0.1 and writes a new polygon list to RAM. Every polygon list decodes with valid indices. The group table of 2791 is damaged, and eleven entries (2720, 2920–2922, 2924–2928, 2931, 2932) have no groups and never bend. 2720 is a partial Celica body.
+R1 and R2 are the rotations of the two joints. The routine at 0x35AA0 does this every frame, scales the result by 0.1 and writes a new polygon list to RAM. Every polygon list decodes with valid indices. The group table of 2791 is damaged, and eleven entries (2720, 2920–2922, 2924–2928, 2931, 2932) have no groups and are not bent by joints.
 
-The animation table uses 101 of the 181. They are the detailed people: start marshals, press, TV crews and the car crews. No reference to the other 80 has been found.
+The animation table uses 101 of the 181. They are the detailed people: start marshals, press, TV crews and the car crews. The other 80 are:
+
+| Records | What they are |
+|---|---|
+| 2920, 2924, 2926 | **Used.** Waving flags, moved by a cloth simulation: 2920 is the start marshal's checkered flag, 2926 flies twice in the winners' scene |
+| 2927, 2931 | **Used.** Strips loaded by the tire effect code at 0x26CD8 (tread marks and wheel spin smoke) |
+| 2921, 2922, 2925, 2928, 2932 | Spare flags and strips. No reference found |
+| 2720 | Celica body for a **cut crash damage system**, see below |
+| 2749–2757, 2767–2775, 2848–2883, 2893–2901 | Seven spare figures of nine meshes each. By vertex and group counts, 2875–2883 and 2893–2901 are twins of the two start marshals and the others match the car crews |
+| 2788–2791, 2839, 2845 | Loose parts next to the press figures |
+
+No reference to the spare figures has been found, so their role is inferred from their shape and position in the directory.
+
+**Denting.** The routine at 0x20D40 copies body 2720 to RAM. The one at 0x209AC then pushes every vertex that lies beyond a set of planes back onto the plane and rebuilds the polygon list, so the body would crumple where something hit it. Neither has a caller, and only the Celica has such a body.
 
 ## Animations
 
@@ -240,11 +268,17 @@ The four variants are at 0xF58C0, 36 bytes each: animation rate, last startled f
 
 All of these reacting people are built from rigid parts. The bending meshes belong to the larger figures seen in start, press and replay scenes.
 
+## The winners' scene
+
+The scene set up from 0x8630 uses Riviera's textures and plays animations 0xD and 0xE, a driver and co-driver with champagne. Before it starts, 0x1D978 dresses them for the player's car. The table at **0x131DA4** has seven rows of nine words: a packet of group 5, then one packet of group 14 for each car, or −1 to keep the original. The replacement is drawn over the group 5 tile. The viewer does the same for animations 9 to 15 with the selected car.
+
 ## Test scope
 
 The viewer was run in Chromium with the supplied ZIP. All 8 cars with 5 body types each, with the optional parts off and on, and all 2,933 directory records rendered without an error. The file picker, a damaged ZIP, dragging, zoom, steering, record entry and the drive animation were exercised through the page. Other browsers were not tested.
 
 Wheel matrices, the reflection mapping, the plate override, the shadow, light levels, dirt and the resident liveries were compared with memory captured from the game running in MAME 0.264. That run needed one branch at 0x79434 patched to get past the network board check. It covered the Desert course with the Escort and the attract mode.
+
+Later runs covered Mountain, Riviera, Swedish and Forest, also with the Escort. On each, every packet of the course's own texture group and of group 13 was in texture memory, and light, ambient, fog color and fog density matched the tables. On the course menu all 58 packets of group 9 were loaded. Snow was tested by writing the strength in RAM: at 1.0 exactly 300 flakes were drawn. The winners' scene, the tire strips and the denting code come from reading the program and were not seen live.
 
 The people list was tested the same way: all 149 entries at their first, middle and last frame, plus play, pause and the way back to a car.
 
@@ -253,7 +287,6 @@ Animation was checked against two moments of a Desert race. All 30 rigid parts o
 ## Open questions
 
 - The exact highlight curve. The ROM supplies a strength (word 0 bits 26–31) and a shininess level per polygon. The curve itself is inside the Real3D chip.
-- What the 80 unused type 2 meshes were for, and which scenes use the unnamed animations.
+- Which scenes use the unnamed animations. The crew figure in animations 9 to 12 shows small gaps in the trousers in the viewer. The one in 13 to 15 does not.
 - What the percentage at 0x22D610 measures.
-- What the effect strength at +0x08 does for each effect type.
-- Where texture groups 9 and 14 are used.
+- Whether anything in the program still selects FOREST without a patch.
