@@ -1,0 +1,134 @@
+using Godot;
+
+/// <summary>Builds a test area: a strip of each surface, a ramp, a hill, walls and a parked car.</summary>
+public partial class Demo : Node3D
+{
+    public SlideCar Car { get; private set; } = null!;
+    private Camera3D _camera = null!;
+    private Label _label = null!;
+
+    public override void _Ready()
+    {
+        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, 40, 0), ShadowEnabled = true, LightEnergy = 0.75f });
+        AddChild(new WorldEnvironment
+        {
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Color,
+                BackgroundColor = new Color(0.55f, 0.7f, 0.85f),
+                AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = Colors.White,
+                AmbientLightEnergy = 0.25f,
+            },
+        });
+        // Strips run along the driving direction, 60 m wide.
+        (string Surface, string Color)[] strips =
+        {
+            ("Snow", "dfe6ea"), ("Tarmac", "55585c"), ("Gravel", "a08d6d"), ("Dirt", "7a5a3c"), ("Water", "3f7fa6"),
+        };
+        for (int i = 0; i < strips.Length; i++)
+        {
+            StaticBody3D strip = Box(new Vector3((i - 1) * 60, -0.5f, -400), new Vector3(60, 1, 1000), strips[i].Color);
+            strip.SetMeta("surface", strips[i].Surface);
+            Text(strips[i].Surface, new Vector3((i - 1) * 60, 0.05f, 60));
+        }
+        for (int i = 0; i < 40; i++)
+            for (int j = 0; j < strips.Length; j++)
+                Paint(new Vector3((j - 1) * 60, 0.01f, 80 - i * 25), new Vector3(0.3f, 0.02f, 6));
+        Box(new Vector3(-91, 1, -400), new Vector3(2, 3, 1000), "c23b2e");
+        Box(new Vector3(211, 1, -400), new Vector3(2, 3, 1000), "c23b2e");
+        Box(new Vector3(60, 1, -901), new Vector3(304, 3, 2), "c23b2e");
+        Box(new Vector3(60, 1, 101), new Vector3(304, 3, 2), "c23b2e");
+        // A jump on the tarmac and one on the gravel.
+        Ramp(new Vector3(15, 0, -200));
+        Ramp(new Vector3(75, 0, -200));
+
+        var scene = GD.Load<PackedScene>("res://addons/slide_car/slide_car.tscn");
+        SlideCar parked = scene.Instantiate<SlideCar>();
+        parked.Position = new Vector3(-12, 0, -60);
+        Dress(parked, "e0b23a");
+        AddChild(parked);
+        Car = scene.Instantiate<SlideCar>();
+        Dress(Car, "2f5fb3");
+        Car.AddChild(new PlayerDriver { Name = "Player" });
+        AddChild(Car);
+
+        _camera = new Camera3D { Fov = 65, Far = 2000 };
+        AddChild(_camera);
+        _camera.MakeCurrent();
+        var layer = new CanvasLayer();
+        AddChild(layer);
+        _label = new Label { Position = new Vector2(20, 16) };
+        _label.AddThemeFontSizeOverride("font_size", 22);
+        _label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _label.AddThemeConstantOverride("outline_size", 6);
+        layer.AddChild(_label);
+    }
+
+    public override void _Process(double delta)
+    {
+        // The car node points along the travel direction, so the camera shows the slide by itself.
+        Vector3 target = Car.GlobalPosition;
+        _camera.GlobalPosition = target + Car.GlobalBasis * new Vector3(0, 2.6f, 6.5f);
+        _camera.LookAt(target + Vector3.Up * 1.1f);
+        _label.Text = $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
+            + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
+            + "W/S gas and brake, A/D steer, Space handbrake, R restart, 1/2/3 all, rear or front-wheel drive";
+    }
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
+        string? preset = key.PhysicalKeycode switch
+        {
+            Key.Key1 => "awd", Key.Key2 => "rwd", Key.Key3 => "fwd", _ => null,
+        };
+        if (preset != null) Car.Tuning = GD.Load<CarTuning>($"res://addons/slide_car/tuning/{preset}.tres");
+        if (preset != null || key.PhysicalKeycode == Key.R) Car.Place(Transform3D.Identity);
+    }
+
+    private StaticBody3D Box(Vector3 position, Vector3 size, string color)
+    {
+        var body = new StaticBody3D { Position = position };
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        body.AddChild(Mesh(size, color));
+        AddChild(body);
+        return body;
+    }
+
+    private void Ramp(Vector3 position)
+    {
+        StaticBody3D ramp = Box(position + Vector3.Down * 0.35f, new Vector3(10, 1, 18), "d9a441");
+        ramp.RotationDegrees = new Vector3(6, 0, 0);
+    }
+
+    private void Paint(Vector3 position, Vector3 size)
+    {
+        MeshInstance3D line = Mesh(size, "f2f2f2");
+        line.Position = position;
+        AddChild(line);
+    }
+
+    private void Text(string text, Vector3 position) => AddChild(new Label3D
+    {
+        Text = text, Position = position, RotationDegrees = new Vector3(-90, 0, 0), PixelSize = 0.05f, FontSize = 96,
+    });
+
+    private static MeshInstance3D Mesh(Vector3 size, string color) => new()
+    {
+        Mesh = new BoxMesh { Size = size, Material = new StandardMaterial3D { AlbedoColor = new Color(color) } },
+    };
+
+    /// <summary>A placeholder body with four wheels.</summary>
+    private static void Dress(SlideCar car, string color)
+    {
+        var body = car.GetNode<Node3D>("Body");
+        MeshInstance3D hull = Mesh(new Vector3(1.7f, 0.5f, 4), color);
+        hull.Position = new Vector3(0, 0.55f, 0);
+        body.AddChild(hull);
+        MeshInstance3D cabin = Mesh(new Vector3(1.4f, 0.5f, 1.8f), "20242a");
+        cabin.Position = new Vector3(0, 1.0f, 0.3f);
+        body.AddChild(cabin);
+        body.AddChild(new DemoWheels { Car = car });
+    }
+}
