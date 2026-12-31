@@ -2,98 +2,122 @@
 
 SPEC = {
     "name": "Kestrel RS",
-    "length": (-1.98, 2.06), "width": 1.77, "height": 1.42,
-    "axles": (1.27, -1.27), "track": 1.49, "wheel_radius": .30, "wheel_width": .25, "rim_radius": .215,
-    "arch_radius": .385, "flare": .035, "flare_width": .17,
+    "length": (-1.96, 2.04), "width": 1.77, "height": 1.42,
+    "axles": (1.27, -1.27), "track": 1.50, "wheel_radius": .31, "wheel_width": .25, "rim_radius": .225,
+    "arch_radius": .375, "flare": .012, "flare_width": .16, "arch_lip": {"width": .085, "out": .026},
     # Feature lines from the sill up. Points are (z, x, y). split adds rows above that line,
-    # until drops the line at that detail level and later.
+    # until drops the line at that detail level and later, crease keeps its edge crisp (True or a Z range).
     "lines": [
-        {"name": "sill", "split": 2, "points": [(-1.98, .70, .30), (-1.6, .80, .22), (-.8, .83, .19), (.8, .83, .19), (1.6, .82, .19), (2.06, .70, .20)]},
-        {"name": "lower", "split": 2, "round": True, "until": 2, "points": [(-1.98, .76, .46), (-1.5, .845, .42), (0, .85, .40), (1.5, .845, .42), (2.06, .74, .42)]},
-        {"name": "waist", "split": 2, "round": True, "until": 2, "points": [(-1.98, .77, .66), (-1.5, .845, .66), (0, .845, .62), (1.5, .83, .60), (2.06, .72, .56)]},
-        {"name": "shoulder", "split": 1, "points": [(-1.98, .73, .92), (-1.4, .80, .92), (0, .81, .89), (.9, .80, .86), (1.5, .77, .80), (2.06, .66, .68)]},
-        {"name": "belt", "points": [(-1.98, .68, .97), (-1.4, .74, .965), (0, .75, .935), (.9, .74, .90), (1.5, .70, .84), (2.06, .58, .71)]},
+        {"name": "sill", "split": 2, "points": [(-1.96, .72, .30), (-1.6, .80, .24), (-.8, .835, .19), (.8, .835, .19), (1.6, .81, .19), (2.04, .74, .20)]},
+        {"name": "lower", "split": 1, "until": 2, "crease": (-.86, .86), "points": [(-1.96, .77, .52), (-1.5, .82, .50), (-.8, .845, .36), (.8, .845, .36), (1.5, .815, .45), (2.04, .755, .45)]},
+        {"name": "waist", "split": 2, "until": 2, "crease": True, "points": [(-1.96, .775, .70), (-1.5, .835, .70), (0, .84, .66), (1.5, .815, .63), (2.04, .75, .60)]},
+        {"name": "shoulder", "split": 1, "crease": True, "points": [(-1.96, .74, .90), (-1.4, .79, .905), (0, .80, .885), (.9, .79, .865), (1.5, .765, .815), (2.04, .71, .705)]},
+        {"name": "belt", "points": [(-1.96, .69, .945), (-1.4, .735, .955), (0, .745, .935), (.9, .735, .90), (1.5, .705, .845), (2.04, .65, .725)]},
     ],
-    "crown": [(-1.98, .02), (.8, .035), (1.4, .05), (2.06, .03)],
+    "crown": [(-1.96, .015), (.8, .035), (1.4, .045), (2.04, .02)],
     "stations": [(-1.8, 1), (0, 2), (1.05, 2), (1.80, 0)],
-    # rake is (height fraction, Z offset). Positive pushes the nose forward and the tail backward.
-    "nose": {"rake": [(0, -.03), (.25, .02), (.5, .015), (.75, -.05), (1, -.13)], "bulge": .13, "blend": .5, "corner": .22, "tuck": .55, "recess": [(.26, .40, .50, .07)]},
-    "rump": {"rake": [(0, -.06), (.25, .02), (.5, .0), (1, -.10)], "bulge": .07, "blend": .4},
+    "bumper": {"line": "lower", "out": .035},
+    "nose": {"rake": [(0, -.05), (.25, .02), (.5, .0), (.75, -.035), (1, -.085)], "bulge": .10, "blend": .34, "corner": .15, "tuck": .5,
+             "recess": [(.24, .37, .46, .06), (.52, .67, .30, .035)]},
+    "rump": {"rake": [(0, -.05), (.25, .01), (.5, .0), (1, -.07)], "bulge": .05, "blend": .30, "corner": .12, "tuck": .45},
     "cabin": {
-        "cowl": .86, "tail": -1.72,
-        # (z at the belt, z at the roof) for each pillar
-        "pillars": [(.86, .16), (-.28, -.34), (-1.72, -1.36)],
-        "windows": [(.74, -.22)[::-1], (-.34, -1.42)[::-1]],
-        "roof": [(-1.36, .545, 1.33, .03), (-.8, .57, 1.375, .035), (-.2, .575, 1.385, .035), (.16, .555, 1.35, .035)],
-        "cowl_bulge": .13, "screen_bulge": .08, "tail_bulge": .05, "rear_bulge": .05, "tumble": .02, "banner": .84, "seat_z": -.22,
+        "cowl": .84, "tail": -1.70,
+        "pillars": [(.84, .14), (-.28, -.34), (-1.70, -1.36)],       # (z at the belt, z at the roof)
+        "windows": [(-.22, .74), (-1.42, -.33)],
+        "roof": [(-1.36, .55, 1.335, .025), (-.8, .57, 1.375, .03), (-.2, .575, 1.385, .03), (.14, .56, 1.355, .03)],
+        "cowl_bulge": .12, "screen_bulge": .08, "tail_bulge": .05, "rear_bulge": .05, "tumble": .015, "banner": .84, "seat_z": -.22,
     },
 }
 
+HEAD = [(.34, .535), (.70, .525), (.67, .665), (.34, .675)]        # shaped lamps, corner by corner as (x, y)
+TAIL = [(.44, .68), (.76, .68), (.74, .875), (.48, .875)]
+
 
 def extras(m, lv):
-    # Roof wing on two stems
-    m.box("body", "accent", (0, 1.44, -1.83), (.60, 1.465, -1.50), mirror=True)
+    # Roof wing: a curved blade made of two boxes, end plates and stems
+    m.box("body", "accent", (0, 1.445, -1.66), (.62, 1.47, -1.46), shift=(0, -.01))
+    m.box("body", "accent", (0, 1.455, -1.84), (.62, 1.50, -1.655), taper=(1, .6), shift=(0, -.05))
+    m.box("body", "black", (.30, 1.32, -1.56), (.325, 1.45, -1.40), shift=(0, -.07))
     if lv < 2:
-        m.box("body", "accent", (.60, 1.36, -1.86), (.62, 1.50, -1.48))
-    m.box("body", "black", (.30, 1.30, -1.62), (.33, 1.45, -1.46), shift=(0, -.06))
-    # Mirrors
-    if lv < 2:
-        m.box("body", "accent2", (.80, .95, .55), (.93, 1.06, .64), taper=(.9, .8))
-        m.box("body", "black", (.72, .93, .57), (.82, .97, .62))
+        m.box("body", "accent2", (.62, 1.37, -1.88), (.64, 1.52, -1.44), taper=(1, .85), shift=(0, -.03))
+        m.box("body", "accent2", (.79, .94, .52), (.93, 1.06, .62), taper=(.88, .75))                 # mirrors
+        m.box("body", "black", (.72, .92, .55), (.82, .955, .61))
+        m.patch("lamps_head", "front", HEAD, .012, 3 if lv == 0 else 1)
+        m.patch("lamps_brake", "rear", TAIL, .012, 3 if lv == 0 else 1)
     if lv == 0:
-        m.box("body", "top", (0, 1.41, -.02), (.16, 1.47, -.34), taper=(.9, .5), shift=(0, -.08))    # roof scoop
-        m.box("body", "black", (.18, .845, 1.18), (.42, .90, 1.40), taper=(.9, .3), shift=(0, -.08))  # bonnet vents
-        m.box("body", "tyre", (.62, .06, .82), (.86, .22, .84))                                       # mud flaps
-        m.box("body", "tyre", (.62, .06, -1.74), (.86, .22, -1.72))
-        m.tube("body", "metal", (.42, .25, -1.88), (.42, .25, -2.06), .04, 8, mirror=False)
-        m.disc("body", "black", (.42, .25, -2.061), .032, (0, 0, -1), 8, mirror=False)
-        m.tube("body", "metal", (.45, .88, 1.60), (.45, .90, 1.60), .02, 6)
-    if lv < 2:
-        n, on = (10 if lv == 0 else 6), m.surface
-        lamps = [("lamps_head", "head", on("front", x, y, .035), r, (.1, .05, 1)) for x, y, r in ((.49, .60, .062), (.34, .605, .055))]
-        lamps += [("lamps_head", "head", (x, .80, 1.98), .088, (0, .05, 1)) for x in (.12, .34)]      # spotlight pod
-        lamps += [("lamps_brake", "brake", on("rear", .56, .81, .025), .055, (.1, 0, -1)),
-                  ("body", "indicator", on("rear", .56, .68, .025), .042, (.1, 0, -1))]
-        for part, color, at, r, axis in lamps:
-            m.disc(part, color, at, r, axis, n, .06)
+        for x in (.13, .36):                                                                          # spotlight pod
+            m.disc("lamps_head", "spot", (x, .82, 1.99), .095, (0, .04, 1), 12, .10)
+        m.box("body", "black", (0, .715, 1.84), (.44, .745, 1.98))
+        m.box("body", "top", (0, 1.40, .02), (.15, 1.455, -.30), taper=(.9, .5), shift=(0, -.08))     # roof scoop
+        m.box("body", "black", (.02, 1.405, .02), (.13, 1.435, .023))
+        for z in (1.12, 1.24, 1.36):                                                                  # bonnet louvres
+            y = m.surface("top", .36, z)[1]
+            m.box("body", "black", (.22, y - .01, z - .035), (.50, y + .014, z + .035), taper=(.96, .2), shift=(0, -.03))
+        m.box("body", "black", (0, .185, 1.80), (.72, .203, 2.07), taper=(.98, 1))                    # splitter
+        m.box("body", "tyre", (.62, .05, .80), (.87, .22, .82)); m.box("body", "tyre", (.62, .05, -1.76), (.87, .22, -1.74))
+        m.tube("body", "metal", (.42, .25, -1.88), (.42, .25, -2.07), .045, 8, mirror=False)
+        m.disc("body", "black", (.42, .25, -2.071), .037, (0, 0, -1), 8, mirror=False)
+        m.box("body", "black", (.10, .22, -1.99), (.30, .34, -1.94))                                  # diffuser blocks
 
 
 SPEC["extras"] = extras
-RED, NAVY, WHITE, INK, GOLD = (208, 44, 36), (22, 38, 92), (238, 237, 232), (30, 32, 36), (240, 176, 40)
+RED, NAVY, WHITE, INK, GOLD, SKY = (206, 38, 32), (18, 32, 84), (240, 239, 234), (24, 26, 30), (244, 178, 36), (64, 140, 205)
 SWATCHES = {"accent": RED, "accent2": NAVY}
 
 
 def livery(p):
     p.fill("side", WHITE); p.fill("front", WHITE); p.fill("rear", NAVY); p.fill("top", WHITE)
-    # A rising sash that wraps from the flank over the roof and onto the tail
-    p.poly("side", [(-2.2, .1), (-.35, .1), (.55, .95), (-.1, 1.5), (-2.2, 1.5)], NAVY)
-    p.poly("side", [(-.35, .1), (-.10, .1), (.80, .95), (.55, .95)], RED)
-    p.poly("side", [(-.02, .1), (.06, .1), (.96, .95), (.88, .95)], GOLD)
-    p.poly("top", [(-2.2, -1), (-.55, -1), (-.55, 1), (-2.2, 1)], NAVY)
-    p.poly("top", [(-.55, -1), (-.40, -1), (-.40, 1), (-.55, 1)], RED)
-    p.poly("top", [(.8, -.16), (2.3, -.30), (2.3, .30), (.8, .16)], RED)
-    p.poly("top", [(.8, -.09), (2.3, -.20), (2.3, .20), (.8, .09)], NAVY)
-    p.poly("front", [(-1, .1), (1, .1), (1, .24), (-1, .24)], NAVY)
-    p.poly("front", [(-1, .24), (1, .24), (1, .265), (-1, .265)], RED)
-    # Panel gaps carry most of the surface detail
-    p.line("side", [(.70, .24), (.70, .60), (.80, .90)]); p.line("side", [(.70, .24), (-.28, .24), (-.28, 1.0)])
-    p.line("side", [(-1.98, .47), (-1.68, .47)]); p.line("side", [(1.68, .44), (2.1, .44)])
-    p.poly("side", [(-.20, .77), (-.05, .77), (-.05, .80), (-.20, .80)], INK)
-    p.line("top", [(.95, -.72), (1.5, -.68), (2.0, -.56)]); p.line("top", [(.95, .72), (1.5, .68), (2.0, .56)])
-    p.line("rear", [(-.66, .56), (.66, .56)]); p.line("rear", [(-.62, .56), (-.62, .95)]); p.line("rear", [(.62, .56), (.62, .95)])
-    # Face
-    p.poly("front", [(-.66, .54), (.66, .54), (.62, .69), (-.62, .69)], INK)
-    p.grille("front", [(-.24, .55), (.24, .55), (.24, .68), (-.24, .68)], 4)
-    p.poly("rear", [(-.72, .60), (-.48, .60), (-.48, .88), (-.72, .88)], INK); p.poly("rear", [(.72, .60), (.48, .60), (.48, .88), (.72, .88)], INK)
-    # Lettering and door number
+    # A sash that starts at the front wheel and grows toward the tail, edged with thin bands
+    p.poly("side", [(-2.2, .1), (-.30, .1), (.62, .98), (.0, 1.5), (-2.2, 1.5)], NAVY)
+    for a, b, c in ((-.30, .20, RED), (.24, .07, GOLD), (.0, .0, WHITE), (.35, .05, SKY)):
+        if b:
+            p.poly("side", [(-.30 + (a + .30), .1), (-.30 + (a + .30) + b, .1), (.62 + (a + .30) + b, .98), (.62 + (a + .30), .98)], c)
+    p.poly("top", [(-2.2, -1), (-.75, -1), (-.45, 0), (-.75, 1), (-2.2, 1)], NAVY)
+    p.poly("top", [(-.75, -1), (-.58, -1), (-.28, 0), (-.58, 1), (-.75, 1), (-.45, 0)], RED)
+    p.poly("top", [(-.54, -1), (-.48, -1), (-.18, 0), (-.48, 1), (-.54, 1), (-.24, 0)], GOLD)
+    p.poly("top", [(.80, -.9), (1.30, -.9), (2.3, -.30), (2.3, -.14), (.80, -.56)], NAVY); p.poly("top", [(.80, .9), (1.30, .9), (2.3, .30), (2.3, .14), (.80, .56)], NAVY)
+    p.poly("top", [(.80, -.56), (2.3, -.14), (2.3, -.07), (.80, -.42)], RED); p.poly("top", [(.80, .56), (2.3, .14), (2.3, .07), (.80, .42)], RED)
+    p.poly("front", [(-1, .1), (1, .1), (1, .235), (-1, .235)], NAVY)
+    p.poly("front", [(-1, .385), (1, .385), (1, .40), (-1, .40)], RED)
+    p.poly("rear", [(-1, .1), (1, .1), (1, .30), (-1, .30)], INK); p.poly("rear", [(-1, .505), (1, .505), (1, .53), (-1, .53)], RED)
+    # Panel gaps
+    p.line("side", [(.76, .26), (.72, .60), (.80, .90)]); p.line("side", [(.76, .26), (-.28, .26), (-.28, .95)])
+    p.line("side", [(-2, .51), (-1.62, .51)], INK, .012); p.line("side", [(1.62, .45), (2.1, .45)], INK, .012)
+    p.poly("side", [(-.20, .775), (-.04, .775), (-.04, .81), (-.20, .81)], INK)
+    p.disc("side", (-1.05, .80), .045, NAVY, INK)
+    p.line("top", [(.93, -.70), (1.5, -.67), (1.98, -.62)]); p.line("top", [(.93, .70), (1.5, .67), (1.98, .62)])
+    p.line("rear", [(-.68, .60), (.68, .60)]); p.line("rear", [(-.42, .60), (-.42, .95)]); p.line("rear", [(.42, .60), (.42, .95)])
+    # Face and tail
+    p.lens("front", HEAD, "head", 3); p.lens("front", [(-x, y) for x, y in HEAD], "head", 3)
+    p.poly("front", [(.31, .50), (-.31, .50), (-.31, .69), (.31, .69)], INK); p.grille("front", [(-.30, .51), (.30, .51), (.30, .68), (-.30, .68)], 7)
+    p.grille("front", [(-.47, .235), (.47, .235), (.47, .375), (-.47, .375)], 5)
+    for s in (1, -1):
+        p.lens("rear", [(s*x, y) for x, y in TAIL], "tail", 4)
+        p.poly("rear", [(s*.62, .685), (s*.755, .685), (s*.75, .745), (s*.62, .745)], (238, 144, 40))
+        p.badge("front", (s*.60, .32), .07, "HALDEN", WHITE, NAVY)
+        p.badge("rear", (s*.60, .41), .075, "NORDGRIP", INK, GOLD)
+
+
+def stickers(p):
+    """Lettering goes on last, over the window trim."""
     for s in ("left", "right"):
-        p.poly(s, [(.02, .42), (.42, .42), (.42, .80), (.02, .80)], WHITE)
-        p.poly(s, [(.02, .74), (.42, .74), (.42, .80), (.02, .80)], GOLD)
-        p.text(s, (.22, .58), .22, "27", INK)
-    p.text("side", (-1.02, .82), .13, "KESTREL", WHITE, slant=.25)
-    p.text("side", (1.02, .80), .05, "NORTHPASS", NAVY)
-    p.text("rear", (0, .75), .12, "KESTREL", WHITE, slant=.25)
-    p.poly("rear", [(-.22, .40), (.22, .40), (.22, .50), (-.22, .50)], GOLD); p.text("rear", (0, .45), .06, "RT 027", INK)
-    p.text("top", (-.95, 0), .20, "27", WHITE, angle=-90)
-    p.text("front", (0, .455), .05, "HALDEN", RED)
-    p.wheel(spokes=8, color=WHITE)
+        p.poly(s, [(.02, .40), (.44, .40), (.44, .84), (.02, .84)], WHITE)
+        p.poly(s, [(.02, .745), (.44, .745), (.44, .84), (.02, .84)], RED); p.text(s, (.23, .792), .055, "RALLYTIME", WHITE)
+        p.poly(s, [(.02, .40), (.44, .40), (.44, .46), (.02, .46)], GOLD); p.text(s, (.23, .43), .035, "HALDEN OILS", INK)
+        p.text(s, (.23, .60), .22, "27", INK)
+    p.disc("side", (-.58, .63), .20, WHITE); p.disc("side", (-.58, .63), .183, RED); p.disc("side", (-.58, .63), .14, WHITE)
+    p.text("side", (-.58, .63), .13, "K", NAVY, slant=.2)
+    p.text("side", (-.50, .315), .07, "KESTREL", WHITE, slant=.2)
+    p.text("side", (-1.60, .80), .085, "RS", GOLD, slant=.2)
+    p.badge("side", (1.02, .775), .062, "NORTHPASS", WHITE, NAVY); p.badge("side", (1.72, .69), .055, "HALDEN", WHITE, RED)
+    p.badge("side", (1.80, .32), .085, "NORDGRIP", INK, GOLD); p.badge("side", (-1.80, .38), .085, "NORDGRIP", INK, GOLD)
+    p.text("side", (.585, .60), .04, "ORRIN", NAVY); p.text("side", (.575, .53), .035, "TAVO", RED); p.text("side", (.56, .465), .035, "VELMA", NAVY)
+    p.badge("side", (.48, .215), .05, "ORRIN BRAKES", WHITE, INK)
+    p.text("side", (-.62, 1.10), .05, "L. MARSH", WHITE); p.text("side", (-.62, 1.03), .05, "A. OKORO", WHITE)
+    p.poly("top", [(.17, -.7), (.34, -.7), (.34, .7), (.17, .7)], NAVY); p.text("top", (.262, 0), .085, "KESTREL", WHITE, angle=90, slant=.2)
+    p.text("top", (1.62, 0), .085, "HALDEN", RED, angle=90, slant=.2)
+    p.text("top", (-1.02, 0), .26, "27", WHITE, angle=-90)
+    p.disc("front", (0, .60), .052, RED, WHITE); p.text("front", (0, .60), .05, "K", WHITE)
+    p.text("rear", (0, .82), .085, "KESTREL", WHITE, slant=.2); p.badge("rear", (.24, .72), .05, "HALDEN", WHITE, RED)
+    p.badge("rear", (0, .41), .10, "RT 027", INK, GOLD, border=INK)
+    p.wheel(spokes=12, color=(236, 236, 232))

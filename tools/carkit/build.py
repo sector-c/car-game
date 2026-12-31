@@ -74,10 +74,20 @@ def make(name, mesh, atlas, spec, mats, smooth=38):
         print(f"FAIL {name} had invalid faces, which Blender removed")
     me.shade_smooth()
     me.set_sharp_from_angle(angle=math.radians(smooth))
+    key = lambda p: index.get(tuple(np.round(p*2048).astype(int)))
+    hard = {frozenset((key(a), key(c))) for a, c in mesh.hard}
+    sharp = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    for e in me.edges:
+        if frozenset(e.vertices) in hard:
+            sharp.data[e.index].value = True
+    me["hard"] = sum(d.value for d in sharp.data)/max(1, len(me.edges))
     kind = name.split("_lod")[0]
     me.materials.append(mats.get(kind, mats["paint"]))
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
+    if kind == "body":       # big panels decide the shading, so small bevels do not smear across them
+        w = ob.modifiers.new("weighted", "WEIGHTED_NORMAL")
+        w.keep_sharp, w.weight = True, 80
     return ob
 
 
@@ -142,7 +152,7 @@ def render(spec, obs, path, final):
     nt.links.new(mp.outputs["Vector"], grad.inputs["Vector"])
     nt.links.new(grad.outputs["Color"], ramp.inputs[0])
     nt.links.new(ramp.outputs["Color"], nt.nodes["Background"].inputs["Color"])
-    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (.62, .68, .74, 1), (.30, .42, .60, 1)
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (.80, .84, .88, 1), (.16, .27, .46, 1)
     nt.nodes["Background"].inputs["Strength"].default_value = .75
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sun.data.energy, sun.data.angle = 2.6, .03
@@ -234,6 +244,9 @@ def main():
     atlas = carkit.Atlas(spec, a.atlas)
     p = Painter(atlas, swatches=getattr(car, "SWATCHES", None))
     car.livery(p)
+    p.trim(meshes["openings"])
+    if hasattr(car, "stickers"):
+        car.stickers(p)
     p.finish(spec).save(path + "_livery.png")
     carkit.save_report(spec, meshes, path + ".json")
     result = checks(spec, meshes)
@@ -244,14 +257,14 @@ def main():
     img = bpy.data.images.load(path + "_livery.png")
     img.pack()
     mats = {"paint": material("paint", img, rough=.32, coat=.6), "interior": material("interior", img, rough=.9),
-            "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.55),
+            "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.8),
             "wheel": material("wheel", img, rough=.6),
             "lamps_head": material("lamps_head", img, rough=.1, emit=.6), "lamps_brake": material("lamps_brake", img, rough=.2, emit=.25)}
     root = bpy.data.objects.new(spec["name"], None)
     bpy.context.scene.collection.objects.link(root)
     obs, hubs = [], {}
     for name, m in sorted(meshes.items()):
-        if not m.faces or name.startswith("wheel"):
+        if name == "openings" or not m.faces or name.startswith("wheel"):
             continue
         o = make(name, m, atlas, spec, mats, 30 if name == "body_lod3" else 38)
         o.parent = root
@@ -270,7 +283,10 @@ def main():
             obs.append(c)
     for w in wheels.values():
         bpy.data.objects.remove(w)
-    bpy.ops.export_scene.gltf(filepath=path + ".glb", export_format="GLB", export_yup=True, export_apply=False, export_extras=False)
+    hard = bpy.data.objects["body_lod0"].data["hard"]
+    result.append((hard >= .18, f"{hard:.0%} of body edges are crisp, the originals have 18 to 39%"))
+    print("ok  " if result[-1][0] else "FAIL", result[-1][1])
+    bpy.ops.export_scene.gltf(filepath=path + ".glb", export_format="GLB", export_yup=True, export_apply=True, export_extras=False)
     print("wrote", path + ".glb", os.path.getsize(path + ".glb")//1024, "KB")
     if not a.no_render:
         bpy.context.view_layer.update()
