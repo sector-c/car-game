@@ -1,5 +1,7 @@
 # Road grip, controls and yaw
 
+> **Not used in a race.** This file describes a leftover tuning-menu model that the game never starts. See [handling](handling.md) for the physics that runs.
+
 Static analysis of the arcade 20632–20635 program. V denotes the vehicle, W one [wheel record](wheel-contact.md). Addresses are hexadecimal. The clearest explanation for mixed-surface handling is in 0x58F80, called at 0x594C4 between the suspension and drive updates.
 
 ## How four contacts become one road setting

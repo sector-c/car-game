@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://addons/slide_car/SlideCar.cs" id="1"]
+[ext_resource type="Resource" path="res://addons/slide_car/tuning/awd.tres" id="2"]
+
+[sub_resource type="BoxShape3D" id="box"]
+size = Vector3(1.8, 0.9, 4)
+
+[node name="SlideCar" type="CharacterBody3D"]
+script = ExtResource("1")
+Tuning = ExtResource("2")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("box")
+
+[node name="Body" type="Node3D" parent="."]

@@ -1,5 +1,7 @@
 # Engine, gearbox and braking
 
+> **Not used in a race.** This file describes a leftover tuning-menu model that the game never starts. See [handling](handling.md) for the physics that runs.
+
 Static trace of the 20632–20635 arcade program. Addresses and V-relative offsets are hexadecimal. V is the vehicle pointer. The [road and controls trace](road-and-controls.md) covers the later axle split and surface grip. The engine and brakes enter that calculation through different paths.
 
 ## Two curves selected by transmission control

@@ -1,0 +1,198 @@
+[gd_resource type="Resource" script_class="CarTuning" format=3]
+
+[ext_resource type="Script" path="res://addons/slide_car/CarTuning.cs" id="car"]
+[ext_resource type="Script" path="res://addons/slide_car/SurfaceTuning.cs" id="surface"]
+
+[sub_resource type="Resource" id="tarmac"]
+script = ExtResource("surface")
+resource_name = "tarmac"
+Turn = 200
+SlideBuild = 50
+SlideHold = 0.30000001
+SlideTurn = 0.039999999
+SlideFloor = 400
+HandbrakeTurn = 100
+Drag = 0
+Wheelspin = PackedFloat32Array(0, 0.039999999, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="tarmac2"]
+script = ExtResource("surface")
+resource_name = "tarmac2"
+Turn = 200
+SlideBuild = 50
+SlideHold = 0.30000001
+SlideTurn = 0.039999999
+SlideFloor = 400
+HandbrakeTurn = 100
+Drag = 0
+Wheelspin = PackedFloat32Array(0, 0.039999999, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="gravel"]
+script = ExtResource("surface")
+resource_name = "gravel"
+Turn = 90
+SlideBuild = 100
+SlideHold = 0.94
+SlideTurn = 0.035999998
+SlideFloor = 200
+HandbrakeTurn = 110
+Drag = 1.9999999e-05
+Wheelspin = PackedFloat32Array(0, 0.07, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="gravel2"]
+script = ExtResource("surface")
+resource_name = "gravel2"
+Turn = 90
+SlideBuild = 100
+SlideHold = 0.94
+SlideTurn = 0.035999998
+SlideFloor = 200
+HandbrakeTurn = 110
+Drag = 2.9999999e-05
+Wheelspin = PackedFloat32Array(0, 0.07, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="water"]
+script = ExtResource("surface")
+resource_name = "water"
+Turn = 40
+SlideBuild = 0
+SlideHold = 0.94
+SlideTurn = 0.0099999998
+SlideFloor = 200
+HandbrakeTurn = 110
+Drag = 0.025
+Wheelspin = PackedFloat32Array(0, 0.2, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="water2"]
+script = ExtResource("surface")
+resource_name = "water2"
+Turn = 40
+SlideBuild = 0
+SlideHold = 0.94
+SlideTurn = 0.0099999998
+SlideFloor = 200
+HandbrakeTurn = 110
+Drag = 0.025
+Wheelspin = PackedFloat32Array(0, 0.2, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="dirt"]
+script = ExtResource("surface")
+resource_name = "dirt"
+Turn = 70
+SlideBuild = 100
+SlideHold = 0.94
+SlideTurn = 0.035999998
+SlideFloor = 200
+HandbrakeTurn = 110
+Drag = 0.003
+Wheelspin = PackedFloat32Array(0, 0.079999998, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="dirt2"]
+script = ExtResource("surface")
+resource_name = "dirt2"
+Turn = 70
+SlideBuild = 100
+SlideHold = 0.94
+SlideTurn = 0.035999998
+SlideFloor = 200
+HandbrakeTurn = 110
+Drag = 0.0040000002
+Wheelspin = PackedFloat32Array(0, 0.079999998, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="tunnel"]
+script = ExtResource("surface")
+resource_name = "tunnel"
+Turn = 200
+SlideBuild = 50
+SlideHold = 0.30000001
+SlideTurn = 0.039999999
+SlideFloor = 400
+HandbrakeTurn = 100
+Drag = 0
+Wheelspin = PackedFloat32Array(0, 0.039999999, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="tunnel2"]
+script = ExtResource("surface")
+resource_name = "tunnel2"
+Turn = 200
+SlideBuild = 50
+SlideHold = 0.30000001
+SlideTurn = 0.039999999
+SlideFloor = 400
+HandbrakeTurn = 100
+Drag = 0
+Wheelspin = PackedFloat32Array(0, 0.039999999, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="snow"]
+script = ExtResource("surface")
+resource_name = "snow"
+Turn = 100
+SlideBuild = 170
+SlideHold = 0.95999998
+SlideTurn = 0.035
+SlideFloor = 300
+HandbrakeTurn = 120
+Drag = 3.9999999e-05
+Wheelspin = PackedFloat32Array(0, 0.1, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="snow2"]
+script = ExtResource("surface")
+resource_name = "snow2"
+Turn = 100
+SlideBuild = 170
+SlideHold = 0.95999998
+SlideTurn = 0.035
+SlideFloor = 300
+HandbrakeTurn = 120
+Drag = 0.001
+Wheelspin = PackedFloat32Array(0, 0.1, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="wet"]
+script = ExtResource("surface")
+resource_name = "wet"
+Turn = 120
+SlideBuild = 120
+SlideHold = 0.60000002
+SlideTurn = 0.037
+SlideFloor = 400
+HandbrakeTurn = 100
+Drag = 4.9999999e-05
+Wheelspin = PackedFloat32Array(0, 0.079999998, 0.029999999, 0.0099999998, 0.00019999999)
+
+[sub_resource type="Resource" id="wet2"]
+script = ExtResource("surface")
+resource_name = "wet2"
+Turn = 120
+SlideBuild = 130
+SlideHold = 0.60000002
+SlideTurn = 0.037
+SlideFloor = 400
+HandbrakeTurn = 100
+Drag = 5.9999998e-05
+Wheelspin = PackedFloat32Array(0, 0.079999998, 0.029999999, 0.0099999998, 0.00019999999)
+
+[resource]
+script = ExtResource("car")
+TopSpeed = 275
+TurnOffGas = 0.64999998
+TurnLowSpeed = 1
+TurnBase = 0.34999999
+TurnLimit = 90000
+MaxSlide = 5461.3335
+SlideRecovery = 50
+SlideRecoveryLimit = 25000
+BrakeSlide = 6
+BodyFollow = 0.11
+SlideTurnFollow = 0.039999999
+SteerLoss = 0.00089999998
+LostTurnLoss = 0.2
+SlideLoss = 4.9999999e-06
+WallLoss = 1.6
+CarLoss = 0.2
+ShiftPoint = 0.77999997
+GasWeakensHandbrake = false
+GasFollow = PackedFloat32Array(0.25, 0.2, 0.1, 0.039999999, 0.017999999)
+GearReach = PackedFloat32Array(0, 0.5, 0.64999998, 0.85000002, 1)
+SpeedUpInertia = PackedFloat32Array(16, 32, 48, 75, 240)
+SlowDownInertia = PackedFloat32Array(32, 48, 64, 256, 512)
+Surfaces = Array[ExtResource("surface")]([SubResource("tarmac"), SubResource("tarmac2"), SubResource("gravel"), SubResource("gravel2"), SubResource("water"), SubResource("water2"), SubResource("dirt"), SubResource("dirt2"), SubResource("tunnel"), SubResource("tunnel2"), SubResource("snow"), SubResource("snow2"), SubResource("wet"), SubResource("wet2")])
