@@ -25,7 +25,7 @@ button:hover,select:hover{border-color:#98f5d1}input{accent-color:#91e1cf}
 <label><input id="wire" type="checkbox"> Wireframe</label>
 <label>Record <input id="id" type="number" min="0" max="2932" style="width:80px"></label>
 <button id="assemble">Reassemble</button>
-<select id="set" aria-label="Course textures"></select>
+<select id="set" aria-label="Course"></select>
 <button id="showsheets">Texture memory</button></nav>
 <nav id="parts"></nav>
 <nav id="motion">
@@ -33,13 +33,14 @@ button:hover,select:hover{border-color:#98f5d1}input{accent-color:#91e1cf}
 <label>Wheel spin <input id="spin" type="range" min="0" max="6.283" value="0" step=".01"></label>
 <label>Suspension <input id="ride" type="range" min="0.2" max="0.45" value="0.33" step=".005"></label>
 <label>Heading <input id="heading" type="range" min="-3.14" max="3.14" value="0" step=".01"></label>
+<label>Brake heat <input id="heat" type="range" min="0" max="1" value="0" step=".01"></label>
 <label><input id="drive" type="checkbox"> Drive</label>
-<label>Plate <select id="plate"><option value="-1">Default</option></select></label></nav>
+<label>Plate <select id="plate"></select></label></nav>
 <canvas id="view"></canvas>
 <div id="sheets" hidden><canvas width="2048" height="1024"></canvas><canvas width="2048" height="1024"></canvas></div>
 <nav><button id="reset">3/4 view</button><button id="rear">Rear 3/4</button><button id="side">Side</button><button id="top">Top</button><button id="front">Front</button><label>Zoom <input id="zoom" type="range" min="0.4" max="4" value="1" step=".05"></label></nav>
 <output id="stats"></output>
-<p>Drag to rotate. Type a record number to isolate any mesh in the directory. Scenery records need the matching course textures. Lighting is an approximation of the Real3D board; geometry, texture mapping, part placement and reflection coordinates follow the traced program.</p>
+<p>Drag to rotate. Type a record number to isolate any mesh in the directory. Scenery records need the matching course. Highlights approximate the Real3D board. Geometry, textures, part placement, light levels and reflection coordinates follow the traced program.</p>
 </main>
 <script>
 'use strict';
@@ -102,12 +103,23 @@ const field=(slot,o)=>r32(CARS+STRIDE*slot+o),ffield=(slot,o)=>rf(CARS+STRIDE*sl
 // or a banked address (0xFFxxxxxx, reflection shells and brake discs).
 function source(ref){
   if(ref<MODELS){
-    check(ptr(ref)>>>24!==0xff||kind(ref)===1,'Record '+ref+' is animation data, not a polygon list');
-    return source(ptr(ref));
+    return kind(ref)===2?bendable(ptr(ref)):source(ptr(ref));
   }
   if(ref>>>24===0xff){const o=(ref&0xffffff)+4;return i=>bank0.getUint32(o+4*i)}   // size word first
   if(ref>=0x3c0000)return i=>words.getUint32(4*(ref+i),true);
   return i=>r32(ref+4*i);
+}
+// Bendable meshes: vertex count, vertices as [flag, 3 position floats, 3 normal floats], word count,
+// polygon list, then weight groups. Polygon vertices hold an index in the upper 24 bits of the first word.
+function bendable(a){
+  const o=a&0xffffff,n=bank0.getUint32(o),start=o+4+28*n+4;
+  const get=i=>bank0.getUint32(start+4*i);
+  get.vertex=w=>{
+    const at=o+4+28*(w[0]>>>8);check(w[0]>>>8<n,'Vertex index out of range');
+    const f=k=>bank0.getFloat32(at+4*k),near=(x,m)=>Math.max(-m,Math.min(m,Math.round(x*m)));
+    return [0,1,2].map(k=>(Math.round(f(1+k)*2048)<<8)|(near(f(4+k),127)&255)).concat(w[3]);
+  };
+  return get;
 }
 function walk(ref,visit){
   const get=source(ref);let p=0,last=[];const n=[0,0];
@@ -115,7 +127,7 @@ function walk(ref,visit){
     const h=[];for(let k=0;k<7;k++)h.push(get(p++));
     const count=h[0]&64?4:3,face=[];
     for(let k=0;k<4;k++)if(h[0]&1<<k){check(k<last.length);face.push(last[k])}
-    while(face.length<count){face.push([get(p),get(p+1),get(p+2),get(p+3)]);p+=4}
+    while(face.length<count){const w=[get(p),get(p+1),get(p+2),get(p+3)];face.push(get.vertex?get.vertex(w):w);p+=4}
     check(face.length===count);
     last=face;n[count-3]++;visit(h,face);
     if(h[1]&4)return {words:p,tris:n[0],quads:n[1]};
@@ -136,9 +148,9 @@ const texWord=a=>a<0x4000000?words.getUint32(a,true):bank5.getUint32(a&0x7fffff)
 function texel(a){ // 16-bit samples, low half of each word first
   const w=texWord((a&~3)>>>0);return a&2?w>>>16:w&0xffff;
 }
-function upload([a,header,size]){
+function upload([a,header,size],place=header){
   check(texWord(a)===size+8&&texWord(a+4)===header,'Texture packet mismatch at '+hex(a));
-  const t=tileOf(header),out=memory[t.page];let {x,y,w,h}=t,p=a+8;
+  const t=tileOf(place),out=memory[t.page];let {x,y,w,h}=t,p=a+8;
   for(let m=0;w>=8&&h>=8;){
     for(let ty=0;ty<h;ty+=8)for(let tx=0;tx<w;tx+=8,p+=128)
       for(let i=0;i<64;i++)out[(y+ty+(i>>3))*2048+x+tx+(i&7)]=texel(p+2*SWIZZLE[i]);
@@ -166,11 +178,12 @@ void main(){
   }
   gl_Position=vp*w;
 }`;
-// flags: 0 textured, 1-3 format, 4 page, 5 contour, 6 unlit, 7 double sided, 8 specular, 9-10 shininess, 11 mirror v, 12 mirror u
+// flags: 0 textured, 1-3 format, 4 page, 5 contour, 6 unlit, 7 double sided, 8 specular, 9-10 shininess, 11 mirror v, 12 mirror u, 13-18 specular strength
 const FS=`#version 300 es
 precision highp float;precision highp int;precision highp usampler2D;
 in vec3 wp,wn,fn;in vec2 tc;flat in uvec4 t;flat in uint f;flat in vec4 c;
-uniform usampler2D mem[2];uniform vec3 eye,sun,tint;uniform int mode;uniform float alpha;uniform bool solid;
+uniform usampler2D mem[2];uniform vec3 eye,sun,tint,heat;uniform vec2 lamp; // ambient and sun strength
+uniform int mode;uniform float alpha;uniform bool solid;
 out vec4 o;
 vec4 decode(uint v){
   uint k=f>>1&7u;
@@ -202,7 +215,7 @@ void main(){
     float top=log2(float(min(t.z,t.w)))-3.;lod=clamp(lod,0.,top);
     int m=int(lod);vec4 s=bilinear(m);if(float(m)<top)s=mix(s,bilinear(m+1),lod-float(m));
     if((f>>5&1u)==1u){if(s.a<.5)discard;s.a=1.;}
-    if(mode==0)base=vec4((f>>1&7u)==0u||(f>>1&7u)==7u?s.rgb:s.rgb*c.rgb,s.a*c.a);
+    if(mode==0)base=vec4(s.rgb*(heat.x<0.?c.rgb:heat),s.a*c.a);
     else base=vec4(.72,.75,.76,c.a*(s.a<.5&&(f>>1&7u)==7u?0.:1.));
   }
   if(mode==2)base.rgb=tint;
@@ -210,8 +223,8 @@ void main(){
   if(mode==3){o=vec4(n*.5+.5,1);return;}
   float light=1.;vec3 shine=vec3(0);
   if((f>>6&1u)==0u||mode==2){
-    light=min(1.15,.5+.72*max(0.,dot(n,sun)));
-    if((f>>8&1u)==1u&&mode<2)shine=vec3(pow(max(0.,dot(n,normalize(sun+normalize(eye-wp)))),float(8u<<(f>>9&3u))))*.35;
+    light=min(1.,lamp.x+lamp.y*max(0.,dot(n,sun)));
+    if((f>>8&1u)==1u&&mode<2)shine=vec3(pow(max(0.,dot(n,normalize(sun+normalize(eye-wp)))),float(8u<<(f>>9&3u))))*.7*float(f>>13&63u)/63.;
   }
   o=vec4(base.rgb*light+shine,base.a*alpha);
 }`;
@@ -251,7 +264,7 @@ function mesh(ref){
   const solid=[],clear=[],lines=[],lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let v=0;
   for(const [h,face] of faces){
     const textured=h[6]>>>10&1,opaque=h[6]>>>23&1,scale=h[1]&64?1:.125;
-    let flags=textured|(h[6]>>>7&7)<<1|(h[4]>>>6&1)<<4|(h[6]>>>31)<<5|(h[6]>>>16&1)<<6|(h[1]>>>4&1)<<7|(h[0]>>>7&1)<<8|(h[6]>>>5&3)<<9|(h[2]&1)<<11|(h[2]>>>1&1)<<12;
+    let flags=textured|(h[6]>>>7&7)<<1|(h[4]>>>6&1)<<4|(h[6]>>>31)<<5|(h[6]>>>16&1)<<6|(h[1]>>>4&1)<<7|(h[0]>>>7&1)<<8|(h[6]>>>5&3)<<9|(h[2]&1)<<11|(h[2]>>>1&1)<<12|(h[0]>>>26)<<13;
     const list=opaque?solid:clear,first=v;
     for(const p of face){
       const o=v++*SIZE;
@@ -290,11 +303,11 @@ const ID=move(0,0,0),rot=m=>[m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]];
 
 /* ---------- Vehicle assembly ---------- */
 const NONE=2695, SUN=[.839,1,.57].map(x=>x/Math.hypot(.839,1,.57));   // from a captured shadow matrix
-const SHELLS=0x12d848, COURSE=0x12d8c8, MENU=0xe2bb44;
-const PARTS=[['wheels','Wheels',1],['brakes','Brakes',1],['glass','Windows',1],['crew','Crew',1],['stickers','Plates',1],['banner','Driver names',1],['exhaust','Exhaust',1],['extra','Extra trim',1],['pod','Safari kit',0],['lamps','Lamps lit',0],['reflect','Reflections',1],['shadow','Shadow',1]];
-const TINT={body:[.45,.78,.72],wheels:[.95,.66,.35],brakes:[.8,.35,.3],glass:[.35,.45,.7],crew:[.85,.8,.5],stickers:[.9,.9,.95],banner:[.7,.5,.9],exhaust:[.6,.6,.6],extra:[.5,.85,.4],pod:[.95,.85,.3],lamps:[1,.95,.6],reflect:[.5,.7,1]};
-// Tile positions of the eight numbered plates and driver-name banners the program assigns to entrants.
-const PLATES=[0xe27f56,0xe27e5e,0xe27f46,0xe27f48,0xe27f4a,0xe27f4e,0xe27d5c,0xe27d5e],BANNERS=[0xe0bc5c,0xe0bcdc,0xe0bd44,0xe0bd48,0xe0bd4c,0xe0bd50,0xe0bd54,0xe0bd58];
+const SHELLS=0x12d848, COURSE=0x12d8c8, MENU=0xe2bb44, SCENE=0xe8408, EFFECT=0x12fcc8, DIRT=0x131324, PLATE=0xebfb8;
+const PARTS=[['wheels','Wheels',1],['brakes','Brakes',1],['glass','Windows',1],['crew','Crew',1],['stickers','Plates',1],['banner','Driver names',1],['exhaust','Exhaust',1],['extra','Extra trim',1],['pod','Rough-road kit',0],['lamps','Headlamps',0],['stop','Brake lamps',0],['dirt','Dirty',0],['reflect','Reflections',1],['shadow','Shadow',1]];
+const TINT={body:[.45,.78,.72],wheels:[.95,.66,.35],brakes:[.8,.35,.3],glass:[.35,.45,.7],crew:[.85,.8,.5],stickers:[.9,.9,.95],banner:[.7,.5,.9],exhaust:[.6,.6,.6],extra:[.5,.85,.4],pod:[.95,.85,.3],lamps:[1,.95,.6],stop:[1,.3,.2],reflect:[.5,.7,1]};
+// Group 0 packets that hold the eight entrants' plates, and the tiles of their name strips.
+const PLATES=[76,66,68,69,70,72,51,52],NAMES=[0xe0bc5c,0xe0bcdc,0xe0bd44,0xe0bd48,0xe0bd4c,0xe0bd50,0xe0bd54,0xe0bd58];
 let manual=false,distance=0;
 const on=k=>el('p-'+k).checked, val=k=>el(k).valueAsNumber;
 function reflection(){
@@ -302,29 +315,40 @@ function reflection(){
   if(c<0)return {body:MENU,win:MENU,scale:1,speed:0,world:false};
   const e=COURSE+0x280*c;return {body:r32(e+8),win:r32(e+4),scale:rf(e+12),speed:rf(e+16),world:true};
 }
+function light(){ // the course record times the first row of its effect table
+  const c=+el('set').value;
+  if(!c)return {dir:SUN,ambient:.5,sun:.72};
+  const e=SCENE+0x60*(c-1),t=EFFECT+0x240*(c-1),d=[0,1,2].map(k=>rf(e+0x18+4*k)),n=Math.hypot(...d);
+  return {dir:d.map(x=>x/n),sun:rf(e+0x34)*rf(t+12),ambient:rf(e+0x30)*rf(t+16)};
+}
+const rough=()=>{const c=+el('set').value;return !!c&&r32(EFFECT+0x240*(c-1)+4)===1}; // Desert courses
+// The program precomputes 256 disc colors from dark grey to glowing red.
+const discColor=h=>[40+215*h*h,40+20*h**5,40].map(x=>Math.min(255,x)/255);
 function assembly(){
   if(manual)return [{ref:val('id'),part:'body',m:ID}];
   const s=+el('car').value,o=+el('body').value,rival=o>=0x38,lod=rival?(o-0x38)/4:0,list=[],f=k=>field(s,k);
   const add=(part,ref,m=ID,extra)=>{if(ref&&ref!==NONE&&(part==='body'||on(part)))list.push({ref,part,m,...extra})};
-  // Rival plates carry a placeholder tile, so they always need an entrant.
-  const pick=+el('plate').value,entrant=pick<0&&rival?1:pick,tile=h=>entrant<0?undefined:tileOf(h[entrant]);
+  const entrant=+el('plate').value,course=+el('set').value;
   add('body',f(o));
   if(s===6)add('body',o===0?2491:o===24?2576:2621);
   if(s===5)add('body',rival?0x202118:0x200004);
-  add('stickers',f(rival?0x88:o?0x2c:0x14),[1.002,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],{tile:tile(PLATES)});
+  add('stickers',f(rival?0x88:o?0x2c:0x14),[1.002,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],{tile:tileOf(group(0)[PLATES[entrant]][1])});
   add('exhaust',f(rival?0x8c:0x30));add('pod',f(rival?0x90:0x34));
   if(!rival)add('extra',f(0xdc));
-  add('extra',f(0xc4));add('banner',f(0xd8),ID,{tile:tile(BANNERS)});
+  add('extra',f(0xc4));add('banner',f(0xd8),ID,{tile:tileOf(NAMES[entrant])});
   for(let i=0;i<4;i++){
     const side=i&1,front=i<2,at=[0,4,8].map(k=>ffield(s,0x94+12*i+k));
     let m=move(at[0],at[1]-.2+val('ride'),at[2]);
     if(front)m=mul(m,turnY(-val('steer')));
     const spun=mul(m,turnX(val('spin')));
-    add('brakes',2688+side,m);add('brakes',2918+side,spun);
+    add('brakes',2688+side,m);add('brakes',2918+side,spun,{heat:discColor(val('heat'))});
     add('wheels',rival?f((side?0x58:0x48)+4*lod):f(side?0x20:0x1c),spun);
   }
   add('crew',f(0x138),move(...[0x140,0x144,0x148].map(k=>ffield(s,k))));add('crew',f(0x13c),move(...[0x14c,0x150,0x154].map(k=>ffield(s,k))));
-  if(on('lamps')){add('lamps',f(0xc8));add('lamps',f(0xd0));add('lamps',s===0?0x2005e0:s===1?0x201380:f(0xcc));if(on('pod'))add('lamps',f(0xd4))}
+  // With the kit fitted only its own lamps are lit. The Stratos swaps lamp sets on two courses.
+  if(on('pod'))add('lamps',f(s===3&&course===4?0xc8:0xd4));
+  else{add('lamps',s===0?0x200cb0:s===1?0x201a4c:f(0xd0));add('lamps',f(s===3&&course===5?0xd4:0xc8))}
+  add('stop',s===0?0x2005e0:s===1?0x201380:f(0xcc));
   add('glass',s===3?0x20aa44:f(0x134));
   if(on('reflect')&&lod<3){
     const r=reflection(),row=SHELLS+16*s;
@@ -363,12 +387,12 @@ function render(){
   }
   const u=main.at;gl.useProgram(main.p);
   gl.uniform1iv(u.mem,[0,1]);gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform3fv(u.eye,eye);
-  const a=-val('heading'),light=manual?back.map((x,i)=>.55*x+.6*up[i]+.35*right[i]):[SUN[0]*Math.cos(a)+SUN[2]*Math.sin(a),SUN[1],-SUN[0]*Math.sin(a)+SUN[2]*Math.cos(a)];
-  const len=Math.hypot(...light),sun=light.map(x=>x/len);
+  const sky=light(),L0=sky.dir,a=-val('heading'),beam=manual?back.map((x,i)=>.55*x+.6*up[i]+.35*right[i]):[L0[0]*Math.cos(a)+L0[2]*Math.sin(a),L0[1],-L0[0]*Math.sin(a)+L0[2]*Math.cos(a)];
+  const len=Math.hypot(...beam),sun=beam.map(x=>x/len);gl.uniform2f(u.lamp,sky.ambient,sky.sun);
   gl.uniform3fv(u.sun,sun);gl.uniform1i(u.mode,mode);
   const setup=(it,model)=>{
     gl.uniformMatrix4fv(u.model,false,model);gl.uniform3fv(u.tint,TINT[it.part]||TINT.body);gl.uniform1f(u.alpha,it.alpha??1);
-    gl.uniform1i(u.reflecting,it.map?1:0);gl.uniform4i(u.retile,-1,0,0,0);
+    gl.uniform3fv(u.heat,it.heat||[-1,0,0]);gl.uniform1i(u.reflecting,it.map?1:0);gl.uniform4i(u.retile,-1,0,0,0);
     if(it.tile)gl.uniform4i(u.retile,it.tile.x,it.tile.y,0,0);
     if(it.map){
       const t=tileOf(it.map);gl.uniform4i(u.retile,t.x,t.y,t.w,t.h);gl.uniform1i(u.reflPage,t.page);
@@ -411,7 +435,16 @@ function refresh(){
 function loadTextures(){
   memory.forEach(m=>m.fill(0));
   const c=+el('set').value;
-  group(0).forEach(upload);if(c)group(c).forEach(upload);group(16+Number(el('car').value)).forEach(upload);
+  const base=group(0),car=+el('car').value,livery=group(16+car),dirt=on('dirt')?1:0,mud=c===4;
+  const tiles=new Map(group(15).map(t=>[t[0],t]));
+  for(const list of [base,c?group(c):[],livery])list.forEach(t=>upload(t));
+  // Dirty versions: rows 2-4 player mud, 5-7 rival mud, 8-10 player snow, 11-13 rival snow. The three rows of each set are equal.
+  if(dirt)for(let i=0;i<8;i++)for(let k=0;k<6;k++){
+    const at=row=>r32(DIRT+0x150*i+24*row+4*k);
+    upload(tiles.get(at(mud?5:11)),base[at(1)][1]);
+    if(i===car)upload(tiles.get(at(mud?2:8)),livery[at(0)][1]);
+  }
+  PLATES.forEach((n,i)=>upload(tiles.get(r32(PLATE+0x24*i+(dirt?mud?4:20:0))),base[n][1]));
   memory.forEach((m,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,memTex[i]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,2048,1024,gl.RED_INTEGER,gl.UNSIGNED_SHORT,m)});
   paintSheets();
 }
@@ -428,10 +461,8 @@ function selectBody(){manual=false;el('id').value=field(+el('car').value,+el('bo
 /* ---------- Page wiring ---------- */
 for(const [k,label,checked] of PARTS){
   const l=document.createElement('label'),i=document.createElement('input');
-  i.type='checkbox';i.id='p-'+k;i.checked=!!checked;i.onchange=refresh;l.append(i,' '+label);el('parts').append(l);
+  i.type='checkbox';i.id='p-'+k;i.checked=!!checked;i.onchange=k==='dirt'?()=>{loadTextures();refresh()}:refresh;l.append(i,' '+label);el('parts').append(l);
 }
-el('set').add(new Option('Menu textures only',0));
-for(let g=1;g<=6;g++)el('set').add(new Option('Course set '+g+(g===4?' (Desert)':''),g));
 for(let i=0;i<8;i++)el('plate').add(new Option('Entrant '+(i+1),i));
 el('file').onchange=async e=>{
   if(!e.target.files.length)return;
@@ -447,22 +478,20 @@ el('file').onchange=async e=>{
     check(count===201301);
     for(let g=0;g<32;g++)for(const [a,h,size] of group(g)){check(texWord(a)===size+8&&texWord(a+4)===h,'Texture mismatch at '+hex(a));tex++}
     check(tex===977);
-    el('car').replaceChildren();
-    for(let i=0;i<8;i++){
-      let a=r32(0xf23ec+4*i),name='';
-      for(let k=0;k<8&&rom.getUint8(a+k);k++)name+=String.fromCharCode(rom.getUint8(a+k));
-      el('car').add(new Option(i+'   '+name.trim(),i));
-    }
+    const text=(a,n)=>{let s='';for(let k=0;k<n&&rom.getUint8(a+k);k++)s+=String.fromCharCode(rom.getUint8(a+k));return s.trim()};
+    el('car').replaceChildren();el('set').replaceChildren(new Option('Menu',0));
+    for(let i=0;i<8;i++)el('car').add(new Option(i+'   '+text(r32(0xf23ec+4*i),8),i));
+    for(let i=1;i<7;i++)el('set').add(new Option('Course '+i+'   '+text(r32(0xf27b4+4*i),10),i));
     el('status').textContent='2,716 polygon records and 977 texture packets verified';
     document.querySelector('main').hidden=false;loadTextures();selectBody();
   }catch(err){el('status').textContent=err.message}
   finally{e.target.disabled=false}
 };
 el('car').onchange=()=>{loadTextures();selectBody()};el('body').onchange=selectBody;
-el('set').onchange=()=>{loadTextures();refresh()};
+el('set').onchange=()=>{el('p-pod').checked=rough();loadTextures();refresh()};
 el('id').onchange=()=>{const id=val('id');if(Number.isInteger(id)&&id>=0&&id<MODELS){manual=true;refresh()}};
 el('assemble').onclick=selectBody;
-for(const k of ['steer','spin','ride','heading'])el(k).oninput=refresh;
+for(const k of ['steer','spin','ride','heading','heat'])el(k).oninput=refresh;
 el('plate').onchange=refresh;el('mode').onchange=el('wire').onchange=el('zoom').oninput=window.onresize=draw;
 el('showsheets').onclick=()=>{const s=el('sheets');s.hidden=!s.hidden;canvas.hidden=!s.hidden;el('showsheets').textContent=s.hidden?'Texture memory':'Back to 3D';paintSheets();draw()};
 let last;

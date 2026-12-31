@@ -2,7 +2,7 @@
 
 Open [geometry.html](geometry.html) by downloading the raw file and opening it locally in a current browser with WebGL2 and DecompressionStream. Choose the original srally2.zip. No server, network requests or extraction step are needed. The viewer contains no ROM assets. It reads 28 chips: the four program chips, the sixteen graphics chips and eight banked chips that hold reflection shells and two of the texture sets.
 
-It assembles each car with its livery, wheels, brakes, windows, crew, plates, exhaust, reflections and projected shadow. Each part has a switch. Steering, spin and suspension follow the traced wheel transform. Enter a decimal record ID to isolate any mesh, and choose a course texture set to see scenery with its textures. Texture memory shows both 2048 × 1024 pages as the board would hold them. Surface lighting is an approximation. The traced data drives everything else.
+It assembles each car with its livery, wheels, brakes, windows, crew, plates, exhaust, reflections and projected shadow. Each part has a switch. Steering, spin and suspension follow the traced wheel transform. Enter a decimal record ID to isolate any mesh, and choose a course to load its scenery textures, light levels, reflections and rough-road kit. Texture memory shows both 2048 × 1024 pages as the board would hold them. The shape of the highlights is an approximation. The traced data drives everything else.
 
 [verify_textures.py](verify_textures.py) repeats the texture directory check and prints the liveries, shells and reflection maps without a browser.
 
@@ -51,7 +51,7 @@ Each record holds this set of parts. IDs are directory indexes. Entries marked a
 | +0x88, +0x8C, +0x90 | Rival plates, exhaust and rough road kit |
 | +0x94 | Four wheel anchors |
 | +0xC4 | Small trim drawn with the body (four cars), null record 2695 on the others |
-| +0xC8, +0xCC, +0xD0, +0xD4 | Lit headlamps, lit rear lamps, second lamp set, kit lamps (addresses) |
+| +0xC8, +0xCC, +0xD0, +0xD4 | Headlamps, brake lamps, tail lamps, kit lamps (addresses) |
 | +0xD8, +0xDC | Driver name strips, extra trim |
 | +0xE0 | Shadow model |
 | +0xE4, +0xE8 | Window and body reflection strength, 0.7 and 0.9 |
@@ -59,7 +59,7 @@ Each record holds this set of parts. IDs are directory indexes. Entries marked a
 | +0x134 | Windows and visible interior (address) |
 | +0x138, +0x13C | Driver and co-driver (address of 2692), positions at +0x140 and +0x14C |
 
-Earlier versions of this page gave each car four wheel IDs from +0x04 to +0x10, one per corner. They are really two left and right pairs, repeated at +0x1C to +0x28, and the normal pair serves both axles. The code also has per-car exceptions. The Lancer adds 2491, 2576 or 2621 to its three body types. The Escort adds an 18-face roof piece from program address 0x200004 or 0x202118. The Stratos replaces its windows with 0x20AA44. The lit rear lamps of the Celica and Delta come from 0x2005E0 and 0x201380.
+Earlier versions of this page gave each car four wheel IDs from +0x04 to +0x10, one per corner. They are really two left and right pairs, repeated at +0x1C to +0x28, and the normal pair serves both axles. The code also has per-car exceptions. The Lancer adds 2491, 2576 or 2621 to its three body types. The Escort adds an 18-face roof piece from program address 0x200004 or 0x202118. The Stratos replaces its windows with 0x20AA44. The Celica and Delta take some [lamps](#lamps) from program ROM.
 
 A ninth detailed body at ID **2492** (0x659A32, 1,921 faces) uses the Lancer texture layout and closely resembles 2489 with a wider bounding box. No car record, pointer table or immediate load in the program refers to it. It is probably a leftover, but an indirect reference cannot be ruled out.
 
@@ -84,8 +84,9 @@ Samples are 16-bit in 8 × 8 blocks. Rows inside a block interleave as 0 1 4 5 8
 | Groups | Contents |
 |---|---|
 | 0 | 110 packets for all cars: rival liveries, wheels, plates, menu reflection |
-| 1–6, 9, 13, 14 | Course and scene sets |
-| 15 | 284 small tiles whose destination is replaced at upload |
+| 1–6 | Courses 1 to 6: DESERT_OLD, FOREST, MOUNTAIN, DESERT, RIVIERA, SWEDISH |
+| 9, 13, 14 | Other scene sets, not matched to a course |
+| 15 | 284 replacement tiles: dirty liveries, numbered plates and dirty plates |
 | 16–23 | Player liveries, six packets per car in slot order |
 
 The six livery packets always land on page 0: two body sheets at (0, 0) and (0, 128), two more at (0, 256) and (256, 256), the interior sheet at (512, 0) and a wheel face at (512, 256). Only one player livery is resident at a time, which is why every car body uses the same texture coordinates. In a running race, that area of texture memory matched group 21 exactly for the Escort.
@@ -106,7 +107,7 @@ Plates and driver names use a tile override in the scene node instead of separat
 
 ## Reflections
 
-The shine on the cars is a second set of meshes, not a lighting effect. Directory entries 2716 to 2932 continue into banked program ROM, chips 20602–20605. There, a table at **0x12D848** gives each car four shells: body, side windows for outside views, side windows for the alternate view, and windscreen. Third directory field 1 marks a polygon list and 2 marks other data, which appears to be animation and is not decoded.
+The shine on the cars is a second set of meshes, not a lighting effect. Directory entries 2716 to 2932 continue into banked program ROM, chips 20602–20605. There, a table at **0x12D848** gives each car four shells: body, side windows for outside views, side windows for the alternate view, and windscreen. The second directory field is 1 for a plain polygon list and 2 for a [bendable mesh](#bendable-meshes).
 
 The stored shells have no texture coordinates. The routine at 0x22570 rewrites each one every frame as a sphere map. With vertex normal n and the first two rows of a rotation matrix:
 
@@ -136,16 +137,68 @@ All four live matrices in a captured race frame matched this sequence. V[0x64 + 
 
 The anchors at +0x94 match the wheelbase in the physics record, but the physics lateral offsets are wider, ±0.84 against ±0.74 on the Celica. The Stratos even uses different spacing front and rear. Keep visual anchors and physical contact points separate.
 
+The disc glows under braking. The routine at 0x1D5AC keeps a heat value from 0 to 1 per wheel. Each frame it adds spin × 0.1 while the brake flag is set and subtracts 0.005. The result picks one of 256 colors built at 0x1D7D8, with t = heat: red 40 + 215t², green 40 + 20t⁵, blue 40. The disc is textured, so textured faces must be multiplied by their polygon color. The viewer now does that for every face.
+
+## Courses, light and the rough-road kit
+
+The global at 0x2259F8 is the course number. The name table at 0xF27B8 reads DESERT_OLD, FOREST, MOUNTAIN, DESERT, RIVIERA, SWEDISH, INVALID(6), INVALID(7) for 1 to 8. The scenery in texture groups 1 to 6 fits those names. DESERT_OLD has only seven small packets, so it looks like a leftover.
+
+Course records start at 0xE8408 with a 0x60-byte stride. They hold the sun direction at +0x18, ambient light at +0x30 and sun strength at +0x34. A second table at 0x12FCC8, 0x240 bytes per course and 0x24 per row, adjusts them along the road:
+
+| Row field | Meaning |
+|---|---|
+| +0x00 | Road position where the row starts, 999 at the end |
+| +0x04 | Effect type |
+| +0x08 | Effect strength |
+| +0x0C, +0x10 | Multipliers for sun strength and ambient light |
+| +0x14 to +0x1C | Fog color |
+| +0x20 | Fog distance |
+
+The captured Desert frame had sun 0.6 and ambient 0.695. The tables give 1.0 × 0.6 and 0.5 × 1.4, so they agree to within the 8-bit rounding of the ambient value. Effect type 1, used on both desert courses, is what fits the rough-road kit.
+
+## Lamps
+
+Bits of the car state word at +0x50:
+
+| Bit | Meaning |
+|---|---|
+| 0x00000001 | Car is dirty |
+| 0x00800000, 0x01000000 | Draw window and body reflections |
+| 0x02000000 | Brake lamps, set while the brake input is above its threshold |
+| 0x04000000 | Headlamps and tail lamps |
+
+With the headlamp bit set and no kit, the program draws the tail lamps (+0xD0) and headlamps (+0xC8). With the kit it draws only +0xD4. The Stratos swaps these sets on Riviera and Desert. The Celica and Delta use program ROM models instead: 0x200CB0 and 0x201A4C for tail lamps, 0x2005E0 and 0x201380 for brake lamps. On Riviera, brake lamps also get flares.
+
+## Dirt
+
+Dirt is a texture swap, all or nothing. It does not build up gradually. The table at 0x131324 has 0x150 bytes per car: six livery slots, six rival slots, then twelve rows of six replacement tiles from group 15. Rows 2–4 are the player's mud set, 5–7 the rivals' mud, 8–10 the player's snow and 11–13 the rivals' snow. Three levels exist in each set, but they point to the same tiles. The mud set is used on course 4, the snow set everywhere else. Plates have the same choice in a table at 0xEBFB8, 0x24 bytes per number.
+
+- **Player, Desert:** clean until any wheel touches surface type 4. The wheel surfaces are the four nibbles at V+0x46.
+- **Player, Swedish:** always dirty.
+- **Player, other courses:** clean.
+- **Rivals:** dirty from the start in game modes 3 and 5 of the global at 0x22CF44.
+
+The captured Desert race had five dirty rival liveries and five dirty plates. Rebuilding all eight rival liveries and all eight plates from these tables matched texture memory exactly, except for about 1% of the Celica roof. The program patches that one tile from its own memory.
+
+## Bendable meshes
+
+The 181 type 2 entries between 2716 and 2932 are meshes that the processor bends itself. All values are big-endian words:
+
+1. Vertex count N, then N vertices of seven words: flag, position X Y Z and normal X Y Z as floats.
+2. Word count M, then M words of ordinary polygon list. The first word of each polygon vertex holds a vertex index in its upper 24 bits, and the fourth holds UV.
+3. Group count, then for each group a vertex count, a weight as a float and the vertex indices.
+
+Weights run from 0 to 1 in up to four steps, so each mesh appears to be a joint blended between two transforms. Every polygon list decodes with valid indices. The group table reads cleanly in 180 of the 181 entries. The exception is 2791. They include cloth, limbs, flags and one partial Celica body. The viewer shows them unbent. The motion data that drives them is not decoded.
+
 ## Test scope
 
-The viewer was run in Chromium with the supplied ZIP. All 8 cars with 5 body types each, with the optional parts off and on, and all 2,752 polygon records rendered without an error. The file picker, a damaged ZIP, dragging, zoom, steering, record entry and the drive animation were exercised through the page. Other browsers were not tested.
+The viewer was run in Chromium with the supplied ZIP. All 8 cars with 5 body types each, with the optional parts off and on, and all 2,933 directory records rendered without an error. The file picker, a damaged ZIP, dragging, zoom, steering, record entry and the drive animation were exercised through the page. Other browsers were not tested.
 
-Wheel matrices, the reflection mapping, the plate override, the shadow and the resident livery were compared with memory captured from the game running in MAME 0.264. That run needed one branch at 0x79434 patched to get past the network board check. It covered the Desert course with the Escort and the attract mode.
+Wheel matrices, the reflection mapping, the plate override, the shadow, light levels, dirt and the resident liveries were compared with memory captured from the game running in MAME 0.264. That run needed one branch at 0x79434 patched to get past the network board check. It covered the Desert course with the Escort and the attract mode.
 
 ## Open questions
 
-- The course number behind groups 1–6. Set 4 is Desert, confirmed live. The others are numbered only.
-- What selects the rough road kit. The code tests for value 1 at 0x143628 for the current course position.
-- The meaning of the lamp state bits in the car state word. The assignment above follows part positions and colors.
-- Dirt on the plates and paint. Captured texture memory held splattered copies of some plates.
-- The Real3D light and specular response, and directory entries of type 2.
+- The exact highlight curve. The ROM supplies a strength (word 0 bits 26–31) and a shininess level per polygon. The curve itself is inside the Real3D chip.
+- The motion data that bends the type 2 meshes.
+- What the effect strength at +0x08 does for each effect type.
+- Where texture groups 9, 13 and 14 are used.
