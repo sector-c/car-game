@@ -1,5 +1,7 @@
 # From wheel contact to body motion
 
+> **Not used in a race.** This file describes a leftover tuning-menu model that the game never starts. See [handling](handling.md) for the physics that runs.
+
 The [wheel trace](wheel-contact.md) ends with a three-component response per wheel. The arcade program uses each response twice. Its sum pushes the car, and its offset from the body origin determines how it rotates the car. This explains one way two selectors can feel different even with the [same tuning preset](vehicle-physics.md).
 
 ## A controlled comparison
