@@ -1,5 +1,7 @@
 # Sega Rally 2 arcade vehicle physics
 
+> **Not used in a race.** This file describes a leftover tuning-menu model that the game never starts. See [handling](handling.md) for the physics that runs.
+
 Static analysis of the 20632–20635 program set. Addresses are offsets in the reconstructed big-endian program. The [MAME ROM map](https://github.com/mamedev/mame/blob/master/src/mame/sega/model3.cpp) describes the chip layout. The code paths below come from disassembling the supplied dump. No emulator trace yet.
 
 ## Two distinct parameter blocks

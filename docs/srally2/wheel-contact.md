@@ -1,5 +1,7 @@
 # Wheel contact and grip
 
+> **Not used in a race.** This file describes a leftover tuning-menu model that the game never starts. See [handling](handling.md) for the physics that runs.
+
 Continuation of [vehicle initialization](vehicle-physics.md). Static PowerPC trace for the arcade 20632–20635 program. All offsets are hexadecimal. V is the vehicle pointer. W = V + 0x210 + i × 0x70. The labels below describe observed uses.
 
 ## What changes after peak response?
