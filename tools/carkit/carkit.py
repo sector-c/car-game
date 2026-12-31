@@ -1,0 +1,621 @@
+"""Build a low-poly rally car the way Sega Rally 2 did, from a small Python spec.
+
+    pip install bpy numpy pillow
+    python3 tools/carkit/build.py tools/carkit/cars/kestrel.py out/
+
+Coordinates while modeling: metres, X right, Y up, Z forward, ground at Y = 0 and Z = 0
+halfway between the axles. The GLB is written in glTF's own convention (Y up, front +Z).
+Only the right half is authored. Everything is mirrored except the paint.
+"""
+import json
+import math
+from collections import defaultdict
+
+import numpy as np
+
+SHEETS = ("left", "right", "rear", "front", "top")
+
+
+def curve(points, t):
+    """Monotone cubic through (t, value...) rows. It never overshoots its control points."""
+    p = np.array(sorted(points), float)
+    x, y = p[:, 0], p[:, 1:]
+    if len(p) == 1:
+        return y[0].copy()
+    t = min(max(t, x[0]), x[-1])
+    i = min(max(int(np.searchsorted(x, t)) - 1, 0), len(p) - 2)
+    h = np.diff(x)
+    d = np.diff(y, axis=0) / h[:, None]
+    def slope(k):
+        if k == 0:
+            return d[0]
+        if k == len(p) - 1:
+            return d[-1]
+        a, b, u, v = d[k-1], d[k], 2*h[k] + h[k-1], h[k] + 2*h[k-1]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            m = (u + v) / (u/a + v/b)
+        return np.where(a*b > 0, m, 0.0)
+    s, a, b = (t - x[i]) / h[i], slope(i), slope(i + 1)
+    return ((1 + 2*s)*(1-s)**2*y[i] + s*(1-s)**2*h[i]*a + s*s*(3 - 2*s)*y[i+1] + s*s*(s-1)*h[i]*b)
+
+
+def ease(x):
+    x = min(max(x, 0.0), 1.0)
+    return x*x*(3 - 2*x)
+
+
+class Mesh:
+    """Faces as author-space points. Each face knows its part, its paint sheet and whether it is mirrored."""
+
+    def __init__(self):
+        self.faces = []   # part, sheet, points
+
+    def face(self, part, sheet, pts, toward=None, mirror=True):
+        q = []
+        for p in pts:     # drop repeated corners, so a collapsed quad becomes a triangle
+            p = np.array(p, float)
+            if not q or np.linalg.norm(p - q[-1]) > 1e-4:
+                q.append(p)
+        if len(q) > 1 and np.linalg.norm(q[0] - q[-1]) <= 1e-4:
+            q.pop()
+        if len(q) < 3:
+            return
+        n = newell(q)
+        if np.linalg.norm(n) < 1e-7:
+            return
+        if mirror and max(abs(p[0]) for p in q) < 1e-6:
+            return        # lies on the mirror plane, so it would be an inner wall
+        if toward is not None and np.dot(n, toward) < 0:
+            q.reverse()
+        self.faces.append((part, sheet, q))
+        if mirror:
+            other = {"right": "left", "left": "right"}.get(sheet, sheet)
+            self.faces.append((part, other, [p * (-1, 1, 1) for p in reversed(q)]))
+
+    def grid(self, part, sheet, rows, toward, mirror=True, skip=lambda i, j: False):
+        for i in range(len(rows) - 1):
+            for j in range(len(rows[i]) - 1):
+                if not skip(i, j):
+                    self.face(part, sheet, (rows[i][j], rows[i][j+1], rows[i+1][j+1], rows[i+1][j]), toward, mirror)
+
+    def surface(self, side, a, b, out=0.0):
+        """Point on the finished skin, moved out by a few millimetres. Place lamps, badges and stems with it.
+
+        front/rear take (x, y), top takes (x, z), right takes (z, y).
+        """
+        ax, i, j, sign = {"front": (2, 0, 1, 1), "rear": (2, 0, 1, -1), "top": (1, 0, 2, 1), "right": (0, 2, 1, 1)}[side]
+        best = None
+        for part, _, q in self.faces:
+            if part != "body":
+                continue
+            for k in range(1, len(q) - 1):
+                p0, p1, p2 = q[0], q[k], q[k+1]
+                d = (p1[i]-p0[i])*(p2[j]-p0[j]) - (p2[i]-p0[i])*(p1[j]-p0[j])
+                if abs(d) < 1e-9:
+                    continue
+                u = ((a-p0[i])*(p2[j]-p0[j]) - (p2[i]-p0[i])*(b-p0[j]))/d
+                v = ((p1[i]-p0[i])*(b-p0[j]) - (a-p0[i])*(p1[j]-p0[j]))/d
+                if u >= -1e-6 and v >= -1e-6 and u + v <= 1 + 1e-6:
+                    t = p0[ax] + u*(p1[ax]-p0[ax]) + v*(p2[ax]-p0[ax])
+                    if best is None or t*sign > best*sign:
+                        best = t
+        if best is None:
+            raise ValueError(f"No {side} surface at {a}, {b}")
+        pt = [0, 0, 0]
+        pt[i], pt[j], pt[ax] = a, b, best + sign*out
+        return tuple(pt)
+
+    # ----- closed attachments -----
+    def solid(self, part, sheet, corners, quads, mirror):
+        c = np.mean(corners, axis=0)
+        for q in quads:
+            pts = [np.array(corners[k], float) for k in q]
+            self.face(part, sheet, pts, np.mean(pts, axis=0) - c, mirror)
+
+    def box(self, part, sheet, lo, hi, taper=(1, 1), shift=(0, 0), mirror=True):
+        """Box from lo to hi. taper scales the top in X and Z, shift slides the top in X and Z."""
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        cx, cz = (x0 + x1)/2, (z0 + z1)/2
+        base = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+        pts = [(x, y0, z) for x, z in base] + [
+            (cx + (x - cx)*taper[0] + shift[0], y1, cz + (z - cz)*taper[1] + shift[1]) for x, z in base]
+        self.solid(part, sheet, pts, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mirror)
+
+    def disc(self, part, sheet, centre, radius, axis=(0, 0, 1), n=10, depth=0.0, mirror=True):
+        """Flat lamp or cap facing axis. depth adds a rim going back from the face."""
+        c, a = np.array(centre, float), np.array(axis, float)
+        a /= np.linalg.norm(a)
+        u = np.cross(a, (0, 1, 0) if abs(a[1]) < .9 else (1, 0, 0))
+        u /= np.linalg.norm(u)
+        v = np.cross(a, u)
+        ring = [c + radius*(math.cos(2*math.pi*k/n)*u + math.sin(2*math.pi*k/n)*v) for k in range(n)]
+        for k in range(0, n - 2, 2):          # quads fanned from one corner
+            self.face(part, sheet, [ring[0], ring[k+1], ring[k+2], ring[(k+3) % n]] if k + 3 < n else [ring[0], ring[k+1], ring[k+2]], a, mirror)
+        if depth:
+            for k in range(n):
+                p, q = ring[k], ring[(k+1) % n]
+                self.face(part, "black", [p, q, q - a*depth, p - a*depth], (p + q)/2 - c, mirror)
+
+    def tube(self, part, sheet, a, b, radius, n=6, mirror=True, ends=True):
+        a, b = np.array(a, float), np.array(b, float)
+        d = (b - a)/np.linalg.norm(b - a)
+        u = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (1, 0, 0))
+        u /= np.linalg.norm(u)
+        v = np.cross(d, u)
+        off = [radius*(math.cos(2*math.pi*k/n)*u + math.sin(2*math.pi*k/n)*v) for k in range(n)]
+        for k in range(n):
+            o, p = off[k], off[(k+1) % n]
+            self.face(part, sheet, [a + o, a + p, b + p, b + o], o + p, mirror)
+        if ends:
+            self.face(part, sheet, [a + o for o in off], -d, mirror)
+            self.face(part, sheet, [b + o for o in off], d, mirror)
+
+
+def newell(p):
+    p = np.asarray(p)
+    q = np.roll(p, -1, axis=0)
+    return np.cross(p, q).sum(axis=0) / 2
+
+
+# ---------------------------------------------------------------- body skin
+class Skin:
+    """One continuous body surface, laid out as strips between named feature lines."""
+
+    def __init__(self, spec, level):
+        self.s, self.level, self.mesh = spec, level, Mesh()
+        self.build()
+
+    def stations(self):
+        s, lv = self.s, self.level
+        # Around each wheel the stations fall on the arch circle, so the arch edge is a row of vertices.
+        angles = {0: (0, 20, 42, 66, 90, 114, 138, 160, 180), 1: (0, 28, 60, 90, 120, 152, 180), 2: (0, 45, 90, 135, 180)}[lv]
+        z = {}
+        for zc in s["axles"]:
+            for a in angles:
+                z[round(zc + s["arch_radius"]*math.cos(math.radians(a)), 4)] = "arch"
+        g = s["cabin"]
+        keys = [(g["cowl"], 0), (g["tail"], 0)]
+        for a, b in g["windows"]:
+            keys += [(a, 0), (b, 0)]
+        keys += [(v[0], v[1]) if isinstance(v, (tuple, list)) else (v, 0) for v in s["stations"]]
+        self.fixed = set()
+        for v, minimum in keys:
+            if minimum and lv >= minimum:
+                continue
+            v = round(v, 4)
+            near = [k for k in z if abs(k - v) < .03]
+            if near and minimum == 0 and z[near[0]] == "arch" and v not in (s["length"][0], s["length"][1]):
+                self.fixed.add(v)
+            z[v] = "key"
+        for end, key, sign in ((s["length"][1], "nose", 1), (s["length"][0], "rump", -1)):
+            z[round(end, 4)] = "end"
+            c = s[key].get("corner", .16)
+            for k in {0: (1, .45, .13), 1: (1, .3), 2: (.6,)}[lv]:
+                z[round(end - sign*c*k, 4)] = "corner"
+        return sorted(z)
+
+    def arch(self, z):
+        s = self.s
+        for zc in s["axles"]:
+            d = abs(z - zc)
+            if d < s["arch_radius"] - 1e-3:
+                return s["wheel_radius"] + math.sqrt(s["arch_radius"]**2 - d*d)
+        return None
+
+    def round_corner(self, z):
+        """How far the flank pulls in near the ends, a quarter circle seen from above."""
+        for end, key in ((self.s["length"][1], "nose"), (self.s["length"][0], "rump")):
+            c = self.s[key].get("corner", .16)
+            t = 1 - abs(end - z)/c
+            if t > 0:
+                return c*(1 - math.sqrt(max(0, 1 - min(t, 1)**2)))*self.s[key].get("tuck", .6)
+        return 0.0
+
+    def flare(self, z, y):
+        s, best = self.s, 0
+        for zc in s["axles"]:
+            d = math.hypot(z - zc, y - s["wheel_radius"]) - s["arch_radius"]
+            best = max(best, 1 - ease(max(d, 0)/s.get("flare_width", .16)))
+        return best*s.get("flare", .03)
+
+    def warp(self, z, line, xf, top):
+        """Extra Z that rounds the nose, tail and cowl. line is 0 at the sill and 1 at the belt, xf is 1 at the flank and 0 at the centre."""
+        s, dz = self.s, 0.0
+        for end, key, sign in ((s["length"][1], "nose", 1), (s["length"][0], "rump", -1)):
+            c = s[key]
+            w = ease(1 - abs(z - end)/c.get("blend", .45))
+            if w:
+                dz += sign*w*(float(curve(c["rake"], line)[0]) + c["bulge"]*(1 - xf*xf))
+        if top:
+            g = s["cabin"]
+            dz += g.get("cowl_bulge", .1)*(1 - xf*xf)*ease(1 - abs(z - g["cowl"])/.4)
+            dz -= g.get("tail_bulge", .04)*(1 - xf*xf)*ease(1 - abs(z - g["tail"])/.25)
+        return dz
+
+    def side_row(self, z):
+        """Points from sill to belt at one station."""
+        s, lv = self.s, self.level
+        pts = [curve(l["points"], z) for l in s["lines"]]
+        names = [l["name"] for l in s["lines"]]
+        sub = [l.get("split", 1) if lv == 0 else 1 for l in s["lines"]]
+        keep = [i for i, l in enumerate(s["lines"]) if lv < l.get("until", 9)]
+        rows = []
+        for a, b in zip(keep, keep[1:]):
+            n = sub[a]
+            p, q = pts[a], pts[b]
+            r = pts[a-1] if a else p
+            t = pts[b+1] if b + 1 < len(pts) else q
+            for k in range(n):
+                u = k/n
+                lin = p*(1-u) + q*u
+                smooth = .5*((2*p) + (q-r)*u + (2*r - 5*p + 4*q - t)*u*u + (3*p - r - 3*q + t)*u**3)
+                x = smooth[0] if s["lines"][a].get("round") else lin[0]
+                rows.append((x, lin[1], (a + u*(b - a))/(len(names) - 1)))
+        rows.append((*pts[-1], 1.0))
+        rows = np.array(rows)
+        arch = self.arch(z)
+        if arch is not None:
+            y = rows[:, 1]
+            shoulder = self.shoulder_index(len(rows))
+            lo, hi = y[0], y[shoulder]
+            if arch > hi - .03:
+                raise ValueError(f"Arch top {arch:.2f} reaches the shoulder {hi:.2f} at z={z:.2f}. Lower arch_radius or raise the shoulder.")
+            new = y.copy()
+            new[:shoulder+1] = arch + (y[:shoulder+1] - lo)/(hi - lo)*(hi - arch)
+            xs = np.interp(new, y, rows[:, 0])
+            rows[:, 0], rows[:, 1] = xs, new
+        rows[:, 0] += [self.flare(z, y) for y in rows[:, 1]]
+        rows[:, 0] -= self.round_corner(z)
+        return rows
+
+    def shoulder_index(self, n):
+        names = [l["name"] for l in self.s["lines"]]
+        # rows are generated between kept lines, so count the splits up to the shoulder
+        lv, i = self.level, 0
+        keep = [k for k, l in enumerate(self.s["lines"]) if lv < l.get("until", 9)]
+        for a in keep:
+            if names[a] == "shoulder":
+                return i
+            i += self.s["lines"][a].get("split", 1) if lv == 0 else 1
+        return n - 1
+
+    def build(self):
+        s, m, g, lv = self.s, self.mesh, self.s["cabin"], self.level
+        Z = self.stations()
+        frac = {0: (1, .9, .62, .32, 0), 1: (1, .9, .45, 0), 2: (1, .88, 0)}[lv]
+        side, deck = [], []
+        for z in Z:
+            row = self.side_row(z)
+            side.append([np.array((x, y, z + self.warp(z, t, 1, t > .99))) for x, y, t in row])
+            bx, by = row[-1][0], row[-1][1]
+            crown = float(curve(s["crown"], z)[0])
+            deck.append([np.array((bx*f, by + crown*(1 - f*f), z + self.warp(z, 1, f, True))) for f in frac])
+        self.Z, self.side, self.deck = Z, side, deck
+        i0, i1 = Z.index(round(g["tail"], 4)), Z.index(round(g["cowl"], 4))
+        m.grid("body", "right", side, (1, .2, 0))
+        m.grid("body", "top", deck, (0, 1, 0), skip=lambda i, j: i0 <= i < i1)
+
+        # nose and tail panels share their border with the last station
+        for end, i, sheet, toward in (("nose", -1, "front", (0, 0, 1)), ("rump", 0, "rear", (0, 0, -1))):
+            rows = []
+            n = len(side[i])
+            for j in range(n):
+                p = side[i][j]
+                line = self.line_fraction(j)
+                rows.append([np.array((p[0]*f, p[1] + (deck[i][k][1] - deck[i][0][1])*(j/(n-1)), Z[i] + self.warp(Z[i], line, f, j == n - 1)))
+                             for k, f in enumerate(frac)])
+            rows[-1] = deck[i]
+            self.panel(rows, sheet, toward, s[end].get("recess", []) if lv == 0 else [])
+
+        self.underside()
+        self.greenhouse(i0, i1, frac)
+
+    def line_fraction(self, j):
+        s, lv = self.s, self.level
+        keep = [k for k, l in enumerate(s["lines"]) if lv < l.get("until", 9)]
+        out = []
+        for a, b in zip(keep, keep[1:]):
+            n = s["lines"][a].get("split", 1) if lv == 0 else 1
+            out += [(a + k/n*(b - a))/(len(s["lines"]) - 1) for k in range(n)]
+        return (out + [1.0])[j]
+
+    def panel(self, rows, sheet, toward, recesses):
+        """End panel with optional pockets: (y0, y1, x1, depth) sinks the cells whose centre is inside."""
+        m, sign = self.mesh, toward[2]
+        depth = {}
+        for i in range(len(rows) - 1):
+            for j in range(len(rows[i]) - 1):
+                c = np.mean([rows[i][j], rows[i][j+1], rows[i+1][j+1], rows[i+1][j]], axis=0)
+                depth[i, j] = next((d for y0, y1, x1, d in recesses if y0 < c[1] < y1 and c[0] < x1), 0)
+        for (i, j), d in depth.items():
+            back = np.array((0, 0, -sign*d))
+            q = [rows[i][j], rows[i][j+1], rows[i+1][j+1], rows[i+1][j]]
+            m.face("body", "black" if d else sheet, [p + back for p in q], toward)
+            if d:
+                mid = np.mean(q, axis=0)
+                for (di, dj), (a, b) in {(-1, 0): (0, 1), (0, 1): (1, 2), (1, 0): (2, 3), (0, -1): (3, 0)}.items():
+                    if j + dj < len(rows[0]) - 1 and not depth.get((i + di, j + dj), 0):
+                        m.face("body", sheet, [q[a], q[b], q[b] + back, q[a] + back], mid - (q[a] + q[b])/2)
+
+    def underside(self):
+        """Black floor and wheel wells. The skin stays closed from every road-level view."""
+        s, m, inner = self.s, self.mesh, self.s.get("well_x", .54)
+        floor = []
+        for z, row in zip(self.Z, self.side):
+            sill = float(curve(s["lines"][0]["points"], z)[1])
+            a, p = self.arch(z), row[0]
+            floor.append((np.array((inner, sill, p[2])), np.array((inner if a else p[0], sill, p[2])), np.array((0, sill, p[2] if a else p[2]))))
+            if a is not None:
+                floor[-1] = (floor[-1][0], floor[-1][0], floor[-1][2])
+        for i in range(len(floor) - 1):
+            a, b = floor[i], floor[i+1]
+            m.face("body", "black", [a[2], a[0], b[0], b[2]], (0, -1, 0))
+            if self.arch(self.Z[i]) is None and self.arch(self.Z[i+1]) is None and not self.spans_wheel(i):
+                m.face("body", "black", [a[0], a[1], b[1], b[0]], (0, -1, 0))
+        zc = lambda i: min(s["axles"], key=lambda c: abs(c - (self.Z[i] + self.Z[i+1])/2))
+        for i in range(len(self.Z) - 1):
+            if self.arch(self.Z[i]) is None and self.arch(self.Z[i+1]) is None:
+                continue
+            p, q = self.side[i][0], self.side[i+1][0]
+            pi, qi = p*(0, 1, 1) + (inner, 0, 0), q*(0, 1, 1) + (inner, 0, 0)
+            c = np.array(((p[0] + inner)/2, s["wheel_radius"], zc(i)))
+            m.face("body", "black", [p, q, qi, pi], c - (p + q)/2)
+            m.face("body", "black", [pi, qi, floor[i+1][0], floor[i][0]], (1, 0, 0))
+
+    def spans_wheel(self, i):
+        mid = (self.Z[i] + self.Z[i+1])/2
+        return any(abs(mid - c) < self.s["arch_radius"] for c in self.s["axles"])
+
+    # ----- cabin -----
+    def greenhouse(self, i0, i1, frac):
+        s, m, g, lv = self.s, self.mesh, self.s["cabin"], self.level
+        pillars = sorted(g["pillars"])                     # (z at the belt, z at the roof), tail to cowl
+        def ztop(z):
+            return float(np.interp(z, [p[0] for p in pillars], [p[1] for p in pillars]))
+        roof = lambda z: curve(g["roof"], z)               # x edge, y edge, crown
+        band = g.get("banner", .85)                          # painted strip across the top of the windscreen
+        up = {0: (0, .07, .5, band, .93, 1), 1: (0, .07, .5, .92, 1), 2: (0, .07, .92, 1)}[lv]
+        tumble = lambda u: g.get("tumble", .02)*4*u*(1-u)
+        glass_rows = lambda j: 1 <= j < len(up) - 2
+        base = [self.side[i][-1] for i in range(i0, i1 + 1)]
+        zs = self.Z[i0:i1+1]
+        top = []
+        for z in zs:
+            zt = ztop(z)
+            x, y, _ = roof(zt)
+            top.append(np.array((x, y, zt)))
+        def lift(p, q, u):
+            r = p*(1-u) + q*u
+            return r + (tumble(u), 0, 0)
+        side = [[lift(p, q, u) for u in up] for p, q in zip(base, top)]
+        is_window = lambda i: any(a - 1e-4 <= zs[i] and zs[i+1] <= b + 1e-4 for a, b in g["windows"])
+        hole = lambda i, j: is_window(i) and glass_rows(j)
+        m.grid("body", "right", side, (1, 0, 0), skip=hole)
+        self.window(side, hole, (1, 0, 0), "glass_side")
+
+        # roof, one row per side station, sharing the edge
+        rows = []
+        for p in top:
+            c = roof(p[2])[2]
+            end = lambda f, zt=p[2]: (g.get("screen_bulge", .06)*(1 - f*f)*ease(1 - abs(zt - top[-1][2])/.35)
+                                      - g.get("rear_bulge", .03)*(1 - f*f)*ease(1 - abs(zt - top[0][2])/.35))
+            rows.append([np.array((p[0]*f, p[1] + c*(1 - f*f), p[2] + end(f))) for f in frac])
+        m.grid("body", "top", rows, (0, 1, 0))
+
+        # Screens use the same heights as the side frames, so both sides of a pillar share their vertices.
+        for deck_row, roof_row, toward, sheet, part, top_row in (
+                (self.deck[i1], rows[-1], (0, .3, 1), "top", "glass_front", len(up) - (3 if lv == 0 else 2)),
+                (self.deck[i0], rows[0], (0, .3, -1), "rear", "glass_rear", len(up) - 2)):
+            screen = [[a*(1-u) + b*u + (tumble(u)*f, 0, 0) for u in up] for a, b, f in zip(deck_row, roof_row, frac)]
+            hole2 = lambda i, j: i >= 1 and 1 <= j < top_row
+            m.grid("body", sheet, screen, toward, skip=hole2)
+            self.window(screen, hole2, toward, part)
+        self.interior(side, rows, zs)
+
+    def window(self, rows, hole, toward, part):
+        """Glass goes in its own mesh, set 6 mm behind the frame."""
+        n = np.array(toward, float)
+        n /= np.linalg.norm(n)
+        for i in range(len(rows) - 1):
+            for j in range(len(rows[i]) - 1):
+                if hole(i, j):
+                    q = [p - n*.006 for p in (rows[i][j], rows[i][j+1], rows[i+1][j+1], rows[i+1][j])]
+                    self.mesh.face("glass", part, q, toward)
+
+    def interior(self, side, roof, zs):
+        """Dark cabin behind the glass, so you never look through the far side of a one-sided skin."""
+        s, m, g = self.s, self.mesh, self.s["cabin"]
+        belt = [r[0]*(.96, 1, 1) for r in side]
+        floor_y = min(b[1] for b in belt) - .34
+        low = [max(floor_y, (self.arch(z) or 0) + .03) for z in zs]     # stay above the wheel wells
+        for i in range(len(side) - 1):
+            wall = [belt[i], belt[i+1], belt[i+1]*(1, 0, 1) + (0, low[i+1], 0), belt[i]*(1, 0, 1) + (0, low[i], 0)]
+            m.face("interior", "black", wall, (-1, 0, 0))
+            m.face("interior", "black", [wall[3], wall[2], wall[2]*(0, 1, 1), wall[3]*(0, 1, 1)], (0, 1, 0))
+            lid = [roof[i][0]*(.97, .985, 1), roof[i+1][0]*(.97, .985, 1)]
+            m.face("interior", "black", [lid[0], lid[1], roof[i+1][-1]*(1, .985, 1), roof[i][-1]*(1, .985, 1)], (0, -1, 0))
+        for k, toward in ((0, (0, 0, 1)), (-1, (0, 0, -1))):
+            b = belt[k]
+            m.face("interior", "black", [b, b*(0, 1, 1), np.array((0, low[k], b[2])), np.array((b[0], low[k], b[2]))], toward)
+        # Pillars seen from inside
+        for i in range(len(side) - 1):
+            if not any(a - 1e-4 <= zs[i] and zs[i+1] <= b + 1e-4 for a, b in g["windows"]):
+                m.face("interior", "black", [side[i][0]*(.97, 1, 1), side[i+1][0]*(.97, 1, 1), side[i+1][-1]*(.97, .985, 1), side[i][-1]*(.97, .985, 1)], (-1, 0, 0))
+        if self.level:
+            return
+        w, by, front = belt[-1][0], belt[-1][1], belt[-1][2]
+        m.box("interior", "trim", (0, by - .22, front - .42), (w*.97, by - .02, front - .05), taper=(1, .7), shift=(0, .05))
+        seat = g.get("seat_z", front - 1.15)
+        m.box("interior", "trim", (.17, floor_y, seat - .1), (.57, floor_y + .14, seat + .38))
+        m.box("interior", "trim", (.17, floor_y + .1, seat - .2), (.57, by + .2, seat - .06), taper=(.75, 1), shift=(0, -.1))
+        ry = float(curve(g["roof"], top_mid(roof))[1]) - .05
+        m.tube("interior", "trim", (w*.9, floor_y, seat - .4), (w*.72, ry, seat - .42), .02, 5, ends=False)
+        m.tube("interior", "trim", (w*.72, ry, seat - .42), (0, ry, seat - .42), .02, 5, ends=False)
+        m.tube("interior", "trim", (w*.72, ry, seat - .42), (.0, floor_y + .1, seat - .42), .018, 5, ends=False)
+        if g.get("crew", True):
+            m.box("interior", "suit", (.22, by - .18, seat - .08), (.52, by + .1, seat + .16), taper=(.8, .8))
+            m.box("interior", "helmet", (.26, by + .1, seat - .08), (.48, by + .34, seat + .16), taper=(.72, .72))
+
+
+def top_mid(roof):
+    return (roof[0][0][2] + roof[-1][0][2])/2
+
+
+# ---------------------------------------------------------------- wheel
+def wheel(radius, width, rim, segments=18):
+    """A revolved profile: hub, spokes, sidewall, tread, back. About 6 quads per segment, like the original."""
+    m, h = Mesh(), width/2
+    prof = [(h - .035, .06), (h - .02, rim), (h, rim + .01), (h - .012, radius), (-h + .012, radius), (-h, rim)]
+    pt = lambda x, r, a: np.array((x, r*math.sin(a), r*math.cos(a)))
+    step = 2*math.pi/segments
+    for k in range(segments):
+        a, b = k*step, (k+1)*step
+        for i, ((x0, r0), (x1, r1)) in enumerate(zip(prof, prof[1:])):
+            mid = (a + b)/2
+            out = {0: (1, 0, 0), 1: (1, 0, 0), 2: (1, 0, 0), 4: (-1, 0, 0)}.get(i, pt(0, 1, mid))
+            m.face("wheel", "wheel" if i < 3 else "tyre", [pt(x0, r0, a), pt(x0, r0, b), pt(x1, r1, b), pt(x1, r1, a)], out, False)
+    hub = [pt(prof[0][0], .06, k*step) for k in range(segments)]
+    for k in range(0, segments - 2, 2):
+        m.face("wheel", "wheel", [hub[0], hub[k+1], hub[k+2], hub[k+3]] if k + 3 < segments else [hub[0], hub[k+1], hub[k+2]], (1, 0, 0), False)
+    m.face("wheel", "tyre", [pt(-h + .03, rim, k*2*math.pi/9) for k in range(9)], (-1, 0, 0), False)
+    return m
+
+
+# ---------------------------------------------------------------- far box
+def far_box(s):
+    """20 to 30 polygons, enough for a car a few pixels tall. Colors come from the same paint sheets."""
+    m, g = Mesh(), s["cabin"]
+    line = {l["name"]: l["points"] for l in s["lines"]}
+    z0, z1 = s["length"]
+    sill = min(p[2] for p in line["sill"])
+    w = max(p[1] for p in line["shoulder"])
+    st = []
+    for z in (z0, g["tail"], g["cowl"], z1):
+        st.append((z, float(curve(line["belt"], z)[1])))
+    lo = lambda z: np.array((w, sill, z))
+    hi = lambda k: np.array((w*.97, st[k][1], st[k][0]))
+    for k in range(3):
+        m.face("body", "right", [lo(st[k][0]), lo(st[k+1][0]), hi(k+1), hi(k)], (1, 0, 0))
+        if k != 1:
+            m.face("body", "top", [hi(k), hi(k+1), hi(k+1)*(-1, 1, 1), hi(k)*(-1, 1, 1)], (0, 1, 0), False)
+    for k, sheet, d in ((0, "rear", -1), (3, "front", 1)):
+        a, b = lo(st[k][0]), hi(k)
+        m.face("body", sheet, [a, b, b*(-1, 1, 1), a*(-1, 1, 1)], (0, 0, d), False)
+    p = sorted(g["pillars"])
+    tops = [np.array((*curve(g["roof"], z)[:2], z)) for z in (p[0][1], p[-1][1])]
+    m.face("body", "right_glass", [hi(1), hi(2), tops[1], tops[0]], (1, 0, 0))
+    m.face("body", "top", [tops[0], tops[1], tops[1]*(-1, 1, 1), tops[0]*(-1, 1, 1)], (0, 1, 0), False)
+    for a, b, d in ((hi(1), tops[0], -1), (hi(2), tops[1], 1)):
+        m.face("body", "trim", [a, b, b*(-1, 1, 1), a*(-1, 1, 1)], (0, .5, d), False)
+    for zc in s["axles"]:
+        r, x = s["wheel_radius"], w + .005
+        m.face("body", "tyre", [(x, 0.02, zc - r*.6), (x, 0.02, zc + r*.6), (x, 1.7*r, zc + r*.7), (x, 1.7*r, zc - r*.7)], (1, 0, 0))
+    m.face("body", "black", [lo(z0), lo(z1), lo(z1)*(-1, 1, 1), lo(z0)*(-1, 1, 1)], (0, -1, 0), False)
+    return m
+
+
+# ---------------------------------------------------------------- paint layout
+class Atlas:
+    """Five flat projections on one square texture, the way every original livery is laid out.
+
+    left/right: Z across, Y up.  front/rear: X across, Y up.  top: Z across, X up.
+    Everything is addressed in metres, so moving a vertex never needs a new unwrap.
+    """
+
+    def __init__(self, spec, size=1024):
+        z0, z1 = spec["length"]
+        pad = .12
+        self.size = size
+        self.z0, self.z1 = z0 - pad, z1 + pad
+        self.h = spec["height"] + .06
+        self.w = spec["width"]/2 + .08
+        L, H, W = self.z1 - self.z0, self.h, 2*self.w
+        # left column: two sides and the top. right column: front and rear at the same density.
+        d = self.density = min(size/(L + W + .06), size*.86/(2*H + W + .06))
+        a, g = d*L, .02*d
+        self.rect = {"left": (0, 0), "right": (0, d*H + g), "top": (0, 2*(d*H + g)),
+                     "front": (a + g, 0), "rear": (a + g, d*H + g)}
+        y = 2*(d*H + g)
+        side = min(size - a - g, size - y)
+        self.rect["wheel"] = (a + g, y, side)
+        self.cell = int(size/32)
+        self.swatches = ["black", "trim", "suit", "helmet", "tyre", "glass", "head", "brake", "indicator", "accent", "accent2", "metal"]
+        if size - self.cell < max(2*(d*H + g) + d*W, y + side*.0):
+            raise ValueError("Atlas overflow")
+
+    def swatch(self, name):
+        i = self.swatches.index(name)
+        return (i*self.cell, self.size - self.cell, self.cell)
+
+    def px(self, sheet, a, b):
+        """Pixel for a point on a sheet: (z, y) for sides, (x, y) for front and rear, (z, x) for top."""
+        x, y = self.rect[sheet][:2]
+        d = self.density
+        if sheet in ("left", "right"):     # seen from outside: the nose is on the right for the right side
+            u = (a - self.z0) if sheet == "right" else (self.z1 - a)
+            return x + d*u, y + d*(self.h - b)
+        if sheet == "top":                 # nose to the right, car's right side at the bottom
+            return x + d*(a - self.z0), y + d*(b + self.w)
+        u = (a if sheet == "rear" else -a) + self.w    # viewer faces the panel
+        return x + d*u, y + d*(self.h - b)
+
+    def uv(self, sheet, p, wheel_radius=.3):
+        base = sheet
+        if sheet in ("left_glass", "right_glass"):
+            base = sheet[:-6]
+        if base in ("left", "right"):
+            q = self.px(base, p[2], p[1])
+        elif base in ("front", "rear"):
+            q = self.px(base, p[0], p[1])
+        elif base == "top":
+            q = self.px("top", p[2], p[0])
+        elif base == "wheel":
+            x, y, s = self.rect["wheel"]
+            q = (x + s/2 + p[2]/wheel_radius*s*.48, y + s/2 - p[1]/wheel_radius*s*.48)
+        else:
+            x, y, s = self.swatch("glass" if base.startswith("glass") else base)
+            q = (x + s/2, y + s/2)
+        return q[0]/self.size, 1 - q[1]/self.size
+
+
+# ---------------------------------------------------------------- whole car
+def assemble(spec):
+    """Return {node: Mesh}. Level 0 to 2 come from one spec, level 3 is a box."""
+    out = {}
+    for lv in range(3):
+        skin = Skin(spec, lv).mesh
+        if spec.get("extras"):
+            spec["extras"](skin, lv)
+        parts = defaultdict(Mesh)
+        for f in skin.faces:
+            parts[f[0]].faces.append(f)
+        for part, m in parts.items():
+            out[f"{part}_lod{lv}"] = m
+    out["body_lod3"] = far_box(spec)
+    for lv, seg in enumerate((18, 14, 10)):
+        out[f"wheel_lod{lv}"] = wheel(spec["wheel_radius"], spec["wheel_width"], spec["rim_radius"], seg)
+    return out
+
+
+def anchors(spec):
+    x = spec["track"]/2
+    r = spec["wheel_radius"]
+    f, b = max(spec["axles"]), min(spec["axles"])
+    return {"wheel_fr": (x, r, f), "wheel_fl": (-x, r, f), "wheel_rr": (x, r, b), "wheel_rl": (-x, r, b)}
+
+
+def report(spec, meshes):
+    tri = lambda m: sum(len(f[2]) - 2 for f in m.faces)
+    rows = {k: {"polygons": len(m.faces), "triangles": tri(m)} for k, m in sorted(meshes.items())}
+    return {
+        "name": spec["name"], "length": round(spec["length"][1] - spec["length"][0], 3), "width": spec["width"], "height": spec["height"],
+        "wheelbase": round(max(spec["axles"]) - min(spec["axles"]), 3), "track": spec["track"],
+        "physics_track": spec.get("physics_track", round(spec["track"] + .2, 3)), "wheel_radius": spec["wheel_radius"],
+        "anchors": {k: [round(v, 4) for v in p] for k, p in anchors(spec).items()},
+        "coordinates": "metres, X right, Y up, Z forward, ground at 0",
+        "lod_screen_size": [.09, .018, .0054, .0027], "meshes": rows}
+
+
+def save_report(spec, meshes, path):
+    with open(path, "w") as f:
+        json.dump(report(spec, meshes), f, indent=1)
