@@ -1,0 +1,299 @@
+"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final]
+
+Writes NAME.glb, NAME.json (anchors and budgets), NAME_livery.png and, unless told not to,
+NAME_sheet.png with four paint views, the wireframe and the detail levels. Exits 1 if a check fails.
+"""
+import argparse
+import importlib.util
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import carkit
+from paint import Painter
+
+# Polygon budgets, a little wider than the range measured on the eight original cars.
+BUDGET = {"body_lod0": (1100, 1900), "body_lod1": (380, 1070), "body_lod2": (150, 460), "body_lod3": (18, 35),
+          "wheel_lod0": (80, 130)}
+
+
+def to_blender(p):
+    return (-p[0], -p[2], p[1])      # the car faces -Y, which glTF export turns into +Z
+
+
+def material(name, image=None, color=None, rough=.35, alpha=1, coat=0.0, emit=None):
+    m = bpy.data.materials.new(name)
+    m.use_backface_culling = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Coat Weight"].default_value = coat
+    if image:
+        t = m.node_tree.nodes.new("ShaderNodeTexImage")
+        t.image = image
+        m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
+        if emit:
+            m.node_tree.links.new(t.outputs["Color"], b.inputs["Emission Color"])
+            b.inputs["Emission Strength"].default_value = emit
+    if color:
+        b.inputs["Base Color"].default_value = (*color, 1)
+    if alpha < 1:
+        b.inputs["Alpha"].default_value = alpha
+        m.surface_render_method = "BLENDED"
+    return m
+
+
+def make(name, mesh, atlas, spec, mats, smooth=38):
+    index, verts, faces, uvs = {}, [], [], []
+    for part, sheet, pts in mesh.faces:
+        ids = []
+        for p in pts:
+            k = tuple(np.round(p*2048).astype(int))      # the original's own vertex grid, about half a millimetre
+            if k not in index:
+                index[k] = len(verts)
+                verts.append(to_blender(p))
+            ids.append(index[k])
+        if len(set(ids)) < 3:
+            continue
+        faces.append(ids[::-1])                          # author space is left-handed
+        uvs.append([atlas.uv(sheet, p, spec["wheel_radius"]) for p in pts][::-1])
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    layer = me.uv_layers.new(name="UVMap")
+    for poly, uv in zip(me.polygons, uvs):
+        for li, c in zip(poly.loop_indices, uv):
+            layer.data[li].uv = c
+    if me.validate(verbose=True):
+        print(f"FAIL {name} had invalid faces, which Blender removed")
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(smooth))
+    key = lambda p: index.get(tuple(np.round(p*2048).astype(int)))
+    hard = {frozenset((key(a), key(c))) for a, c in mesh.hard}
+    sharp = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    for e in me.edges:
+        if frozenset(e.vertices) in hard:
+            sharp.data[e.index].value = True
+    me["hard"] = sum(d.value for d in sharp.data)/max(1, len(me.edges))
+    kind = name.split("_lod")[0]
+    me.materials.append(mats.get(kind, mats["paint"]))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    if kind == "body":       # big panels decide the shading, so small bevels do not smear across them
+        w = ob.modifiers.new("weighted", "WEIGHTED_NORMAL")
+        w.keep_sharp, w.weight = True, 80
+    return ob
+
+
+# ---------------------------------------------------------------- checks
+def checks(spec, meshes):
+    out = []
+    def say(ok, text):
+        out.append((bool(ok), text))
+    for k, (lo, hi) in BUDGET.items():
+        n = len(meshes[k].faces)
+        say(lo <= n <= hi, f"{k}: {n} polygons, range {lo} to {hi}")
+    skin = meshes["body_lod0"].faces + meshes["interior_lod0"].faces + meshes["glass_lod0"].faces
+    P = np.concatenate([np.array(f[2]) for f in meshes["body_lod0"].faces])
+    size = P.max(0) - P.min(0)
+    say(abs(size[0] - spec["width"]) < .25, f"width {size[0]:.3f} m with mirrors, spec {spec['width']}")
+    say(abs(size[2] - (spec['length'][1] - spec['length'][0])) < .35, f"length {size[2]:.3f} m")
+    say(abs(P[:, 1].max() - spec["height"]) < .25, f"height {P[:, 1].max():.3f} m, spec {spec['height']}")
+    x = spec["track"]/2 + spec["wheel_width"]/2
+    say(x < spec["width"]/2 + .02, f"tyre face at {x:.3f} m, body side at {spec['width']/2:.3f} m")
+    say(spec["arch_radius"] > spec["wheel_radius"]*1.15, f"arch radius {spec['arch_radius']} clears wheel radius {spec['wheel_radius']}")
+    # Rays from outside must meet the front of a face. A back face means a hole or a flipped polygon.
+    v, f = [], []
+    for _, _, pts in skin:
+        f.append(tuple(range(len(v), len(v) + len(pts))))
+        v += [tuple(p) for p in pts]
+    tree = BVHTree.FromPolygons(v, f)
+    rng, bad, hits = np.random.default_rng(1), [], 0
+    for _ in range(12000):
+        a, e = rng.uniform(0, 2*math.pi), rng.uniform(.03, 1.3)
+        d = np.array((math.cos(a)*math.cos(e), math.sin(e), math.sin(a)*math.cos(e)))
+        t = P.min(0) + rng.random(3)*size
+        loc, n, i, _ = tree.ray_cast(Vector(t + d*12), Vector(-d))
+        if loc is None:
+            continue
+        hits += 1
+        if np.dot(carkit.newell(skin[i][2]), d) < 0:
+            bad.append((np.round(loc, 2), skin[i][0], skin[i][1]))
+    share = len(bad)/max(hits, 1)
+    say(share < .004, f"{share:.2%} of {hits} outside rays hit the back of a face" + (f", e.g. {[(b[0].tolist(), *b[1:]) for b in bad[:6]]}" if bad else ""))
+    thin = [q for part, _, q in meshes["body_lod0"].faces if np.linalg.norm(carkit.newell(q)) < 2e-6]
+    say(len(thin) < 12, f"{len(thin)} sliver polygons")
+    return out
+
+
+# ---------------------------------------------------------------- contact sheet
+def render(spec, obs, path, final):
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device, sc.cycles.samples = "CPU", 16 if final else 4
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = 4, 8
+    W, h = sc.render.resolution_x, sc.render.resolution_y = (960, 560) if final else (640, 374)
+    sc.render.use_persistent_data = True
+    sc.view_settings.view_transform = "Standard"
+    w = bpy.data.worlds.new("sky")
+    sc.world = w
+    nt = w.node_tree
+    grad, ramp = nt.nodes.new("ShaderNodeTexGradient"), nt.nodes.new("ShaderNodeValToRGB")
+    co, mp = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Rotation"].default_value = (0, math.pi/2, 0)
+    nt.links.new(co.outputs["Generated"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], grad.inputs["Vector"])
+    nt.links.new(grad.outputs["Color"], ramp.inputs[0])
+    nt.links.new(ramp.outputs["Color"], nt.nodes["Background"].inputs["Color"])
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (.80, .84, .88, 1), (.16, .27, .46, 1)
+    nt.nodes["Background"].inputs["Strength"].default_value = .75
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy, sun.data.angle = 2.6, .03
+    sun.rotation_euler = (math.radians(42), math.radians(-18), math.radians(-35))
+    sc.collection.objects.link(sun)
+    me = bpy.data.meshes.new("ground")
+    me.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
+    me.materials.append(material("ground", color=(.23, .20, .17), rough=.95))
+    sc.collection.objects.link(bpy.data.objects.new("ground", me))
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.data.sensor_width = 36
+    H, L = spec["height"], spec["length"][1] - spec["length"][0]
+
+    def shot(name, yaw, pitch, dist, level=0, ortho=0.0, at=None):
+        for o in obs:
+            if o.type == "MESH":
+                n = o["lod"] if "lod" in o else int(o.name[-1])
+                o.hide_render = n != level
+        d = Vector((-math.sin(yaw)*math.cos(pitch), -math.cos(yaw)*math.cos(pitch), math.sin(pitch)))
+        target = Vector(at or (0, 0, H*.46))
+        cam.location = target + d*dist
+        cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+        cam.data.type = "ORTHO" if ortho else "PERSP"
+        cam.data.ortho_scale = ortho or 1
+        cam.data.lens = 60
+        sc.render.filepath = f"{path}_{name}.png"
+        bpy.ops.render.render(write_still=True)
+        return Image.open(sc.render.filepath).convert("RGB")
+
+    k = L*1.95
+    tiles = [("Front three-quarter", shot("f", .62, .24, k)), ("Rear three-quarter", shot("r", 2.55, .27, k)),
+             ("Side", shot("s", math.pi/2, .0, 12, ortho=L*1.12)), ("Front", shot("n", 0, .06, k)), ("Top", shot("t", math.pi/2, 1.45, 12, ortho=L*1.12))]
+    clay, edge = material("clay", color=(.55, .57, .58), rough=.8), material("edge", color=(.02, .25, .2), rough=1)
+    wires = []
+    for o in [o for o in obs if o.type == "MESH" and o.name.endswith("_lod0")]:
+        c = o.copy()
+        c.data = o.data.copy()
+        c.data.materials.clear()
+        c.data.materials.append(edge)
+        md = c.modifiers.new("w", "WIREFRAME")
+        md.thickness, md.use_replace = .006, True
+        sc.collection.objects.link(c)
+        c["lod"] = 0
+        wires.append(c)
+        o["mat"] = o.data.materials[0].name
+        o.data.materials[0] = clay
+    obs2 = list(obs)
+    obs.extend(wires)
+    tiles.append(("Wireframe", shot("w", .62, .24, k)))
+    for c in wires:
+        obs.remove(c)
+        bpy.data.objects.remove(c)
+    for o in obs2:
+        if o.get("mat"):
+            o.data.materials[0] = bpy.data.materials[o["mat"]]
+    for lv in (1, 2, 3):
+        tiles.append((f"Level {lv}", shot(f"l{lv}", .62, .24, k, lv)))
+    sheet = Image.new("RGB", (W*3, h*3))
+    d = ImageDraw.Draw(sheet)
+    from PIL import ImageFont
+    font = ImageFont.load_default(26)
+    for i, (label, im) in enumerate(tiles):
+        at = (i % 3*W, i//3*h)
+        sheet.paste(im, at)
+        d.text((at[0] + 18, at[1] + 14), label, "white", font=font, stroke_width=2, stroke_fill="black")
+    sheet.save(f"{path}_sheet.png")
+    for n in "f r s n t w l1 l2 l3".split():
+        os.remove(f"{path}_{n}.png")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("car")
+    ap.add_argument("out")
+    ap.add_argument("--atlas", type=int, default=1024)
+    ap.add_argument("--final", action="store_true", help="larger, cleaner preview sheet")
+    ap.add_argument("--no-render", action="store_true")
+    a = ap.parse_args()
+    mod = importlib.util.spec_from_file_location("car", a.car)
+    car = importlib.util.module_from_spec(mod)
+    mod.loader.exec_module(car)
+    spec = car.SPEC
+    os.makedirs(a.out, exist_ok=True)
+    path = os.path.join(os.path.abspath(a.out), spec["name"].lower().replace(" ", "_"))
+
+    meshes = carkit.assemble(spec)
+    atlas = carkit.Atlas(spec, a.atlas)
+    p = Painter(atlas, swatches=getattr(car, "SWATCHES", None))
+    car.livery(p)
+    p.trim(meshes["openings"])
+    if hasattr(car, "stickers"):
+        car.stickers(p)
+    p.finish(spec).save(path + "_livery.png")
+    carkit.save_report(spec, meshes, path + ".json")
+    result = checks(spec, meshes)
+    for ok, text in result:
+        print("ok  " if ok else "FAIL", text)
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    img = bpy.data.images.load(path + "_livery.png")
+    img.pack()
+    mats = {"paint": material("paint", img, rough=.32, coat=.6), "interior": material("interior", img, rough=.9),
+            "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.8),
+            "wheel": material("wheel", img, rough=.6),
+            "lamps_head": material("lamps_head", img, rough=.1, emit=.6), "lamps_brake": material("lamps_brake", img, rough=.2, emit=.25)}
+    root = bpy.data.objects.new(spec["name"], None)
+    bpy.context.scene.collection.objects.link(root)
+    obs, hubs = [], {}
+    for name, m in sorted(meshes.items()):
+        if name == "openings" or not m.faces or name.startswith("wheel"):
+            continue
+        o = make(name, m, atlas, spec, mats, 30 if name == "body_lod3" else 38)
+        o.parent = root
+        obs.append(o)
+    wheels = {lv: make(f"wheelmesh{lv}", meshes[f"wheel_lod{lv}"], atlas, spec, {"paint": mats["wheel"]}, 50) for lv in range(3)}
+    for name, at in carkit.anchors(spec).items():
+        e = bpy.data.objects.new(name, None)
+        e.location, e.parent = to_blender(at), root
+        bpy.context.scene.collection.objects.link(e)
+        for lv, w in wheels.items():
+            c = bpy.data.objects.new(f"{name}_lod{lv}", w.data)
+            c.parent = e
+            if name[-1] == "l":
+                c.rotation_euler = (0, 0, math.pi)
+            bpy.context.scene.collection.objects.link(c)
+            obs.append(c)
+    for w in wheels.values():
+        bpy.data.objects.remove(w)
+    hard = bpy.data.objects["body_lod0"].data["hard"]
+    result.append((hard >= .18, f"{hard:.0%} of body edges are crisp, the originals have 18 to 39%"))
+    print("ok  " if result[-1][0] else "FAIL", result[-1][1])
+    bpy.ops.export_scene.gltf(filepath=path + ".glb", export_format="GLB", export_yup=True, export_apply=True, export_extras=False)
+    print("wrote", path + ".glb", os.path.getsize(path + ".glb")//1024, "KB")
+    if not a.no_render:
+        bpy.context.view_layer.update()
+        render(spec, obs, path, a.final)
+        print("wrote", path + "_sheet.png")
+    sys.exit(0 if all(ok for ok, _ in result) else 1)
+
+
+if __name__ == "__main__":
+    main()
