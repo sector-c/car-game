@@ -1,6 +1,6 @@
 # Car makers
 
-The game's cars come from eleven invented makers. Each one stands in for a real maker: the first six for those whose cars ran in Sega Rally 2, the last five for makers of road cars we wanted to cover. Each wordmark is set in an open-source font chosen to match the lettering style of that maker's wordmark from the car's era. Only the style is borrowed: never draw a real maker's name, logo or emblem on a car, and don't copy its badge.
+The game's cars come from twelve invented makers. Each one stands in for a real maker: the first six for those whose cars ran in Sega Rally 2, the last six for makers of road cars we wanted to cover. Each wordmark is set in an open-source font chosen to match the lettering style of that maker's wordmark from the car's era. Only the style is borrowed: never draw a real maker's name, logo or emblem on a car, and don't copy its badge.
 
 | Maker | Stands in for | Wordmark font | Font file |
 |---|---|---|---|
@@ -15,8 +15,9 @@ The game's cars come from eleven invented makers. Each one stands in for a real 
 | Nishiro | Nissan | Encode Sans Expanded ExtraBold | `encodesansexpanded/EncodeSansExpanded-ExtraBold.ttf` |
 | Confidential | Chevrolet | Days One | `daysone/DaysOne-Regular.ttf` |
 | Silberau | Mercedes-Benz | Taviraj Bold | `taviraj/Taviraj-Bold.ttf` |
+| Sokombi | Volkswagen | Jost Bold | `jost/Jost-Bold.ttf` |
 
-All eleven are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
+All twelve are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
 
 ## Why each font
 
@@ -31,6 +32,7 @@ All eleven are under the SIL Open Font License 1.1. Paths are relative to `fonts
 - **Nishiro:** Nissan's 1980s and 1990s wordmark is a heavy, wide sans. Encode Sans Expanded ExtraBold matches the weight and width.
 - **Confidential:** Chevrolet's 1960s lettering is bold, wide capitals with squared rounds. Days One has the same build, a little softer.
 - **Silberau:** Mercedes-Benz sets its name in a refined book serif. Taviraj Bold has that contrast and holds up at sticker size.
+- **Sokombi:** Volkswagen's lettering has long been a geometric sans in the Futura style. Jost is an open face drawn from the same 1920s models.
 
 Set a maker's name in capitals, except Dredge, which is a script and reads best as written.
 
@@ -44,6 +46,7 @@ Set a maker's name in capitals, except Dredge, which is a script and reads best 
 | Hakuba RS-T | Nishiro | `cars/hakuba.py` | early 1980s turbo coupe | Nissan Skyline R30 |
 | Pronghorn | Confidential | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
 | Dachs | Silberau | `cars/dachs.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
+| Bubbi | Sokombi | `cars/bubbi.py` | round two-door hatch | Volkswagen New Beetle 2.0 |
 | Coyote | Confidential | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
 | Hibari | Motogi | `cars/hibari.py` | early 1970s hardtop coupe | Toyota Celica 1600GT (TA22) |
 
@@ -59,4 +62,4 @@ then pass `font="maker"` to `Painter.badge` or `Painter.text`. For Dredge's scri
 
 ## Before release
 
-The maker names have not had a trademark check. Sankei is also the name of the Sankei Shimbun newspaper group in Japan, and any of the eleven may belong to a company in the car, parts or games trade somewhere. Check all eleven before the names go into a release.
+The maker names have not had a trademark check. Sankei is also the name of the Sankei Shimbun newspaper group in Japan, and any of the twelve may belong to a company in the car, parts or games trade somewhere. Check all twelve before the names go into a release.

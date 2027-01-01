@@ -1,6 +1,6 @@
 # Livery fonts
 
-Each folder holds one face and its licence. All came from Google Fonts on 2027-01-01: the last eight from its download service, with licence texts from the matching Fontsource packages, and the rest from the [google/fonts](https://github.com/google/fonts) repository. Where that repository has only a variable font, the folder holds a static instance at the weight and width the game uses, made with fontTools `instancer`.
+Each folder holds one face and its licence. All came from Google Fonts on 2027-01-01: eight of them from its download service, with licence texts from the matching Fontsource packages, and the rest from the [google/fonts](https://github.com/google/fonts) repository. Where that repository has only a variable font, the folder holds a static instance at the weight and width the game uses, made with fontTools `instancer`.
 
 | Folder | Face | Licence | Used by |
 |---|---|---|---|
@@ -21,10 +21,11 @@ Each folder holds one face and its licence. All came from Google Fonts on 2027-0
 | `encodesansexpanded` | Encode Sans Expanded ExtraBold | SIL OFL 1.1 | Nishiro wordmark |
 | `daysone` | Days One | SIL OFL 1.1 | Confidential wordmark |
 | `taviraj` | Taviraj Bold | SIL OFL 1.1 | Silberau wordmark |
+| `jost` | Jost Bold, a static instance | SIL OFL 1.1 | Sokombi wordmark |
 | `russoone` | Russo One | SIL OFL 1.1 | Falcata, Hakuba RS-T and Dachs: numbers |
-| `lilitaone` | Lilita One | SIL OFL 1.1 | Tabi and Coyote: numbers |
+| `lilitaone` | Lilita One | SIL OFL 1.1 | Tabi, Coyote and Bubbi: numbers |
 | `alfaslabone` | Alfa Slab One | SIL OFL 1.1 | Pronghorn: numbers |
 
-The eleven maker wordmarks and the real makers they stand in for are listed in [makers.md](../makers.md).
+The twelve maker wordmarks and the real makers they stand in for are listed in [makers.md](../makers.md).
 
 The OFL lets the fonts be bundled with the game; it forbids selling them on their own and using the reserved font names for changed versions. Apache 2.0 asks that the licence go with them. Keep the licence file next to the font wherever the font goes.
