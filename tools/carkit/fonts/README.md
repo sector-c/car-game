@@ -13,8 +13,8 @@ Each folder holds one face and its licence. All came from Google Fonts on 2027-0
 | `archivo` | Archivo Expanded SemiBold, a static instance | SIL OFL 1.1 | Motogi wordmark |
 | `michroma` | Michroma | SIL OFL 1.1 | Astario wordmark |
 | `saira` | Saira Expanded Bold, a static instance | SIL OFL 1.1 | Seikaru wordmark |
-| `damion` | Damion | SIL OFL 1.1 | Dredge wordmark |
-| `rubik` | Rubik Bold, a static instance | SIL OFL 1.1 | Sankei wordmark |
+| `damion` | Damion | SIL OFL 1.1 | Dredge wordmark, and Hibari: its name |
+| `rubik` | Rubik Bold, a static instance | SIL OFL 1.1 | Sankei wordmark, and Hibari: numbers |
 | `oxanium` | Oxanium Bold, a static instance | SIL OFL 1.1 | Raymac wordmark |
 | `goldman` | Goldman Bold | SIL OFL 1.1 | Bramonti wordmark |
 | `heptaslab` | Hepta Slab ExtraBold, a static instance | SIL OFL 1.1 | Hayado wordmark |
