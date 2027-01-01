@@ -52,6 +52,15 @@ public partial class SlideCar : CharacterBody3D
 
     /// <summary>How far another car reaches into this one, pointing away from it. Null if none does.</summary>
     public Vector3? Contact { get; internal set; }
+    /// <summary>The car that Contact is about.</summary>
+    public SlideCar? ContactWith { get; internal set; }
+    /// <summary>Whether that car pushes this one. A car that yields does not.</summary>
+    public bool IsPushed { get; internal set; }
+    /// <summary>Takes the whole push when it touches a car. The other one is not moved or slowed.</summary>
+    public bool Yields { get; set; }
+
+    /// <summary>How far a wall held the car back this tick, in meters. 0 when it touches none.</summary>
+    public float WallPush => _wallPush;
 
     private readonly float[] _travel = new float[4];
     private readonly float[] _compression = new float[4];
@@ -123,7 +132,7 @@ public partial class SlideCar : CharacterBody3D
         };
         _rise = _pitch = _roll = _pitchRate = _rollRate = _wallPush = 0;
         _shove = Vector3.Zero;
-        Contact = null;
+        (Contact, ContactWith) = (null, null);
         IsAirborne = false;
         Array.Fill(_travel, RestTravel);
         GlobalPosition = where.Origin;
@@ -149,7 +158,7 @@ public partial class SlideCar : CharacterBody3D
     {
         CarContact.Update();
         _shove *= Tuning.HitFade;
-        if (Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
+        if (IsPushed && Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
         UpdateBody();
         Model.Step(new HandlingInput
         {

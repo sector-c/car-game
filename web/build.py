@@ -1,17 +1,21 @@
 """Collects everything the browser version needs into one folder that any web server, or an artifact, can serve.
 
     npm install --prefix /tmp/npm three@0.186
-    python3 build.py OUT --three /tmp/npm/node_modules/three
+    python3 build.py OUT --three /tmp/npm/node_modules/three             # the race
+    python3 build.py OUT --three /tmp/npm/node_modules/three --rally     # the time rally, which also needs ffmpeg
 
 It needs godot/levels/cedar_pass (from tools/levelkit) and the car and driver GLBs in godot/cars.
 """
-import argparse, io, json, os, re, shutil, struct
+import argparse, io, json, os, re, shutil, struct, subprocess
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GODOT = os.path.join(HERE, "..", "godot")
 CARS = ["kestrel_rs", "bubbi", "hibari", "falcata"]
 PEOPLE = ["driver", "otis_driver", "ren_driver", "mika_driver"]
+RACE = dict(page="index.html", main="main.js", styles=["style.css"], models=CARS + PEOPLE)
+RALLY = dict(page="rally.html", main="rally-main.js", styles=["style.css", "rally.css"],
+             models=["kestrel_rs", "falcata", "tabi", "dachs", "bubbi", "pronghorn", "hibari", "coyote", "vantir_s4", "suzaku", "driver"])
 
 
 def read_glb(path):
@@ -133,14 +137,19 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("out")
     a.add_argument("--three", required=True, help="the folder of the three package")
+    a.add_argument("--rally", action="store_true", help="build the time rally instead of the race")
     a = a.parse_args()
+    game = RALLY if a.rally else RACE
     out = lambda *p: os.path.join(a.out, *p)
     for d in ("js", "lib", "data", "fonts"):
         os.makedirs(out(d), exist_ok=True)
-    for f in ("index.html", "style.css"):
+    shutil.copy(os.path.join(HERE, game["page"]), out("index.html"))
+    for f in game["styles"]:
         shutil.copy(os.path.join(HERE, f), out(f))
+    rally_only = ("rally-main.js", "rally.js", "course.js", "announcer.js")
     for f in os.listdir(os.path.join(HERE, "js")):
-        shutil.copy(os.path.join(HERE, "js", f), out("js", f))
+        if f != "main.js" if a.rally else f not in rally_only:
+            shutil.copy(os.path.join(HERE, "js", f), out("js", f))
     for f in ("three.module.js", "three.core.js"):
         shutil.copy(os.path.join(a.three, "build", f), out("lib", f))
     # The loader's own imports, without an import map.
@@ -163,11 +172,20 @@ def main():
     write_glb(g, blob, out("data/level.glb"), lambda n: not n.startswith(("drive_", "stop_")))
     write_glb(*read_glb(os.path.join(level, "plants.glb")), out("data/plants.glb"))
     shutil.copy(os.path.join(level, "sky.jpg"), out("data/sky.jpg"))
-    for name in CARS + PEOPLE:
+    for name in game["models"]:
         write_glb(*read_glb(os.path.join(GODOT, "cars", name + ".glb")), out(f"data/{name}.glb"))
     size = sum(os.path.getsize(out("data", f)) for f in os.listdir(out("data")) if f != "sky.jpg")
-    text = open(out("js/main.js")).read()
-    open(out("js/main.js"), "w").write(text.replace("const all = BYTES;", f"const all = {size};"))      # for the loading bar
+    if a.rally:                                     # MP3, because not every browser plays OGG
+        sounds = os.path.join(GODOT, "addons/time_rally/sounds")
+        os.makedirs(out("sounds"), exist_ok=True)
+        for f in sorted(os.listdir(sounds)):
+            if f.endswith(".ogg"):
+                to = out("sounds", f[:-4] + ".mp3")
+                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", os.path.join(sounds, f), "-q:a", "5", to], check=True)
+                size += os.path.getsize(to)
+    main = out("js", game["main"])
+    text = open(main).read()
+    open(main, "w").write(text.replace("const all = BYTES;", f"const all = {size};"))      # for the loading bar
     print("in all", round(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(a.out) for f in fs) / 1e6, 1), "MB")
 
 

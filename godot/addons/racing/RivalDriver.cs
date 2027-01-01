@@ -28,6 +28,9 @@ public partial class RivalDriver : Node
     /// <summary>After the finish: where to stop, and how far right of the middle.</summary>
     public (float Distance, float Right)? Park { get; set; }
 
+    /// <summary>Stays this far right of the middle of the road instead of choosing its own way. Null to choose.</summary>
+    public float? Hold { get; set; }
+
     /// <summary>The car ahead holds this one up.</summary>
     public bool IsHeldUp { get; private set; }
 
@@ -51,7 +54,7 @@ public partial class RivalDriver : Node
         SlideCar car = Self.Car;
         if ((_wait -= (float)delta) > 0) return;
         float s = Self.Distance, v = car.SpeedMs, room = Line.Room(s);
-        float wanted = Park is { } park ? park.Right - Line.Offset(s) : Choose(s, room);
+        float wanted = Park is { } park ? park.Right - Line.Offset(s) : Hold is { } hold ? Math.Clamp(hold, -room, room) - Line.Offset(s) : Choose(s, room);
         float pace = Math.Min(0.5f + v * 0.15f, 4.5f) * (float)delta;
         _aside = Mathf.MoveToward(_aside, wanted, pace);
 
@@ -79,7 +82,7 @@ public partial class RivalDriver : Node
     }
 
     /// <summary>The handling model's own turning rule, solved for the steering wheel. turn is in radians per second.</summary>
-    private static float SteerFor(SlideCar car, float turn)
+    internal static float SteerFor(SlideCar car, float turn)
     {
         HandlingModel m = car.Model;
         CarTuning t = car.Tuning;
