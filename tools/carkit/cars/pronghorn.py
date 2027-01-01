@@ -1,4 +1,4 @@
-"""Garrivet Pronghorn: an original late 60s American pony car. Long bonnet, hips over the rear wheels, a short notched roof and slatted tail lamps in a sunken panel."""
+"""Confidential Pronghorn: an original late 60s American pony car. Long bonnet, hips over the rear wheels, a short notched roof and slatted tail lamps in a sunken panel."""
 
 SPEC = {
     "name": "Pronghorn",
@@ -105,16 +105,16 @@ def stickers(p):
         p.disc(s, (.14, .625), .225, BONE, INK, .014)
         p.text(s, (.14, .625), .20, "28", INK, font="number")
         p.poly(s, [(-.10, .385), (.38, .385), (.38, .455), (-.10, .455)], INK); p.text(s, (.14, .42), .045, "RALLYTIME", MUSTARD, font="sponsor", width=.42)
-    p.text("side", (-.16, .315), .050, "GARRIVET", BONE, font="maker", width=.50)
+    p.text("side", (-.16, .315), .050, "CONFIDENTIAL", BONE, font="maker", width=.56)
     p.text("side", (-1.96, .775), .060, "PRONGHORN", BONE, font="maker", width=.52)
     p.badge("side", (.56, .60), .070, "Brisa", BONE, RUST, font="script", fill=.85); p.badge("side", (.56, .515), .060, "ORRIN", INK, BONE)
     p.badge("side", (-.42, .58), .060, "HALDEN", BONE, RUST, font="sponsor", bold=.05); p.badge("side", (-.44, .66), .058, "TAVO", INK, BONE)
     p.badge("side", (2.03, .60), .070, "Mirren", BONE, RUST, font="script", fill=.85); p.badge("side", (2.03, .385), .075, "NORDGRIP", INK, MUSTARD, font="brand")
     p.badge("side", (-2.02, .40), .080, "NORDGRIP", INK, MUSTARD, font="brand"); p.badge("side", (2.02, .70), .052, "OSTERO", INK, BONE, font="sponsor")
     p.text("side", (.10, .885), .038, "C. WADE   N. ROURKE", BONE)
-    p.poly("top", [(.10, -.7), (.30, -.7), (.30, .7), (.10, .7)], INK); p.text("top", (.225, 0), .070, "GARRIVET", MUSTARD, angle=90, font="maker")
+    p.poly("top", [(.10, -.7), (.30, -.7), (.30, .7), (.10, .7)], INK); p.text("top", (.225, 0), .070, "CONFIDENTIAL", MUSTARD, angle=90, font="maker")
     p.text("top", (-.28, 0), .26, "28", BONE, angle=-90, font="number"); p.text("top", (1.80, 0), .085, "PRONGHORN", MUSTARD, angle=90, font="maker", width=.74)
-    p.text("rear", (0, .73), .060, "GARRIVET", BONE, font="maker", width=.50); p.badge("rear", (0, .44), .085, "GP 028", INK, MUSTARD, border=INK)
+    p.text("rear", (0, .73), .060, "CONFIDENTIAL", BONE, font="maker", width=.56); p.badge("rear", (0, .44), .085, "CP 028", INK, MUSTARD, border=INK)
     p.badge("rear", (.50, .44), .070, "NORDGRIP", INK, MUSTARD, font="brand"); p.badge("rear", (-.50, .44), .070, "HALDEN", BONE, RUST, font="sponsor")
-    p.badge("front", (0, .645), .075, "GARRIVET", MUSTARD, INK, font="maker")
+    p.badge("front", (0, .645), .062, "CONFIDENTIAL", MUSTARD, INK, font="maker")
     p.wheel(spokes=5, color=(206, 206, 204), font="brand")
