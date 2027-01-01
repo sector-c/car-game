@@ -5,6 +5,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
     pip install bpy numpy pillow
     python3 build.py cars/kestrel.py out/           # about 20 seconds, --no-render takes 3
     python3 build.py cars/kestrel.py out/ --final   # cleaner preview, about a minute
+    python3 build.py cars/kestrel.py out/ --plain '#2f5d8a'   # the same car with no livery, for traffic
 
 | File | Purpose |
 |---|---|
@@ -18,6 +19,15 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 ## What keeps a car from looking soft
 
 `crease` on a feature line, `bumper` and `arch_lip` in the spec give crisp edges. `Mesh.patch` lays shaped lamps on the skin. `Painter.lens`, `badge`, `grille` and the automatic window trim carry the small detail. An optional `stickers(p)` in the car file paints after the trim.
+
+## Plain paint for traffic cars
+
+`--plain` builds any car with no livery: one body color, no stickers, no lettering, and blank tyre walls. What makes it read as a real car stays: panel gaps, vents, grilles, lamps and lenses, the window trim and the near-black surrounds and bumpers. Give a color as `#rrggbb` or `r,g,b`, or leave it out to use the color of the car's first `fill()`. The wing and other `accent` parts take the body color too. The files end in `_plain`, so a plain build and the full livery can share one output folder.
+
+    python3 build.py cars/vantir.py out/ --plain            # the Vantir in its cream base
+    python3 build.py cars/vantir.py out/ --plain 160,30,28  # a red one
+
+The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
 
 ## Lettering
 
