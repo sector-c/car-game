@@ -27,6 +27,19 @@ public partial class CarVisual : Node3D
     /// </summary>
     [Export(PropertyHint.Range, "0,1")] public float Gloss { get; set; } = 1f;
 
+    /// <summary>
+    /// The paint table that shades the body by the angle of light and view. Left empty, CarVisual looks for NAME_paint.tres
+    /// beside the GLB, which carkit writes for every car whose SPEC["paint"] is not "standard". Without one, the body keeps
+    /// the GLB's own material, made glossier by Gloss.
+    /// </summary>
+    [Export] public Texture2D? PaintTable { get; set; }
+
+    /// <summary>Turn off to show the GLB's own material even when a paint table is there, for example on a slow machine.</summary>
+    [Export] public bool PaintShading { get; set; } = true;
+
+    /// <summary>The paint type the model was built with, such as "metallic", or "standard" for none.</summary>
+    public string PaintType { get; private set; } = "standard";
+
     /// <summary>Radians, positive steers right.</summary>
     public float SteerAngle { get; set; }
     public bool HeadLampsOn { get; set; }
@@ -41,6 +54,8 @@ public partial class CarVisual : Node3D
 
     private readonly Wheel[] _wheels = new Wheel[4];
     private StandardMaterial3D? _head, _brake, _paint, _glass;
+    private ShaderMaterial? _lacquer;
+    private static Shader? _paintShader;
     private bool _ready;
 
     private sealed class Wheel
@@ -87,6 +102,13 @@ public partial class CarVisual : Node3D
                 wheel.Meshes[k] = hub.GetChild<Node3D>(k);
                 wheel.MeshBasis[k] = wheel.Meshes[k].Basis;
             }
+        }
+        if (car.FindChild("paint_*", true, false) is { } marker) PaintType = marker.Name.ToString()[6..];
+        if (PaintShading && PaintTable is null && PaintType != "standard")
+        {
+            string table = Model.ResourcePath.GetBaseName() + "_paint.tres";
+            if (ResourceLoader.Exists(table)) PaintTable = GD.Load<Texture2D>(table);
+            else GD.PushWarning($"{Name}: {Model.ResourcePath} has {PaintType} paint, but {table} is missing. Copy it from the carkit output to use it.");
         }
         foreach (var node in car.FindChildren("*", nameof(MeshInstance3D), true, false))
             SetUpMesh((MeshInstance3D)node);
@@ -175,6 +197,7 @@ public partial class CarVisual : Node3D
         // Each car gets its own lamp material. Otherwise one car braking would light up every car.
         if (name.StartsWith("lamps_head", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _head ??= Own(mesh));
         else if (name.StartsWith("lamps_brake", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _brake ??= Own(mesh));
+        else if (PaintShading && PaintTable is not null && name.StartsWith("body", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _lacquer ??= Lacquer(mesh));
         else if (Gloss > 0 && name.StartsWith("body", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _paint ??= Wax(mesh, 0.05f, 0.3f));
         else if (Gloss > 0 && name.StartsWith("glass", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _glass ??= Wax(mesh, 0.02f, 0.1f));
     }
@@ -184,6 +207,17 @@ public partial class CarVisual : Node3D
         var copy = mesh.Mesh.SurfaceGetMaterial(0)?.Duplicate() as StandardMaterial3D;
         if (copy is not null) copy.EmissionEnabled = true;
         return copy;
+    }
+
+    /// <summary>The paint shader on the body's own livery. The livery's alpha tells it which layer of the table each pixel reads.</summary>
+    private ShaderMaterial? Lacquer(MeshInstance3D mesh)
+    {
+        if (mesh.Mesh.SurfaceGetMaterial(0) is not StandardMaterial3D from) return null;
+        var paint = new ShaderMaterial { Shader = _paintShader ??= GD.Load<Shader>("res://addons/car_visual/car_paint.gdshader") };
+        paint.SetShaderParameter("livery", from.AlbedoTexture);
+        paint.SetShaderParameter("paint_table", PaintTable);
+        paint.SetShaderParameter("gloss", Gloss);
+        return paint;
     }
 
     /// <summary>A smoother, more reflective copy. Reflections grow towards the edges of the car, as they do on real lacquer.</summary>

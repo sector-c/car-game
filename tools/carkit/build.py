@@ -1,9 +1,11 @@
-"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final] [--plain [COLOR]]
+"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final] [--plain [COLOR]] [--paint TYPE]
 
 Writes NAME.glb, NAME.json (anchors and budgets), NAME_livery.png and, unless told not to,
 NAME_sheet.png with four paint views, the wireframe and the detail levels. Exits 1 if a check fails.
 --plain builds the same car with no livery graphics or lettering, in COLOR (#rrggbb or r,g,b) or, without one,
 the car's own base color. Its files end in _plain, so both versions can sit in one OUTDIR.
+--paint picks the finish in place of SPEC["paint"]: standard, solid, metallic, pearl or matte (see paintlut.py).
+Any finish but standard also writes NAME_paint.png and NAME_paint.tres, the table the game's paint shader reads.
 """
 import argparse
 import importlib.util
@@ -15,13 +17,14 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Euler, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carkit
 import crew
+import paintlut
 from paint import FontError, Painter
 
 # Polygon budgets, a little wider than the range measured on the eight original cars.
@@ -51,6 +54,92 @@ def material(name, image=None, color=None, rough=.35, alpha=1, coat=0.0, emit=No
     if alpha < 1:
         b.inputs["Alpha"].default_value = alpha
         m.surface_render_method = "BLENDED"
+    return m
+
+
+def paint_preview(image, lut, sun, strength):
+    """The body material for the preview sheet when the car's paint reads a table, as the game's shader does.
+    Cycles gives a material no light direction, so the one sun's direction goes in as a constant. The table's part
+    therefore ignores shadows; the clear coat, the sky and the base color are lit by Cycles as usual."""
+    m = bpy.data.materials.new("paint_table")
+    m.use_backface_culling = True
+    nt, L = m.node_tree, Vector(sun).normalized()
+    N, link = nt.nodes.new, nt.links.new
+    b = nt.nodes["Principled BSDF"]
+    rows, size, width = lut.size[1], paintlut.SIZE, paintlut.WIDTH
+
+    def math_(op, a, c=None, clamp=False):
+        n = N("ShaderNodeMath")
+        n.operation, n.use_clamp = op, clamp
+        for i, v in enumerate((a, c)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                link(v, n.inputs[i])
+        return n.outputs[0]
+
+    def vec(op, a, c=None):
+        n = N("ShaderNodeVectorMath")
+        n.operation = op
+        for i, v in enumerate((a, c)):
+            if v is None:
+                continue
+            if isinstance(v, (tuple, Vector)):
+                n.inputs[i].default_value = tuple(v)
+            else:
+                link(v, n.inputs[i])
+        return n.outputs["Value" if op == "DOT_PRODUCT" else "Vector"]
+
+    def texel(u, row, nearest=False):
+        """Sample the table at u (0 to 1 across texel centres, or a texel index with nearest) and a row index."""
+        uv = N("ShaderNodeCombineXYZ")
+        link(u, uv.inputs[0]) if not isinstance(u, (int, float)) else setattr(uv.inputs[0], "default_value", u)
+        link(math_("SUBTRACT", 1, math_("DIVIDE", math_("ADD", row, .5), rows)), uv.inputs[1])
+        t = N("ShaderNodeTexImage")
+        t.image, t.interpolation, t.extension = lut, "Closest" if nearest else "Linear", "EXTEND"
+        link(uv.outputs[0], t.inputs[0])
+        return t
+
+    tex = N("ShaderNodeTexImage")
+    tex.image = image
+    geo = N("ShaderNodeNewGeometry")
+    layer = math_("ROUND", math_("MULTIPLY", math_("SUBTRACT", 1, tex.outputs["Alpha"]), 4))
+    layer = math_("MINIMUM", math_("MAXIMUM", layer, 0), 3)
+    nv = math_("MAXIMUM", vec("DOT_PRODUCT", geo.outputs["Normal"], geo.outputs["Incoming"]), 0)
+    nl = math_("MAXIMUM", vec("DOT_PRODUCT", geo.outputs["Normal"], L), 0)
+    h = vec("NORMALIZE", vec("ADD", geo.outputs["Incoming"], L))
+    nh = math_("MINIMUM", math_("MAXIMUM", vec("DOT_PRODUCT", geo.outputs["Normal"], h), 0), 1)
+    s = math_("SQRT", math_("SUBTRACT", 1, math_("MULTIPLY", nh, nh)))
+    hl = math_("MAXIMUM", vec("DOT_PRODUCT", h, L), 0)
+    across = lambda x: math_("DIVIDE", math_("ADD", math_("MULTIPLY", x, width - 1), .5), width)
+    refl = texel(across(s), math_("ADD", math_("MULTIPLY", layer, size), math_("MULTIPLY", hl, size - 1)))
+    scat = texel(across(nv), math_("ADD", layer, 4*size))
+    p0 = texel(math_("DIVIDE", math_("ADD", layer, .5), width), 4*size + 4, True)
+    p1 = texel(math_("DIVIDE", math_("ADD", layer, 4.5), width), 4*size + 4, True)
+    sep, sep1 = N("ShaderNodeSeparateColor"), N("ShaderNodeSeparateColor")
+    link(p0.outputs["Color"], sep.inputs[0])
+    link(p1.outputs["Color"], sep1.inputs[0])
+    value = vec("DIVIDE", refl.outputs["Color"], math_("MAXIMUM", refl.outputs["Alpha"], 1/255))
+    mix = N("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = (1, 1, 1, 1)
+    link(sep.outputs[2], mix.inputs["Factor"])
+    link(tex.outputs["Color"], mix.inputs["B"])
+    glow = vec("MULTIPLY", vec("MULTIPLY", value, mix.outputs["Result"]), math_("MULTIPLY", nl, strength*math.pi))
+    base = N("ShaderNodeMix")
+    base.data_type, base.blend_type = "RGBA", "MULTIPLY"
+    base.inputs["Factor"].default_value = 1
+    link(tex.outputs["Color"], base.inputs["A"])
+    link(scat.outputs["Color"], base.inputs["B"])
+    link(base.outputs["Result"], b.inputs["Base Color"])
+    link(sep.outputs[0], b.inputs["Coat Weight"])
+    link(sep.outputs[1], b.inputs["Coat Roughness"])
+    link(sep1.outputs[0], b.inputs["Roughness"])
+    b.inputs["Specular IOR Level"].default_value = .25
+    link(glow, b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 1
     return m
 
 
@@ -202,8 +291,16 @@ def checks(spec, meshes):
 
 
 # ---------------------------------------------------------------- contact sheet
-def render(spec, obs, path, final):
+SUN = (math.radians(42), math.radians(-18), math.radians(-35)), 2.6
+
+
+def render(spec, obs, path, final, body=None):
+    """body: a material to show on the body in place of the exported one, such as paint_preview."""
     sc = bpy.context.scene
+    if body is not None:
+        for o in obs:
+            if o.type == "MESH" and o.name.startswith("body"):
+                o.data.materials[0] = body
     sc.render.engine = "CYCLES"
     sc.cycles.device, sc.cycles.samples = "CPU", 16 if final else 4
     sc.cycles.use_denoising = True
@@ -224,8 +321,8 @@ def render(spec, obs, path, final):
     ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (.80, .84, .88, 1), (.16, .27, .46, 1)
     nt.nodes["Background"].inputs["Strength"].default_value = .75
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy, sun.data.angle = 2.6, .03
-    sun.rotation_euler = (math.radians(42), math.radians(-18), math.radians(-35))
+    sun.data.energy, sun.data.angle = SUN[1], .03
+    sun.rotation_euler = SUN[0]
     sc.collection.objects.link(sun)
     me = bpy.data.meshes.new("ground")
     me.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
@@ -315,6 +412,7 @@ def main():
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--plain", nargs="?", const=True, type=color, metavar="COLOR",
                     help="no livery graphics or lettering, in COLOR or the car's base color, for traffic cars")
+    ap.add_argument("--paint", choices=paintlut.TYPES, help="the paint finish, in place of SPEC['paint']")
     a = ap.parse_args()
     mod = importlib.util.spec_from_file_location("car", a.car)
     car = importlib.util.module_from_spec(mod)
@@ -323,6 +421,14 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     path = os.path.join(os.path.abspath(a.out), spec["name"].lower().replace(" ", "_") + ("_plain" if a.plain else ""))
 
+    paint = a.paint or spec.get("paint", "standard")
+    try:
+        finish = paintlut.finish(paint)
+    except paintlut.PaintError as e:
+        print("FAIL", e)
+        sys.exit(1)
+    kind = finish["type"] if finish else "standard"
+
     meshes = carkit.assemble(spec)
     atlas = carkit.Atlas(spec, a.atlas)
     try:
@@ -330,14 +436,26 @@ def main():
         car.livery(p)
         p.trim(meshes["openings"])
         if hasattr(car, "stickers"):
+            p.surface = "vinyl"
             car.stickers(p)
+            p.surface = "paint"
         if a.plain and not p.wheel_done:
             p.wheel()
     except FontError as e:
         print("FAIL", e)
         sys.exit(1)
-    p.finish(spec).save(path + "_livery.png")
+    p.finish(spec, layers=finish is not None).save(path + "_livery.png")
+    lut = paintlut.table(paint) if finish else None
+    if lut is not None:
+        lut.save(path + "_paint.png")
+        paintlut.godot(lut, path + "_paint.tres")
     carkit.save_report(spec, meshes, path + ".json")
+    with open(path + ".json") as f:
+        report = json.load(f)
+    report["paint"] = {"type": kind, "table": os.path.basename(path) + "_paint.tres" if lut is not None else None,
+                       "layers": list(paintlut.LAYERS) if lut is not None else None}
+    with open(path + ".json", "w") as f:
+        json.dump(report, f, indent=1)
     result = checks(spec, meshes)
     loose = sorted(set(p.builtin))
     if a.plain:
@@ -345,11 +463,19 @@ def main():
     else:
         result.append((not loose, f"lettering uses the car's fonts: {', '.join(spec.get('fonts', {})) or 'none named'}" if not loose
                        else f"built-in font on {', '.join(loose)}: name a font in SPEC['fonts']"))
+    if lut is not None:
+        fin = np.asarray(p.fin)
+        share = np.bincount(np.clip(np.round((255 - fin)/64), 0, 3).astype(int).ravel(), minlength=4)/fin.size
+        result.append((share[0] > .05, f"{kind} paint, finish map {', '.join(f'{n} {v:.0%}' for n, v in zip(paintlut.LAYERS, share))}"))
+    else:
+        result.append((True, "standard paint, no table"))
     for ok, text in result:
         print("ok  " if ok else "FAIL", text)
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     img = bpy.data.images.load(path + "_livery.png")
+    if lut is not None:
+        img.alpha_mode = "CHANNEL_PACKED"     # the alpha is the finish map, not transparency
     img.pack()
     mats = {"paint": material("paint", img, rough=.32, coat=.6), "interior": material("interior", img, rough=.9),
             "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.5),
@@ -382,6 +508,10 @@ def main():
         e = bpy.data.objects.new(name, None)
         e.location, e.parent = to_blender(at), root
         bpy.context.scene.collection.objects.link(e)
+    if lut is not None:                       # tells CarVisual which paint table to use when NAME_paint.tres is not beside the GLB
+        e = bpy.data.objects.new(f"paint_{kind}", None)
+        e.parent = root
+        bpy.context.scene.collection.objects.link(e)
     hard = bpy.data.objects["body_lod0"].data["hard"]
     result.append((hard >= .18, f"{hard:.0%} of body edges are crisp, the originals have 18 to 39%"))
     print("ok  " if result[-1][0] else "FAIL", result[-1][1])
@@ -389,7 +519,14 @@ def main():
     print("wrote", path + ".glb", os.path.getsize(path + ".glb")//1024, "KB")
     if not a.no_render:
         bpy.context.view_layer.update()
-        render(spec, obs, path, a.final)
+        body = None
+        if lut is not None:
+            table = bpy.data.images.load(path + "_paint.png")
+            table.colorspace_settings.name, table.alpha_mode = "Non-Color", "CHANNEL_PACKED"
+            sun = Vector((0, 0, 1))
+            sun.rotate(Euler(SUN[0]))
+            body = paint_preview(img, table, sun, SUN[1])
+        render(spec, obs, path, a.final, body)
         print("wrote", path + "_sheet.png")
     sys.exit(0 if all(ok for ok, _ in result) else 1)
 

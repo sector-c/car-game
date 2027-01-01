@@ -16,12 +16,13 @@ The tools are in `sector-c/car-game` under `tools/carkit`. `tools/carkit/README.
     python3 build.py cars/kestrel.py /tmp/out            # preview, about 20 s
     python3 build.py cars/mine.py /tmp/out --no-render   # checks only, about 6 s
     python3 build.py cars/mine.py /tmp/out --plain       # no livery, for traffic
+    python3 build.py cars/mine.py /tmp/out --paint pearl # another paint finish than SPEC["paint"]
 
 `measure.py srally2.zip` reprints the reference numbers from the user's own dump.
 
 ## Godot with C#
 
-The game uses Godot 4.8 with C#. Copy the GLB into the project, add a `CarVisual` node (`godot/addons/car_visual/CarVisual.cs`), set `Model` to the GLB, and feed it from the physics: `SteerAngle` (radians, positive right), `SetWheel(i, travel, spinRate)` with the order front left, front right, rear left, rear right, `HeadLampsOn` and `BrakeLampsOn`. It turns the model so the nose faces -Z, switches detail levels by distance and stops Godot from simplifying them.
+The game uses Godot 4.8 with C#. Copy the GLB into the project, add a `CarVisual` node (`godot/addons/car_visual/CarVisual.cs`), set `Model` to the GLB, and feed it from the physics: `SteerAngle` (radians, positive right), `SetWheel(i, travel, spinRate)` with the order front left, front right, rear left, rear right, `HeadLampsOn` and `BrakeLampsOn`. It turns the model so the nose faces -Z, switches detail levels by distance and stops Godot from simplifying them. Copy `NAME_paint.tres` next to the GLB under the same name: CarVisual then shades the body with `car_paint.gdshader`, so the paint reacts to the angle of light and view. Without it the car falls back to the GLB's own material and Godot prints a warning.
 
 **Drivers are separate models, never part of a car.** Cars ship with empty seats, a steering wheel and two nodes, `seat_driver` and `seat_codriver`. `python3 crew.py OUT` writes `driver.glb` and `codriver.glb`, near-black figures that read by their outline. The game seats them while it runs with `SetOccupant(CarSeat.Driver, scene)`, and `ClearOccupant` or `TakeOccupant` empties the seat. Any other character works if it is posed sitting, faces +Z, has its origin at the hips and is at most 0.80 m from there to the top of the head and reaches at most 0.03 m below. The full rules are in `godot/addons/car_visual/README.md`.
 
@@ -50,11 +51,26 @@ The originals beat smoother, cleaner models. Smoothness is not the goal. A first
 3. **Shaped lamps with something in them.** Use `m.patch` with a lens painted underneath, or a `lens`, `spot` or `tail` disc. Never a plain white circle.
 4. **Busy paint.** One large graphic that crosses several panels, a big emblem on each flank, then 10 to 15 small sponsor stickers per side, driver names, a windscreen banner and a number plate. Vary their size and color.
 5. **Dark surrounds.** Black window trim (automatic), black intakes, smoked glass and dark gaps make the paint look brighter.
-6. **Drawn light.** The paint is lighter just above a crease and darker below it and around the arches. `finish` does this along every line with a `crease`.
+6. **Drawn light.** The paint is lighter just above a crease and darker below it and around the arches. `finish` does this along every line with a `crease`. A `metallic` or `pearl` finish adds to it in the game, since each panel then changes with its angle to the sun.
 7. **Full arches.** Wheels nearly fill the opening, with lettering on the tyre and visible bolts and rim edge.
 8. **Nothing floats.** Every mirror, flap, exhaust, splitter and wing reaches into the body or into a part that does. People notice a gap of 3 cm at once.
 
 Before calling a car done, compare its three-quarter view with these eight points and fix the weakest two.
+
+## Paint finishes
+
+Every car names its finish in `SPEC["paint"]`: `solid`, `metallic`, `pearl` or `matte`, or `standard` for the old plain clear coat, which is also the default. Pick it like the real paint of the car's era and class: solid gloss for the 60s and 70s, metallic for most 80s and 90s cars, pearl for a late, rounded car or a white one, matte for a work vehicle. A finish changes how the colors react to light, never the colors, so choose the livery first.
+
+- **solid**: gloss under a clear coat.
+- **metallic**: glows in its own color around the sun's highlight and darkens as a panel turns away. Strong on cars with flat planes.
+- **pearl**: warmer head-on, cooler at the edges. Best on white and pale colors; on dark colors keep `tint` near 1 so it doesn't look faded.
+- **matte**: no clear coat and no mirrored sky.
+
+One number can be changed at a time: `{"type": "pearl", "edge": (.70, .80, 1)}`. `paintlut.py` lists the keys and `python3 paintlut.py OUT` draws every finish on three colors in `paint_swatches.png`, so look there before changing one.
+
+Each pixel also gets a layer: the car's `paint`, sticker `vinyl`, `rubber` for black plastic and trim, and `metal`. The painter picks it: `fill` and colored shapes are paint, lettering, badges and anything drawn in `stickers(p)` are vinyl, near-black shapes, trim and grilles are rubber, lenses are metal. Pass `finish="metal"` for a chrome strip, or `finish="vinyl"` for a sticker panel drawn in `livery(p)`. The build prints how much of the livery is on each layer. If `paint` is under about half, something big was painted as the wrong finish.
+
+The tables are generated from our own numbers in `paintlut.py`. Never copy, convert or resample a paint table, texture or shader from another game into the repository or a build, even when studying how that game did it. Use such studies for the structure only.
 
 ## Workflow
 
@@ -64,7 +80,7 @@ Before calling a car done, compare its three-quarter view with these eight point
 4. **Shape** the feature lines, then nose and tail, then the cabin.
 5. **Check and look.** Run the build, open `NAME_sheet.png`, and compare every view with the brief. The checks catch holes, floating parts, budgets and too few crisp edges, not ugliness. Expect three to six rounds.
 6. **Paint** the livery, then add `extras` and `stickers`.
-7. **Finish.** Look at levels 1 to 3 on the sheet, run once with `--final` and once with `--plain`. Load the GLB in Godot and look at it from the front and the chase camera: Godot hides the backs of faces, so it shows gaps that the sheet does not. Give the user the sheet and the GLB.
+7. **Finish.** Set `SPEC["paint"]`, then look at levels 1 to 3 on the sheet, run once with `--final` and once with `--plain`. Load the GLB in Godot and look at it from the front and the chase camera: Godot hides the backs of faces, so it shows gaps that the sheet does not. Give the user the sheet, the GLB and `NAME_paint.tres`.
 
 ## Spec reference
 
@@ -87,10 +103,11 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 | `cabin.screen_arc` | `(windscreen, tail window)`: how far each curves outward in metres, .05 to .07 for a dome |
 | `cabin.seats` | Optional. `drive`: "left" or "right". `x`, `z`, `drop` move the hip points. They are set from the roof down by default |
 | `fonts` | Font file per role, such as `text`, `number`, `sponsor`. See Lettering in `tools/carkit/README.md` |
+| `paint` | `solid`, `metallic`, `pearl`, `matte` or `standard`, or a dict with `type` and the numbers to change. See Paint finishes in `tools/carkit/README.md` |
 
 `extras(m, lv)` adds parts per level with `m.box`, `m.disc`, `m.tube`. `m.surface("front", x, y, out)` returns a point on the finished skin, so use it for lamps on curved panels instead of guessing Z. `m.under(x, z)` returns the lowest point of the body there. Go a centimetre past either point, so the part ends inside the skin. Always hang the flaps with `m.mudflaps(SPEC)`, which finds the floor and flank by itself. Never place them by hand. Give a mirror a stem that ends inside the door. `m.patch(part, side, four corners, out)` lays a shaped lamp or badge on the skin and keeps that side's paint projection. Put lights in the parts `lamps_head` and `lamps_brake`. Everything in `lamps_brake` glows under braking, so keep indicators in `body`. Colors are swatch names such as `black`, `metal`, `accent`. Drop small parts from level 1 and keep the wing and its stems at level 2, or it floats.
 
-`livery(p)` paints in metres: `(z, y)` on `side`, `left`, `right`; `(x, y)` on `front`, `rear`; `(z, x)` on `top`. Use `fill`, `poly`, `line`, `disc`, `grille`, `lens`, `badge`, `text`, `wheel`. An optional `stickers(p)` runs after the window trim, so put all lettering there. On `top`, use angle 90 for words read from the front and -90 from behind. Draw door, bonnet and bumper gaps early. Bands that wrap a corner must reach the same height on both sheets. Main lettering needs at least 5 cm of height to be readable.
+`livery(p)` paints in metres: `(z, y)` on `side`, `left`, `right`; `(x, y)` on `front`, `rear`; `(z, x)` on `top`. Use `fill`, `poly`, `line`, `disc`, `grille`, `lens`, `badge`, `text`, `wheel`. All but `grille`, `lens` and `wheel` take `finish=`. An optional `stickers(p)` runs after the window trim, so put all lettering there. On `top`, use angle 90 for words read from the front and -90 from behind. Draw door, bonnet and bumper gaps early. Bands that wrap a corner must reach the same height on both sheets. Main lettering needs at least 5 cm of height to be readable.
 
 ## When something looks wrong
 
@@ -111,6 +128,10 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 | Slab sides | Move the middle line out 2 to 4 cm and pull the sill in |
 | Wrong proportions | Wheels too small, cabin too tall or glass too deep. Compare with rule 1 |
 | Paint stretched | The panel faces away from its sheet. Keep lettering off steep curves |
+| Paint looks faded or grey in a metallic or pearl | The glow around the highlight is too white for a dark color. Raise `tint` towards 1, or lower `flake` |
+| Flanks too dark in metallic | Lower `flop` |
+| Chrome or a sticker panel shades like body paint | Pass `finish="metal"` or `finish="vinyl"` to the call that draws it |
+| Body plain and satin in Godot, with a warning about a missing table | Copy `NAME_paint.tres` next to the GLB with the same name, or set `PaintTable` on the CarVisual |
 
 To model by hand in Blender instead, import the GLB as a base, keep the node names, symmetry and budgets, and keep each panel on its flat projection.
 
@@ -118,5 +139,6 @@ To model by hand in Blender instead, import the GLB as a base, keep the node nam
 
 - Cars must be original. Never copy ROM meshes or textures into the repository or a build, and don't trace them. Use the measurements only.
 - Invent car names, sponsors and logos. Don't use real brands unless the user says they have the rights.
+- Paint tables come only from `paintlut.py` and our own numbers. Never ship another game's paint tables or shaders.
 - Letter cars only in open-source fonts (SIL OFL or Apache 2.0) chosen for that car, two or three per car, each with its licence file. Avoid default faces such as Inter, Roboto, Arial and Montserrat.
 - Report what the checks printed, including failures.

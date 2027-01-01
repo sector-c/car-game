@@ -6,6 +6,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
     python3 build.py cars/kestrel.py out/           # about 20 seconds, --no-render takes 3
     python3 build.py cars/kestrel.py out/ --final   # cleaner preview, about a minute
     python3 build.py cars/kestrel.py out/ --plain '#2f5d8a'   # the same car with no livery, for traffic
+    python3 build.py cars/kestrel.py out/ --paint metallic    # another paint finish than the car's own
 
 | File | Purpose |
 |---|---|
@@ -18,6 +19,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
 | `crew.py` | The driver and co-driver, built as separate models |
 | `paint.py` | Livery painter that works in metres |
+| `paintlut.py` | Paint finishes that change with the angle of light and view, and the tables the game reads |
 | `build.py` | Checks, GLB export and the preview sheet |
 | `avatar.py`, `avatars/` | Turns a customizable toybox character into a driver, with three example recipes |
 | `fonts/` | Open-source faces for livery lettering, each with its licence |
@@ -41,6 +43,31 @@ Every added part has to reach into the body or into another part that does. `bui
     python3 build.py cars/vantir.py out/ --plain 160,30,28  # a red one
 
 The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
+
+## Paint finishes
+
+`SPEC["paint"]` says what the paint is made of: `"solid"`, `"metallic"`, `"pearl"`, `"matte"`, or `"standard"` for the plain clear coat of earlier builds, which is also what a car without the key gets. `--paint TYPE` builds any car with another finish. The finish changes how the colors react to light, never the colors themselves, so the livery PNG keeps the same colors whatever the finish.
+
+- **solid**: gloss paint under a clear coat. Close to `standard`, with slightly darker edges.
+- **metallic**: flakes under the coat. The paint glows in its own color around the sun's highlight and darkens as a panel turns away from you, which shows off the planes of a body.
+- **pearl**: warmer head-on and cooler towards the edges, with a soft glow around the highlight. Best on white and pale colors.
+- **matte**: no clear coat, a faint white sheen and no mirrored sky.
+
+The numbers behind a finish can be changed one by one: `SPEC["paint"] = {"type": "pearl", "face": (1, .94, .86), "edge": (.70, .80, 1)}`. `paintlut.py` lists them: `coat`, `coat_rough`, `flake`, `spread`, `f0`, `tint`, `flop`, `face`, `edge`, `metal` and `rough`. `python3 paintlut.py out/` writes the four tables and `paint_swatches.png`, every finish on a blue, a red and a white ball.
+
+Each pixel of a car reads one of four layers of its table, and the painter decides which while it paints. `fill()` and colored shapes are `paint`. Lettering and badges, and colored shapes drawn in `stickers(p)`, are sticker `vinyl`. Near-black shapes, window trim and grilles are `rubber`. Lenses are `metal`. `fill`, `poly`, `line`, `disc`, `text` and `badge` take `finish=` to choose another, such as `finish="metal"` for a chrome strip or `finish="vinyl"` for a sticker panel drawn in `livery(p)`. The layers go in the livery's alpha channel (255 paint, 191 vinyl, 127 rubber, 63 metal), so they travel inside the GLB. The material stays opaque.
+
+Any finish but `standard` also writes `NAME_paint.tres` for Godot and `NAME_paint.png`, the same table to look at. Copy the `.tres` next to the GLB. [CarVisual](../../godot/addons/car_visual/README.md#paint) finds it there and puts `car_paint.gdshader` on the body. The GLB also carries an empty node named after the finish, such as `paint_metallic`, so the game knows what it has. The preview sheet shades the body the same way. It can't tell the table part where a shadow falls, so the sheet shows a little of it under the wing; Godot shadows it properly.
+
+### How the table works
+
+The idea comes from how some console racing games of the 2000s shaded car paint: read the paint's response from small tables instead of working it out per pixel. The tables here are our own, worked out from the numbers in `paintlut.py`. No table, texture or shader from another game is in this folder or was used to make one.
+
+- **Reflection**: four layers of 64 by 64. Across, sin of the angle between the surface normal N and the half vector H, the direction halfway between the light and the eye. Down, H·L. The value is how much the paint under the coat sends back, and can be above 1, so it is stored as RGB×A and read as RGB/A.
+- **Scattering**: one row of 64 per layer, indexed by N·V, the angle to the eye. It multiplies the livery color: this is where a metallic paint darkens and a pearl changes hue.
+- **Numbers per layer**: the clear coat's weight and roughness, how much of the reflection takes the livery's own color, and how much the surroundings are mirrored.
+
+The layer index is `4 × (1 − alpha)`, and the layer's centre in the four-layer stack is `layer × 0.25 + 0.125`. Where two finishes meet, the shader blends both layers. The clear coat's own highlight and the mirrored sky come from the ordinary coat model on top.
 
 ## Seats and drivers
 
@@ -91,4 +118,4 @@ The JSON next to it repeats the anchors in the modeling axes, where X points to 
 
 For Godot with C#, use [CarVisual](../../godot/addons/car_visual/README.md). It turns the car to face -Z and drives all of the above.
 
-Nothing in this folder contains game data.
+Nothing in this folder contains game data. The paint tables are generated from our own numbers.
