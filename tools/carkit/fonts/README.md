@@ -19,7 +19,7 @@ Each folder holds one face and its licence. All came from Google Fonts on 2027-0
 | `goldman` | Goldman Bold | SIL OFL 1.1 | Bramonti wordmark |
 | `heptaslab` | Hepta Slab ExtraBold, a static instance | SIL OFL 1.1 | Hayado wordmark |
 | `encodesansexpanded` | Encode Sans Expanded ExtraBold | SIL OFL 1.1 | Nishiro wordmark |
-| `daysone` | Days One | SIL OFL 1.1 | Garrivet wordmark |
+| `daysone` | Days One | SIL OFL 1.1 | Confidential wordmark |
 | `taviraj` | Taviraj Bold | SIL OFL 1.1 | Silberau wordmark |
 | `russoone` | Russo One | SIL OFL 1.1 | Falcata, Hakuba RS-T and Dachs: numbers |
 | `lilitaone` | Lilita One | SIL OFL 1.1 | Tabi: numbers |
