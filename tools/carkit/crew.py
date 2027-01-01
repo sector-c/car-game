@@ -3,7 +3,7 @@
     python3 crew.py OUTDIR        # writes driver.glb and codriver.glb
 
 Every car has a `seat_driver` and a `seat_codriver` node. A figure's origin is its hip point, it faces the same way as the car
-(+Z in the GLB) and it is at most HEIGHT tall from there. The same two models therefore fit every car, and so does any other
+(+Z in the GLB), it is at most HEIGHT tall from there and it reaches at most DEPTH below. The same two models therefore fit every car, and so does any other
 character that is posed sitting to the same rule. The steering wheel belongs to the car and always sits at WHEEL from the
 driver's seat node, so hands modeled there meet it.
 
@@ -17,6 +17,7 @@ import numpy as np
 
 PART = "body"
 HEIGHT = .80                       # hip point to the top of the helmet
+DEPTH = .03                        # how far a figure may reach below its hip point: a low car has its floor right there
 WHEEL = (.40, .42)                 # steering wheel centre, above and ahead of the driver's hip point
 WHEEL_RADIUS, WHEEL_LEAN = .165, .42
 HELMET = (.125, .135, .155)        # half width, half height, half length
