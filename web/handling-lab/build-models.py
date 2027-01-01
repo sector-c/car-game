@@ -1,20 +1,23 @@
 """Build the browser lab's original Carkit GLBs from the repository source specs."""
-import argparse, concurrent.futures, pathlib, shutil, subprocess, sys, tempfile
+import argparse, concurrent.futures, json, pathlib, shutil, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent
 CARKIT = ROOT.parents[1] / "tools" / "carkit"
-KEYS = "bubbi coyote dachs falcata hakuba hibari kestrel pronghorn suzaku tabi vantir".split()
+CATALOG = json.loads((CARKIT / "vehicle-identities.json").read_text())
+KEYS = sorted(CATALOG)
 
 def build(key, target, blender):
     with tempfile.TemporaryDirectory(prefix="carkit-lab-") as out:
-        args = ["build.py", f"cars/{key}.py", out, "--no-render"]
+        args = ["build.py", CATALOG[key]["sourceFile"], out, "--no-render"]
         expr = f"import sys,runpy;sys.path.insert(0,'.');sys.argv={args!r};runpy.run_path('build.py',run_name='__main__')"
         cmd = [blender, "-t", "1", "--background", "--python-expr", expr] if blender else [sys.executable, *args]
         proc = subprocess.run(cmd, cwd=CARKIT, capture_output=True, text=True)
-        models = list(pathlib.Path(out).glob("*.glb"))
-        model = models[0] if len(models)==1 else pathlib.Path(out) / "missing.glb"
+        model = pathlib.Path(out) / (CATALOG[key]["assetStem"] + ".glb")
         if proc.returncode or not model.is_file():
             raise RuntimeError(f"{key}: {proc.stdout}\n{proc.stderr}")
-        shutil.copyfile(model, target / f"{key}.glb")
+        shutil.copyfile(model, target / model.name)
+        legacy = target / f"{key}.glb"
+        if legacy != target / model.name and legacy.exists():
+            legacy.unlink()
         return key
 
 if __name__ == "__main__":

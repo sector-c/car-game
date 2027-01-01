@@ -2,7 +2,7 @@
 
 SPEC = {
     "name": "Sorako R33",
-    "maker": "Ichini", "model_key": "hakuba", "asset_stem": "hakuba_rs-t", "display_name": "Ichini Sorako R33",
+    "maker": "Ichini", "model_key": "hakuba", "asset_stem": "ichini_sorako_r33", "display_name": "Ichini Sorako R33",
     "length": (-2.24, 2.18), "width": 1.76, "height": 1.37,
     "axles": (1.28, -1.31), "track": 1.49, "wheel_radius": .315, "wheel_width": .25, "rim_radius": .215,
     "arch_radius": .385, "flare": .03, "flare_width": .12, "arch_lip": {"width": .10, "out": .038},

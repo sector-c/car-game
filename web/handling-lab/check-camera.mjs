@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {DynamicCamera,cameraSize,CAMERA_MODES} from './dist/js/camera.js';
+import {World} from './dist/js/car.js';
+import {cameraWorld} from './dist/js/camera-world.js';
+const input={position:{x:0,y:0,z:0},heading:0,slide:0,speed:0,bodyRoll:0,boostActive:false,boostPressure:0,reverse:false,lookBack:false,orbit:0,size:cameraSize('kestrel',2.54),mode:'chase'};
+const tick=(r,p=input,dt=1/60,world={})=>r.step(p,dt,world);
+const step=(r,p,t,n=60,world={})=>{let v;for(let i=0;i<Math.round(n*t);i++)v=tick(r,p,1/n,world);return v};
+const r=new DynamicCamera(),rest=tick(r);
+assert.ok(rest.eye.z>7&&rest.eye.y>2.5&&rest.fov===60&&rest.bodyVisible);
+const fast=step(r,{...input,speed:42},2);assert.ok(fast.fov>69.9&&fast.eye.z>rest.eye.z);
+let peak=0,wide=0,shook=false;
+for(let i=0;i<120;i++){const p=tick(r,{...input,speed:42,boostActive:true,boostPressure:1});peak=Math.max(peak,p.pullback);wide=Math.max(wide,p.fov);shook||=p.shake>.04;}
+assert.ok(Math.abs(peak-3)<.001&&wide>89.9&&shook);
+const sustain=tick(r,{...input,speed:42,boostActive:true,boostPressure:1});assert.ok(Math.abs(sustain.pullback-2)<.001);
+const release=step(r,{...input,speed:42,boostActive:false},2);
+assert.ok(release.pullback<.001&&release.shake<.001&&Math.abs(release.fov-70)<.01);
+const noBoost=tick(new DynamicCamera(),{...input,boostPressure:1,boostActive:false});assert.equal(noBoost.pullback,0);
+const reduced=tick(new DynamicCamera(),{...input,boostActive:true,reduceShake:true},.05);assert.equal(reduced.shake,0);assert.equal(reduced.pullback,3);
+const turning=new DynamicCamera();tick(turning);const turn=tick(turning,{...input,heading:Math.PI/2,speed:20});
+assert.ok(turn.eye.x<0&&turn.eye.z>0&&Math.abs(turn.eye.x)<2);
+const turnDone=step(turning,{...input,heading:Math.PI/2,speed:20},3);
+assert.ok(turnDone.eye.x<-7&&Math.abs(turnDone.eye.z)<.01);
+const back=step(turning,{...input,heading:Math.PI/2,speed:20,lookBack:true},2);
+assert.ok(back.eye.x>7);assert.ok(step(turning,{...input,heading:Math.PI/2,speed:20},2).eye.x<-7);
+const wrap=new DynamicCamera();tick(wrap,{...input,heading:Math.PI-.01});const w=tick(wrap,{...input,heading:-Math.PI+.01});
+assert.ok(w.eye.z<-7&&Math.abs(w.eye.x)<.3);
+const hill=new DynamicCamera();const hi=step(hill,{...input,speed:20},3,60,{height:(x,z)=>z<-6?3:0});assert.ok(hi.focus.y>rest.focus.y+.2&&hi.eye.y>rest.eye.y+.2);
+const clip=new DynamicCamera();const blocked=tick(clip,input,1/60,{clip:()=>.25});assert.ok(blocked.arm===.25&&blocked.eye.z<2.5);
+const clearing=tick(clip,input,1/60,{clip:()=>1});assert.ok(clearing.arm>.25&&clearing.arm<.4);assert.ok(step(clip,input,2).arm>.999);
+const g=new World({ground:[{surface:'Tarmac',at:[-20,0,-20,20,0,-20,20,0,20,-20,0,20],tri:[0,2,1,0,3,2]}],walls:[[-20,3,20,3,0,8]]});
+const gHit=tick(new DynamicCamera(),input,1/60,cameraWorld(g,[[-20,3,20,3,0,8]]));assert.ok(gHit.eye.z<3&&gHit.arm<.5);
+for(const mode of CAMERA_MODES){const out=tick(new DynamicCamera(),{...input,mode});assert.ok(Number.isFinite(out.eye.y+out.fov));assert.equal(out.bodyVisible,!['driver','bumper'].includes(mode));}
+const a=step(new DynamicCamera(),{...input,speed:30,boostActive:true},1,60);
+const b=step(new DynamicCamera(),{...input,speed:30,boostActive:true},1,120);
+assert.ok(Math.abs(a.pullback-b.pullback)<.03&&Math.abs(a.fov-b.fov)<.05);
+console.log('Camera chase, turn and wrap, boost peak/sustain/release and gating, reduce shake, hill, wall, reverse look, five views and frame rate checks passed.');
+console.log(JSON.stringify({rest,fast,peak,sustain:sustain.pullback,release:release.pullback,hill:hi.eye.y,blocked:gHit.arm,turn:turnDone.eye}));

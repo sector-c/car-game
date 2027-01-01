@@ -3,66 +3,110 @@
     "manufacturer": "Fuslio",
     "model": "Arratio",
     "displayName": "Fuslio Arratio",
-    "previousName": "Bramonti Falcata"
+    "previousName": "Bramonti Falcata",
+    "sourceFile": "cars/fuslio_arratio.py",
+    "assetStem": "fuslio_arratio",
+    "legacySourceFile": "cars/falcata.py",
+    "legacyAssetStem": "falcata"
   },
   "coyote": {
     "manufacturer": "Confidential",
     "model": "Coyote",
     "displayName": "Confidential Coyote",
-    "previousName": "Confidential Coyote"
+    "previousName": "Confidential Coyote",
+    "sourceFile": "cars/confidential_coyote.py",
+    "assetStem": "confidential_coyote",
+    "legacySourceFile": "cars/coyote.py",
+    "legacyAssetStem": "coyote"
   },
   "pronghorn": {
     "manufacturer": "Confidential",
     "model": "Bullit",
     "displayName": "Confidential Bullit",
-    "previousName": "Confidential Pronghorn"
+    "previousName": "Confidential Pronghorn",
+    "sourceFile": "cars/confidential_bullit.py",
+    "assetStem": "confidential_bullit",
+    "legacySourceFile": "cars/pronghorn.py",
+    "legacyAssetStem": "pronghorn"
   },
   "suzaku": {
     "manufacturer": "Hontou",
     "model": "VXT",
     "displayName": "Hontou VXT",
-    "previousName": "Hayado Suzaku"
+    "previousName": "Hayado Suzaku",
+    "sourceFile": "cars/hontou_vxt.py",
+    "assetStem": "hontou_vxt",
+    "legacySourceFile": "cars/suzaku.py",
+    "legacyAssetStem": "suzaku"
   },
   "hibari": {
     "manufacturer": "Motogi",
     "model": "Shellac",
     "displayName": "Motogi Shellac",
-    "previousName": "Motogi Hibari"
+    "previousName": "Motogi Hibari",
+    "sourceFile": "cars/motogi_shellac.py",
+    "assetStem": "motogi_shellac",
+    "legacySourceFile": "cars/hibari.py",
+    "legacyAssetStem": "hibari"
   },
   "tabi": {
     "manufacturer": "Motogi",
     "model": "Tabi",
     "displayName": "Motogi Tabi",
-    "previousName": "Motogi Tabi"
+    "previousName": "Motogi Tabi",
+    "sourceFile": "cars/motogi_tabi.py",
+    "assetStem": "motogi_tabi",
+    "legacySourceFile": "cars/tabi.py",
+    "legacyAssetStem": "tabi"
   },
   "hakuba": {
     "manufacturer": "Ichini",
     "model": "Sorako R33",
     "displayName": "Ichini Sorako R33",
-    "previousName": "Nishiro Hakuba RS-T"
+    "previousName": "Nishiro Hakuba RS-T",
+    "sourceFile": "cars/ichini_sorako_r33.py",
+    "assetStem": "ichini_sorako_r33",
+    "legacySourceFile": "cars/hakuba.py",
+    "legacyAssetStem": "hakuba_rs-t"
   },
   "dachs": {
     "manufacturer": "Moorlin-Boyd",
     "model": "170F Evo. 3",
     "displayName": "Moorlin-Boyd 170F Evo. 3",
-    "previousName": "Silberau Dachs"
+    "previousName": "Silberau Dachs",
+    "sourceFile": "cars/moorlin-boyd_170f_evo_3.py",
+    "assetStem": "moorlin-boyd_170f_evo_3",
+    "legacySourceFile": "cars/dachs.py",
+    "legacyAssetStem": "dachs"
   },
   "bubbi": {
     "manufacturer": "Okombi",
     "model": "Bubbli",
     "displayName": "Okombi Bubbli",
-    "previousName": "Sokombi Bubbi"
+    "previousName": "Sokombi Bubbi",
+    "sourceFile": "cars/okombi_bubbli.py",
+    "assetStem": "okombi_bubbli",
+    "legacySourceFile": "cars/bubbi.py",
+    "legacyAssetStem": "bubbi"
   },
   "kestrel": {
     "manufacturer": "Oso Motor Co.",
     "model": "Jammer XT",
     "displayName": "Oso Motor Co. Jammer XT",
-    "previousName": "Dredge Kestrel RS"
+    "previousName": "Dredge Kestrel RS",
+    "sourceFile": "cars/oso_motor_co_jammer_xt.py",
+    "assetStem": "oso_motor_co_jammer_xt",
+    "legacySourceFile": "cars/kestrel.py",
+    "legacyAssetStem": "kestrel_rs"
   },
   "vantir": {
     "manufacturer": "Laconica",
     "model": "Latudis",
     "displayName": "Laconica Latudis",
-    "previousName": "Astario Vantir S4"
+    "previousName": "Astario Vantir S4",
+    "sourceFile": "cars/laconica_latudis.py",
+    "assetStem": "laconica_latudis",
+    "legacySourceFile": "cars/vantir.py",
+    "legacyAssetStem": "vantir_s4"
   }
 }

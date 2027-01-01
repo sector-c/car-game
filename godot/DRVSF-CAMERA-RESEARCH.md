@@ -95,3 +95,23 @@ The source-backed findings are strong enough to implement a useful first chase/b
 ## Current driving-lab gap
 
 At lab V7 the browser chase uses a fixed 7.8 m rear offset, 3.5 m eye height and a 1.05 m focus height, with one position smoothing factor derived from frame delta. Its base FOV is 65 (Three.js vertical degrees); boost adds up to 2 times the current pressure to the rear offset and up to 20 times pressure to the FOV. It has no distinct maximum/sustain pullback, explicit boost shake, or terrain-aware focal/eye controller. The native Godot test demo has a fixed 6.5 m rear and 2.6 m up offset with a 65-degree FOV. These are our implementation choices, not values recovered from DSF. A future prototype can add a switchable dynamic camera without changing vehicle physics, boost reservoir or steering.
+
+## Implemented — dynamic camera pilot
+
+V8 adds a presentation-only camera in both the browser lab and native Godot demo. The existing physics, steering, gear, collision and boost systems are untouched.
+
+- Dynamic chase uses an independent frame-rate-resistant exponential angular response, gradual focus/eye offsets, camera sizes derived from the actual Carkit models, and a velocity-versus-body heading blend (more body aligned at low speeds, more travel aligned during drift). Reverse maintains body-facing reference rather than flipping the view. Roll is limited to about 2.6° plus the small authored shake.
+- The chase uses 60–70° vertical base FOV, with a speed-dependent, smoothed lens choice. These are candidate values, not recovered baseline FOV. The normal ideal eye is approximately 2.97 m high and 7.6 m back for Jammer XT at rest. The boost envelope reads actual meter activation, reaches a 3 m target at 0.05 s, decays toward a 2 m target, widens by up to 20° and applies a deterministic, band-limited 0.05 m-scale shake. Smoothing and release are deliberately independently tuned rather than treating the native parameters as seconds or copied frame coefficients.
+- Terrain lookahead samples forward over a speed-scaled 32.5–65 m range and eases separate eye/focus height influences. The lab adapter samples its actual road triangles and explicit barriers; native uses terrain rays and five offset obstruction rays against scene collision. The camera snaps inward on obstruction and gradually extends when the arm is clear. Neither reproduces the unknown native DSF collision algorithm.
+- C or controller Select cycles Dynamic chase, Driver eye, Bonnet, Bumper and legacy chase (browser's previous static offsets preserved as comparison). Q or right stick click looks back; horizontal right-stick orbit provides a limited look angle. The driver-eye view has no modeled dashboard/cockpit and hides the player's exterior rather than clipping through it. Bonnet height was adjusted after a rally lamp rack blocked the initial view. The browser checkbox and native J reduce shake independently of FOV/distance.
+- The camera requires no player physics changes and does not consume fuel or alter handling. The display reports actual lens FOV and current camera pullback target while driving. All camera and original-model tests passed in JS; standalone C# camera numerical tests match the browser measurements. Godot C# project compiles; physical controller and actual native Godot viewport still require manual verification.
+
+Tests from repository root:
+```sh
+dotnet run --project tests/camera/DrivingCameraCheck.csproj
+dotnet run --project tests/drvsf/DriverSfCheck.csproj
+dotnet build godot/SlideCarDemo.csproj
+cd web/handling-lab && node check-camera.mjs && node check.mjs && node check-boost.mjs && node check-models.mjs
+```
+
+Current limits: no certified source-native camera physics, no full cockpit interior or multiplayer split-screen rig, no archived-game runtime camera matrices, and no camera-specific motion blur/visual effects beyond lens, displacement and shake. Debug boost variants remain research data rather than gameplay options. This is a calibration-ready approximation.

@@ -1,10 +1,17 @@
 using Godot;
+using System;
 
 /// <summary>Builds a test area: a strip of each surface, a ramp, a hill, walls and a parked car.</summary>
 public partial class Demo : Node3D
 {
     public SlideCar Car { get; private set; } = null!;
     private Camera3D _camera = null!;
+    private readonly DynamicDrivingCamera _cameraRig = new();
+    private DrivingCameraView _cameraMode = DrivingCameraView.Chase;
+    private bool _reduceShake, _cameraPadPrevious;
+    private SlideCar _parked = null!;
+    private static Vector3 ToGodot(System.Numerics.Vector3 v)=>new(v.X,v.Y,v.Z);
+    private static System.Numerics.Vector3 ToCore(Vector3 v)=>new(v.X,v.Y,v.Z);
     private Label _label = null!;
     private int _boostSize,_boostRecharge;
     private DriverSfSpec _profile = DriverSfSpec.Muscle;
@@ -54,6 +61,7 @@ public partial class Demo : Node3D
         parked.Position = new Vector3(-12, 0, -60);
         Dress(parked, "e0b23a");
         AddChild(parked);
+        _parked=parked;
         Car = scene.Instantiate<SlideCar>();
         _driverMode = DriverSfDefault;
         if (_driverMode)
@@ -83,25 +91,60 @@ public partial class Demo : Node3D
 
     public override void _Process(double delta)
     {
-        // The car node points along the travel direction, so the camera shows the slide by itself.
-        Vector3 target = Car.GlobalPosition;
-        var cameraBasis = Car.DriverSfReverse
-            ? new Basis(Vector3.Up, -HandlingModel.ToRadians(Car.Model.Heading + Car.Model.VisibleSlide))
-            : Car.GlobalBasis;
-        _camera.GlobalPosition = target + cameraBasis * new Vector3(0, 2.6f, 6.5f);
-        _camera.LookAt(target + Vector3.Up * 1.1f);
+        int pad=-1;
+        var pads=Input.GetConnectedJoypads();if(pads.Count>0)pad=pads[0];
+        bool cameraButton=pad>=0&&Input.IsJoyButtonPressed(pad,JoyButton.Back);
+        if(cameraButton&&!_cameraPadPrevious)CycleCamera();_cameraPadPrevious=cameraButton;
+        float orbit=pad>=0?Input.GetJoyAxis(pad,JoyAxis.RightX):0;
+        if(Mathf.Abs(orbit)<.13f)orbit=0;
+        bool rear=Input.IsPhysicalKeyPressed(Key.Q)||(pad>=0&&Input.IsJoyButtonPressed(pad,JoyButton.RightStick));
+        var dsfCam=Car.DriverSfModel;var size=CameraBody.For(_rosterIndex>=0?DriverSfRoster.Keys[_rosterIndex]:"",_profile.Wheelbase);
+        var pose=_cameraRig.Step(new DrivingCameraInput(ToCore(Car.GlobalPosition),
+            HandlingModel.ToRadians(Car.Model.Heading),HandlingModel.ToRadians(Car.Model.VisibleSlide),Car.SpeedMs,
+            Car.DriverSfReverse,Car.DriverSfRideModel?.Roll??0,dsfCam?.Boost.Active??false,dsfCam?.Boost.Pressure??0,
+            size,_cameraMode,orbit,rear,_reduceShake),(float)delta,SampleCameraGround,ClipCamera);
+        Car.GetNode<Node3D>("Body").Visible=pose.BodyVisible;
+        _camera.GlobalPosition=ToGodot(pose.Eye);_camera.Fov=pose.Fov;
+        Vector3 look=ToGodot(pose.Focus),dir=(look-_camera.GlobalPosition).Normalized();
+        _camera.LookAt(look,Vector3.Up.Rotated(dir,pose.Roll));
         _label.Text = $"{(_driverMode ? (_advanced?"DRVSF V2 (steering + ride)":"DRVSF V1") : "Sega Rally 2 baseline")} | {_profile.Label}\n"
             + $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
             + $"Assist: {(Car.DriverSfAssist ? "on" : "off")}; gear -1 = reverse\n"
             + (Car.DriverSfModel is { } dsf ? $"Boost: {dsf.Boost.Points:0}/{dsf.Boost.Capacity:0} {(dsf.Boost.Active ? "ACTIVE" : "")} | hold E or R1; U size, I recharge\n" : "")
             + "W/S gas/brake, A/D steer, Space handbrake, R reset; 1 AWD / 2 RWD / 3 FWD\n"
-            + "T cycle V2 / V1 / SR2, F assists, V reverse (stopped); N/B car roster.";
+            + "T cycle V2 / V1 / SR2, F assists, V reverse (stopped); N/B car roster.\n"
+            + $"Camera: {_cameraMode} | {pose.Fov:0.0}° | boost pullback {pose.Pullback:0.00} m; C/Select cycle, Q look back, J reduce shake.";
+    }
+
+    private void CycleCamera() {
+        _cameraMode=(DrivingCameraView)(((int)_cameraMode+1)%Enum.GetValues<DrivingCameraView>().Length);
+    }
+    private float? SampleCameraGround(float x,float z,float reference) {
+        var query=PhysicsRayQueryParameters3D.Create(new Vector3(x,reference+6,z),new Vector3(x,reference-8,z),1,
+            new Godot.Collections.Array<Rid>{Car.GetRid(),_parked.GetRid()});
+        var hit=GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count>0?hit["position"].AsVector3().Y:null;
+    }
+    private float ClipCamera(System.Numerics.Vector3 a,System.Numerics.Vector3 b,float radius) {
+        Vector3 from=ToGodot(a),to=ToGodot(b),segment=to-from;
+        float length=segment.Length();if(length<.001f)return 1;
+        var exclude=new Godot.Collections.Array<Rid>{Car.GetRid()};
+        var side=segment.Normalized().Cross(Vector3.Up).Normalized()*radius;
+        float best=1;
+        foreach(var offset in new[]{Vector3.Zero,side,-side,Vector3.Up*radius,Vector3.Down*radius}){
+            var ray=PhysicsRayQueryParameters3D.Create(from+offset,to+offset,1,exclude);
+            var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            if(hit.Count>0)best=Mathf.Min(best,Mathf.Clamp(((hit["position"].AsVector3()-(from+offset)).Length()-radius)/length,0,1));
+        }
+        return best;
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if(key.PhysicalKeycode==Key.C){CycleCamera();return;}
+        if(key.PhysicalKeycode==Key.J){_reduceShake=!_reduceShake;return;}
         string? preset = key.PhysicalKeycode switch
         {
             Key.Key1 => "awd", Key.Key2 => "rwd", Key.Key3 => "fwd", _ => null,
@@ -141,6 +184,7 @@ public partial class Demo : Node3D
             Car.WheelRadius = _profile.WheelRadius;
             Car.WheelOffset = new Vector2(_profile.Track*.5f, _profile.Wheelbase*.5f);
             Car.Place(Transform3D.Identity);
+            _cameraRig.Reset();
             Car.DriverSfModel?.Boost.Configure(_boostSize,_boostRecharge);
         }
     }

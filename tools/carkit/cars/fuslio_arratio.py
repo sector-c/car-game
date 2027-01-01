@@ -2,7 +2,7 @@
 
 SPEC = {
     "name": "Arratio",
-    "maker": "Fuslio", "model_key": "falcata", "asset_stem": "falcata", "display_name": "Fuslio Arratio",
+    "maker": "Fuslio", "model_key": "falcata", "asset_stem": "fuslio_arratio", "display_name": "Fuslio Arratio",
     "length": (-2.03, 2.07), "width": 1.90, "height": 1.09,
     "axles": (1.17, -1.25), "track": 1.60, "wheel_radius": .315, "wheel_width": .28, "rim_radius": .215,
     "arch_radius": .375, "flare": .02, "flare_width": .14, "arch_lip": {"width": .045, "out": .028},

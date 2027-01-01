@@ -3,7 +3,7 @@ import math
 
 SPEC = {
     "name": "Bubbli",
-    "maker": "Okombi", "model_key": "bubbi", "asset_stem": "bubbi", "display_name": "Okombi Bubbli",
+    "maker": "Okombi", "model_key": "bubbi", "asset_stem": "okombi_bubbli", "display_name": "Okombi Bubbli",
     "length": (-1.96, 2.00), "width": 1.81, "height": 1.51,
     "axles": (1.255, -1.255), "track": 1.55, "wheel_radius": .315, "wheel_width": .24, "rim_radius": .215,
     "arch_radius": .375, "flare": .0,

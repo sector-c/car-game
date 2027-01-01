@@ -2,7 +2,7 @@
 
 SPEC = {
     "name": "Latudis",
-    "maker": "Laconica", "model_key": "vantir", "asset_stem": "vantir_s4", "display_name": "Laconica Latudis",
+    "maker": "Laconica", "model_key": "vantir", "asset_stem": "laconica_latudis", "display_name": "Laconica Latudis",
     "length": (-1.86, 1.98), "width": 1.84, "height": 1.16,
     "axles": (1.14, -1.14), "track": 1.56, "wheel_radius": .30, "wheel_width": .26, "rim_radius": .21,
     "arch_radius": .365, "flare": .02, "flare_width": .14, "arch_lip": {"width": .10, "out": .035},

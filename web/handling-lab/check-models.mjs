@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {roster} from './dist/js/roster.js';
-import {MODEL_KEYS} from './dist/js/models.js';
+import {MODEL_KEYS,MODEL_STEMS} from './dist/js/models.js';
 const files=(await readdir('dist/models')).filter(f=>f.endsWith('.glb')).sort();
-assert.deepEqual(files,MODEL_KEYS.map(k=>k+'.glb').sort());
+assert.deepEqual(files,MODEL_KEYS.map(k=>MODEL_STEMS[k]+'.glb').sort());
 assert.deepEqual(Object.keys(roster).sort(),MODEL_KEYS.slice().sort());
+const catalog=JSON.parse(await readFile('../../tools/carkit/vehicle-identities.json','utf8'));
+assert.deepEqual(MODEL_STEMS,Object.fromEntries(Object.entries(catalog).map(([key,item])=>[key,item.assetStem])));
 for(const key of MODEL_KEYS){
-  const bytes=await readFile('dist/models/'+key+'.glb');
+  const bytes=await readFile('dist/models/'+MODEL_STEMS[key]+'.glb');
   assert.equal(bytes.toString('ascii',0,4),'glTF');assert.equal(bytes.readUInt32LE(8),bytes.length);
   const g=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
   const nodes=Object.fromEntries(g.nodes.map(n=>[n.name,n]));

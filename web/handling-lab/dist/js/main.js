@@ -4,6 +4,8 @@ import {DriverSf,DriverSfRide} from './drvsf.js';
 import {profiles as references} from './profiles.js';
 import {roster} from './roster.js';
 import {MODEL_KEYS,loadOriginal,animateOriginal} from './models.js';
+import {DynamicCamera,CAMERA_MODES,CAMERA_NAMES,cameraSize} from './camera.js';
+import {cameraWorld} from './camera-world.js';
 const profiles={...references,...roster};
 import {tunings} from './tunings.js';
 const $=s=>document.querySelector(s),canvas=$('#track');
@@ -30,6 +32,8 @@ for(const x of [-90,210]){walls.push([x,-900,x,100,0,2]);box(scene,[1.5,2,1000],
 for(const z of [-900,100]){walls.push([-90,z,210,z,0,2]);box(scene,[300,2,1.5],[60,1,z],mat.red)}
 for(const x of [15,75]){const z=-200,n=x===15?'Tarmac':'Gravel';quad(n,[[x-5,0,z+9],[x+5,0,z+9],[x+5,1.9,z-9],[x-5,1.9,z-9]],0xc39845);box(scene,[10,.18,.65],[x,1.82,z-9],mat.white)}
 const world=new World({ground,walls});
+const cameraEnvironment=cameraWorld(world,walls),chaseRig=new DynamicCamera();
+let cameraMode='chase',reduceShake=false,cameraPadPrevious=false;
 const inputs=new Set();let mode='dsf2',profile='pronghorn',assists=true,paused=false,car=null,elapsed=0,distance=0,parked=null,model=null,parkedMesh=null;
 function makeCar(p,color,key){
  const group=new THREE.Group();scene.add(group);const body=material(color,.38,.12);
@@ -68,19 +72,23 @@ function spawn(){
  car=new Car(world,tune(profile));car.wheelPositions=Array.from({length:4},(_,j)=>[(j%2?1:-1)*p.Track/2,(j<2?-1:1)*p.Wheelbase/2]);
  if(mode!=='sr2'){car.dsf=new DriverSf(p);car.dsf.assist=assists;car.dsf.advanced=mode==='dsf2';if(car.dsf.advanced)car.ride=new DriverSfRide(p);car.dsf.boost.configure(Number($('#boostSize').value),Number($('#boostRecharge').value));}const x=(Number($('#surface').value)-1)*60;car.place(new THREE.Vector3(x,0,35),0);model=makeCar(p,0x396cb9,profile);$('#modelStatus').textContent=profile in roster?'Loading original Carkit model…':'Generic benchmark mesh';
  if(!parked){parked=new Car(world,tune('bubbi'));parked.wheelPositions=Array.from({length:4},(_,j)=>[(j%2?1:-1)*profiles.bubbi.Track/2,(j<2?-1:1)*profiles.bubbi.Wheelbase/2]);parkedMesh=makeCar(profiles.bubbi,0xd9af4a,'bubbi');}
- parked.place(new THREE.Vector3(-12,0,-60),0);elapsed=distance=0;setButtons();notice('Free drive • '+p.Label);cameraSnap=true;
+ parked.place(new THREE.Vector3(-12,0,-60),0);elapsed=distance=0;setButtons();notice('Free drive • '+p.Label);chaseRig.reset();cameraSnap=true;
 }
 let noticeUntil=0;function notice(s){$('#notice').textContent=s;$('#notice').style.opacity=1;noticeUntil=performance.now()+3800}
 function changeMode(m){mode=m;spawn()}
 function changeProfile(p){profile=p;spawn()}
 function toggleAssist(){if(!car.dsf)return;assists=!assists;car.dsf.assist=assists;setButtons();notice(assists?'Countersteer / yaw assistance on':'Countersteer / yaw assistance off')}
 function reverse(){if(!car.dsf)return;if(car.speed>.3){notice('Stop the car before selecting reverse.');return}car.dsf.reverse=!car.dsf.reverse;setButtons();notice(car.dsf.reverse?'Reverse selected':'Drive selected')}
+function changeCamera(next){if(!CAMERA_MODES.includes(next))return;cameraMode=next;$('#cameraMode').value=next;cameraSnap=true;notice(CAMERA_NAMES[next]);}
+function cycleCamera(){changeCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(cameraMode)+1)%CAMERA_MODES.length])}
 function pause(){paused=!paused;$('#pause').textContent=paused?'Resume':'Pause';notice(paused?'Paused':'Resumed');inputs.clear()}
-function keydown(e){const k=e.key.toLowerCase();if(['w','a','s','d',' ','arrowup','arrowdown','arrowleft','arrowright','t','r','f','v','1','2','3','escape','e'].includes(k)&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat){if(k==='t')changeMode(mode==='dsf2'?'dsf':mode==='dsf'?'sr2':'dsf2');if(k==='1')changeProfile('awd');if(k==='2')changeProfile('rwd');if(k==='3')changeProfile('fwd');if(k==='f')toggleAssist();if(k==='v')reverse();if(k==='r')spawn();if(k==='escape')pause()}inputs.add(k)}}
+function keydown(e){const k=e.key.toLowerCase();if(['w','a','s','d',' ','arrowup','arrowdown','arrowleft','arrowright','t','r','f','v','1','2','3','escape','e','c','q'].includes(k)&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat){if(k==='t')changeMode(mode==='dsf2'?'dsf':mode==='dsf'?'sr2':'dsf2');if(k==='1')changeProfile('awd');if(k==='2')changeProfile('rwd');if(k==='3')changeProfile('fwd');if(k==='f')toggleAssist();if(k==='v')reverse();if(k==='r')spawn();if(k==='escape')pause();if(k==='c')cycleCamera()}inputs.add(k)}}
 window.addEventListener('keydown',keydown);window.addEventListener('keyup',e=>inputs.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>inputs.clear());
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{changeMode(b.dataset.mode);b.blur()});document.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{changeProfile(b.dataset.profile);b.blur()});
 $('#assist').onclick=()=>{toggleAssist();$('#assist').blur()};$('#reverse').onclick=()=>{reverse();$('#reverse').blur()};$('#reset').onclick=()=>{spawn();$('#reset').blur()};$('#pause').onclick=()=>{pause();$('#pause').blur()};$('#surface').onchange=()=>{spawn();$('#surface').blur()};
 for(const [key,p] of Object.entries(roster)){const opt=document.createElement('option');opt.value=key;opt.textContent=p.Label.replace(/ \((?:RWD|FWD|AWD)\)$/,'');$('#roster').append(opt)}$('#boostSize').onchange=$('#boostRecharge').onchange=()=>{spawn();document.activeElement.blur()};
+$('#cameraMode').onchange=()=>{changeCamera($('#cameraMode').value);$('#cameraMode').blur()};
+$('#reduceShake').onchange=()=>{reduceShake=$('#reduceShake').checked;$('#reduceShake').blur()};
 $('#roster').onchange=()=>{if($('#roster').value)changeProfile($('#roster').value);else changeProfile('rwd');$('#roster').blur()};
 document.querySelectorAll('[data-hold]').forEach(b=>{const clear=()=>{inputs.delete(b.dataset.hold);b.classList.remove('held')};b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);inputs.add(b.dataset.hold);b.classList.add('held')};b.onpointerup=clear;b.onpointercancel=clear;b.onlostpointercapture=clear});
 let last=performance.now(),acc=0,cameraSnap=true;
@@ -94,11 +102,18 @@ function tick(){
 }
 function hud(){const m=car.model,p=profiles[profile],dsf=car.dsf;if(dsf){const b=dsf.boost;$('#boostFill').style.width=100*b.points/b.capacity+'%';$('#boostMeter .boost-track span').style.left=100*10/b.capacity+'%';$('#boostValue').textContent=Math.floor(b.points)+' / '+b.capacity;$('#boostMeter').classList.toggle('boosting',b.active);$('#boostStatus').textContent=b.active?'BOOSTING':b.points<10?'RECHARGING':b.points>=b.capacity?'READY':'CHARGING';}$('#speed').textContent=Math.round(car.speed*3.6);$('#gear').textContent=m.gear<0?'R':m.gear||'N';$('#rpm').textContent=Math.round(m.rpm)+' RPM';$('#rpmbar').style.width=Math.min(100,100*m.rpm/(dsf?p.Redline:9000))+'%';$('#slip').textContent='SLIDE '+Math.round(radians(m.visibleSlide)*180/Math.PI)+'°';$('#road').textContent=SURFACES[car.surface[2]]+(car.airborne?' • AIR':'');$('#modeName').textContent=dsf?(dsf.advanced?'DRVSF V2':'DRVSF V1'):'SEGA RALLY 2';$('#throttle').style.width=car.gas*100+'%';$('#brake').style.width=car.brake*100+'%';$('#frontG').textContent=dsf?dsf.longitudinalG.toFixed(2)+' g LONG':'LEGACY MODEL';$('#sideG').textContent=dsf?dsf.lateralG.toFixed(2)+' g LAT':'';$('#distance').textContent=Math.round(distance)+' m';$('#time').textContent=elapsed.toFixed(1)+' s'}
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();spawn();
-const target=new THREE.Vector3(),eye=new THREE.Vector3(),look=new THREE.Vector3();let hudTime=0;
+const target=new THREE.Vector3(),look=new THREE.Vector3(),cameraDirection=new THREE.Vector3();let hudTime=0;
 function frame(now){requestAnimationFrame(frame);const delta=Math.min(.10,Math.max(0,(now-last)/1000));last=now;if(!paused){acc+=delta;while(acc>=1/60){tick();acc-=1/60}}
  const alpha=paused?1:Math.min(1,acc*60);updateVisual(car,model,profiles[profile],alpha);updateVisual(parked,parkedMesh,profiles.bubbi,alpha);
- target.copy(model.group.position);const heading=radians(car.model.heading+(car.dsf?.reverse?car.model.visibleSlide:0));const pressure=car.dsf?.boost.pressure??0,back=7.8+2*pressure;cam.fov=65+20*pressure;cam.updateProjectionMatrix();eye.set(target.x-Math.sin(heading)*back,target.y+3.5,target.z+Math.cos(heading)*back);
- if(cameraSnap){cam.position.copy(eye);cameraSnap=false}else cam.position.lerp(eye,1-Math.exp(-delta*11));look.copy(target).y+=1.05;cam.lookAt(look);
+ target.copy(model.group.position);
+ const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected),cameraPad=Boolean(pad?.buttons?.[8]?.pressed);
+ if(cameraPad&&!cameraPadPrevious)cycleCamera();cameraPadPrevious=cameraPad;
+ const axis=pad?.axes?.[2]??0,lookBack=inputs.has('q')||Boolean(pad?.buttons?.[11]?.pressed);
+ const dsf=car.dsf,pose=chaseRig.step({position:target,heading:radians(car.model.heading),slide:radians(car.model.visibleSlide),speed:car.speed,reverse:!!dsf?.reverse,bodyRoll:car.roll,boostActive:!!dsf?.boost.active,boostPressure:dsf?.boost.pressure??0,size:cameraSize(profile,profiles[profile].Wheelbase),mode:cameraMode,orbit:Math.abs(axis)>.13?axis:0,lookBack,reduceShake,snap:cameraSnap},paused?0:delta,cameraEnvironment);
+ cameraSnap=false;model.group.visible=pose.bodyVisible;
+ cam.position.set(pose.eye.x,pose.eye.y,pose.eye.z);look.set(pose.focus.x,pose.focus.y,pose.focus.z);
+ cam.fov=pose.fov;cam.updateProjectionMatrix();cameraDirection.subVectors(look,cam.position).normalize();cam.up.set(0,1,0).applyAxisAngle(cameraDirection,pose.roll);cam.lookAt(look);
+ if(now-hudTime>40)$('#cameraTelemetry').textContent=pose.fov.toFixed(1)+'° FOV · '+pose.pullback.toFixed(2)+' m boost';
  sun.position.set(target.x-21,target.y+37,target.z+16);sun.target.position.copy(target);sun.target.updateMatrixWorld();renderer.render(scene,cam);if(now-hudTime>40){hud();hudTime=now}if(now>noticeUntil)$('#notice').style.opacity=.28
 }
 requestAnimationFrame(frame);

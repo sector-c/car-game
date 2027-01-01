@@ -2,11 +2,25 @@
 // Native GLB pivots are kept; wheel travel and steering use the matching physics profile.
 import * as THREE from '../lib/three.module.js';
 import {GLTFLoader} from '../lib/GLTFLoader.js';
-export const MODEL_KEYS=['bubbi','coyote','dachs','falcata','hakuba','hibari','kestrel','pronghorn','suzaku','tabi','vantir'];
+// Stable physics/roster keys map to canonical vehicle asset stems.
+export const MODEL_STEMS=Object.freeze({
+  "bubbi": "okombi_bubbli",
+  "coyote": "confidential_coyote",
+  "dachs": "moorlin-boyd_170f_evo_3",
+  "falcata": "fuslio_arratio",
+  "hakuba": "ichini_sorako_r33",
+  "hibari": "motogi_shellac",
+  "kestrel": "oso_motor_co_jammer_xt",
+  "pronghorn": "confidential_bullit",
+  "suzaku": "hontou_vxt",
+  "tabi": "motogi_tabi",
+  "vantir": "laconica_latudis"
+});
+export const MODEL_KEYS=Object.keys(MODEL_STEMS);
 const HUBS=['wheel_fl','wheel_fr','wheel_rl','wheel_rr'];
 const loader=new GLTFLoader(), cache=new Map(), axis=new THREE.Vector3(1,0,0);
 function get(key){
-  if(!cache.has(key))cache.set(key,loader.loadAsync(new URL('../models/'+key+'.glb',import.meta.url).href).then(g=>g.scene).catch(err=>{cache.delete(key);throw err}));
+  if(!cache.has(key))cache.set(key,loader.loadAsync(new URL('../models/'+MODEL_STEMS[key]+'.glb',import.meta.url).href).then(g=>g.scene).catch(err=>{cache.delete(key);throw err}));
   return cache.get(key);
 }
 export async function loadOriginal(key,p){

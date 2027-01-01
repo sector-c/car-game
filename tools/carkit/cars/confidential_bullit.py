@@ -2,7 +2,7 @@
 
 SPEC = {
     "name": "Bullit",
-    "maker": "Confidential", "model_key": "pronghorn", "asset_stem": "pronghorn", "display_name": "Confidential Bullit",
+    "maker": "Confidential", "model_key": "pronghorn", "asset_stem": "confidential_bullit", "display_name": "Confidential Bullit",
     "length": (-2.30, 2.32), "width": 1.84, "height": 1.32,
     "axles": (1.38, -1.35), "track": 1.55, "wheel_radius": .335, "wheel_width": .26, "rim_radius": .205,
     "arch_radius": .41, "flare": .018, "flare_width": .16, "arch_lip": {"width": .05, "out": .02},

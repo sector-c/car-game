@@ -2,7 +2,7 @@
 
 SPEC = {
     "name": "Jammer XT",
-    "maker": "Oso Motor Co.", "model_key": "kestrel", "asset_stem": "kestrel_rs", "display_name": "Oso Motor Co. Jammer XT",
+    "maker": "Oso Motor Co.", "model_key": "kestrel", "asset_stem": "oso_motor_co_jammer_xt", "display_name": "Oso Motor Co. Jammer XT",
     "length": (-1.96, 2.04), "width": 1.77, "height": 1.42,
     "axles": (1.27, -1.27), "track": 1.50, "wheel_radius": .31, "wheel_width": .25, "rim_radius": .225,
     "arch_radius": .375, "flare": .012, "flare_width": .16, "arch_lip": {"width": .085, "out": .026},
