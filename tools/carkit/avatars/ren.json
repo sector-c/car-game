@@ -1,0 +1,8 @@
+{
+  "body": "Male-Standard",
+  "shape": {"width": 0.96, "depth": 0.97, "noseWidth": 0.85},
+  "face": {"eyes": {"style": "Soft", "spacing": 11}, "eyebrows": {"style": "Straight", "color": "#1d1a1c"}, "mouth": {"style": "Neutral"}},
+  "skin": "#e3ad84",
+  "hair": {"style": "Swept-spikes", "color": "#1d1b22"},
+  "suit": {"main": "#f2f0ea", "side": "#1f3f9a", "accent": "#d8262c", "gloves": "#20242c", "boots": "#20242c", "name": "REN"}
+}

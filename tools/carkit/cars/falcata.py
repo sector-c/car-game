@@ -35,7 +35,7 @@ def extras(m, lv):
     m.box("body", "accent2", (.60, .84, -2.02), (.63, 1.07, -1.46), taper=(.8, .5), shift=(0, -.10))
     m.box("body", "accent", (0, 1.015, -2.00), (.60, 1.04, -1.74), taper=(1, .75), shift=(0, -.02))
     if lv < 2:
-        m.box("body", "black", (.74, .86, .56), (.94, .95, .66), taper=(.88, .65))                    # mirrors
+        m.box("body", "black", (.74, .86, .56), (.94, .95, .66), taper=(.88, .65)); m.box("body", "black", (.63, .855, .585), (.77, .885, .635))   # mirrors
         m.patch("lamps_head", "top", HEAD, .010, 3 if lv == 0 else 1)
         for x0 in ((.20, .45), (.47, .72)):
             m.patch("lamps_brake", "rear", [(x0[0], .555), (x0[1], .555), (x0[1], .655), (x0[0], .655)], .012, 1)
@@ -56,7 +56,7 @@ def extras(m, lv):
         m.box("body", "black", (0, .178, 1.80), (.74, .195, 2.13), taper=(.98, 1))                    # splitter
         m.box("body", "top", (0, 1.06, -.06), (.13, 1.105, -.40), taper=(.9, .5), shift=(0, -.08))    # roof scoop
         m.box("body", "black", (.015, 1.065, -.06), (.115, 1.09, -.057))
-        m.box("body", "tyre", (.70, .05, .70), (.93, .20, .72)); m.box("body", "tyre", (.70, .05, -1.73), (.93, .22, -1.71))
+        m.mudflaps(SPEC)
         for x in (.10, .22):
             m.tube("body", "metal", (x, .33, -1.84), (x, .33, -2.07), .045, 8)
             m.disc("body", "black", (x, .33, -2.071), .036, (0, 0, -1), 8)

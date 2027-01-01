@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SWATCH = {"black": (12, 12, 13), "trim": (34, 35, 38), "suit": (190, 60, 40), "helmet": (232, 232, 228), "tyre": (26, 26, 27),
           "glass": (22, 30, 36), "head": (236, 240, 244), "brake": (190, 24, 20), "indicator": (240, 140, 30),
-          "accent": (230, 60, 40), "accent2": (30, 60, 150), "metal": (150, 152, 156)}
+          "accent": (230, 60, 40), "accent2": (30, 60, 150), "metal": (150, 152, 156), "cabin": (74, 77, 82)}
 SUPER = 3
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 

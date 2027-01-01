@@ -1,0 +1,8 @@
+{
+  "body": "Male-Heavy",
+  "shape": {"width": 1.06, "chin": 1.05, "noseWidth": 1.2, "noseDepth": 0.8},
+  "face": {"eyes": {"style": "Soft"}, "eyebrows": {"style": "Straight", "color": "#241a16"}, "mouth": {"style": "Smile"}},
+  "skin": "#8a5a3c",
+  "hair": {"style": "Rounded-afro", "color": "#2a1d18", "sideburns": "standard", "facial": "mustache"},
+  "suit": {"main": "#1d7a5f", "side": "#f0ead8", "accent": "#f08a24", "gloves": "#f0ead8", "boots": "#26221f", "name": "OTIS"}
+}

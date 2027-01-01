@@ -1,0 +1,7 @@
+{
+  "body": "Female-Standard",
+  "face": {"eyes": {"style": "Open", "spacing": 11, "color": "#3f6b4d"}, "eyebrows": {"style": "Arched", "color": "#7a3a1c"}, "mouth": {"style": "Smile"}},
+  "skin": "#f0c29c",
+  "hair": {"style": "High-ponytail", "color": "#b4512a"},
+  "suit": {"main": "#f4c020", "side": "#17181c", "accent": "#ffffff", "gloves": "#17181c", "boots": "#e8e6e0", "name": "MIKA"}
+}
