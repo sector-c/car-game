@@ -35,6 +35,15 @@ public partial class Level : Node3D
     /// <summary>Turn off when the scene brings its own sun and sky.</summary>
     [Export] public bool AddLight { get; set; } = true;
 
+    /// <summary>Tarmac reflects lamps, signs and cars at night. Turn off to save drawing the level a second time.</summary>
+    [Export] public bool RoadReflections { get; set; } = true;
+    /// <summary>How wet the road looks at night, from 0, dry, to 1, just after rain. Only the look changes, not the grip.</summary>
+    [Export(PropertyHint.Range, "0,1")] public float Wetness { get; set; }
+    /// <summary>Shiny cars on render layer 1 reflect the sky and the level around the followed car, by day and night.</summary>
+    [Export] public bool CarReflections { get; set; } = true;
+    /// <summary>Strength of the star-shaped glints on lamps at night, and of the extra glow around them. 0 turns them off.</summary>
+    [Export(PropertyHint.Range, "0,2")] public float GlintStrength { get; set; } = 1;
+
     /// <summary>True when the level was built after dark. The car then needs headlights, such as CarLights.</summary>
     public bool IsNight { get; private set; }
     public string Title { get; private set; } = "";
@@ -59,6 +68,9 @@ public partial class Level : Node3D
     private static readonly Color TunnelColor = new(1, 0.62f, 0.24f);
     private readonly OmniLight3D[] _near = new OmniLight3D[3];
     private readonly Dictionary<Material, Material> _dark = new();
+    private readonly Dictionary<string, Shader> _programs = new();
+    private readonly List<ShaderMaterial> _shiny = new();
+    private ReflectionProbe? _around;
 
     public override void _Ready()
     {
@@ -73,6 +85,7 @@ public partial class Level : Node3D
         using JsonDocument file = JsonDocument.Parse(text);
         JsonElement d = file.RootElement;
         ReadRoute(d);
+        if (IsNight && RoadReflections) RoadMirror.Prepare();
         Node world = scene.Instantiate();
         AddChild(world);
         var seen = new HashSet<Material>();
@@ -80,7 +93,20 @@ public partial class Level : Node3D
         Plant(d, plants, seen);
         foreach (JsonElement p in d.GetProperty("props").EnumerateArray()) Prop(p);
         Lamps(d);
-        if (AddLight) Light(d);
+        Godot.Environment? air = AddLight ? Light(d) : null;
+        if (CarReflections)
+            AddChild(_around = new ReflectionProbe
+            {
+                UpdateMode = ReflectionProbe.UpdateModeEnum.Always, Size = Vector3.One * 60, MaxDistance = 150,
+                CullMask = BakedLayer | RoadLayer, ReflectionMask = 1, AmbientMode = ReflectionProbe.AmbientModeEnum.Disabled,
+                Intensity = IsNight ? 1.7f : 1, Position = Start.Origin + Vector3.Up * 1.2f,
+            });
+        if (!IsNight) return;
+        if (GlintStrength > 0) AddChild(new Glints { Strength = GlintStrength, Layers = ScreenLayer });
+        if (_shiny.Count == 0) return;
+        var mirror = new RoadMirror { Level = this, Roads = _shiny, Hidden = RoadLayer | ScreenLayer };
+        AddChild(mirror);
+        if (air != null) mirror.Use(air);
     }
 
     /// <summary>Forgets passed checkpoints, for a restart.</summary>
@@ -193,7 +219,7 @@ public partial class Level : Node3D
             Tune(m.Mesh.SurfaceGetMaterial(i), seen);
             if (IsNight) m.Mesh.SurfaceSetMaterial(i, Dark(m.Mesh.SurfaceGetMaterial(i)));
         }
-        if (IsNight) m.Layers = BakedLayer;
+        m.Layers = name.StartsWith("road_") || name.StartsWith("overlay_") ? RoadLayer : BakedLayer;
     }
 
     private static void Tune(Material? material, HashSet<Material> seen)
@@ -256,7 +282,7 @@ public partial class Level : Node3D
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = many, Position = middle, LodBias = 100, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            VisibilityRangeBegin = begin, VisibilityRangeEnd = end, Layers = IsNight ? BakedLayer : 1,
+            VisibilityRangeBegin = begin, VisibilityRangeEnd = end, Layers = BakedLayer,
         });
     }
 
@@ -271,7 +297,7 @@ public partial class Level : Node3D
         AddChild(node);
     }
 
-    private void Light(JsonElement d)
+    private Godot.Environment Light(JsonElement d)
     {
         float[] s = Floats(d.GetProperty("sun")), h = Floats(d.GetProperty("haze"));
         bool night = IsNight;
@@ -280,29 +306,31 @@ public partial class Level : Node3D
         {
             LightColor = night ? new Color(0.62f, 0.74f, 1) : new Color(1, 0.95f, 0.86f),
             LightEnergy = night ? 0.10f : d.GetProperty("sunlight").GetSingle(),
-            ShadowEnabled = !night, DirectionalShadowMaxDistance = 60, LightCullMask = night ? ~BakedLayer : uint.MaxValue,
+            ShadowEnabled = !night, DirectionalShadowMaxDistance = 60, LightCullMask = night ? ~(BakedLayer | RoadLayer) : uint.MaxValue,
         };
         AddChild(sun);
         sun.LookAtFromPosition(new Vector3(s[0], s[1], s[2]) * 10, Vector3.Zero);
-        AddChild(new WorldEnvironment
+        var air = new Godot.Environment
         {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>($"{Folder}/sky.jpg") } },
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.80f, 0.88f, 1.0f), AmbientLightEnergy = night ? 0.05f : d.GetProperty("ambient").GetSingle(),
-                GlowEnabled = night, GlowIntensity = 0.5f, GlowBloom = 0.02f, GlowHdrThreshold = 1.0f,
-                TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 3,
-                FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0, FogDensity = d.GetProperty("fog").GetSingle(),
-                FogLightColor = new Color(h[0] / 255, h[1] / 255, h[2] / 255),
-            },
-        });
+            BackgroundMode = Godot.Environment.BGMode.Sky,
+            Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>($"{Folder}/sky.jpg") } },
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.80f, 0.88f, 1.0f), AmbientLightEnergy = night ? 0.05f : d.GetProperty("ambient").GetSingle(),
+            GlowEnabled = night, GlowIntensity = 0.5f + 0.3f * GlintStrength, GlowBloom = 0.02f * (1 + GlintStrength), GlowHdrThreshold = 1.0f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 3,
+            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0, FogDensity = d.GetProperty("fog").GetSingle(),
+            FogLightColor = new Color(h[0] / 255, h[1] / 255, h[2] / 255),
+        };
+        AddChild(new WorldEnvironment { Environment = air });
+        return air;
     }
 
     // ------------------------------------------------------------ night
-    /// <summary>The level sits on its own render layer at night, so that lamps and moon skip what is already baked.</summary>
-    private const uint BakedLayer = 1 << 10;
+    /// <summary>
+    /// The level sits on its own render layers, so that lamps and moon skip what is already baked at night, and the
+    /// cars' reflections leave the cars out. The road has a layer to itself because its mirror must not show it.
+    /// </summary>
+    private const uint BakedLayer = 1 << 10, RoadLayer = 1 << 11, ScreenLayer = 1 << 12;
 
     /// <summary>
     /// Baked light goes out as emission, so it needs no light in the scene. Headlights still fall on the plain texture.
@@ -317,31 +345,50 @@ public partial class Level : Node3D
         string alpha = leaf ? "ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.4; ALPHA_ANTIALIASING_EDGE = 0.25; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(tex, 0));"
             : over ? "ALPHA = t.a * COLOR.a;" : "";
         if (leaf) modes += ", alpha_to_coverage";
-        var shader = new Shader
-        {
-            Code = $$"""
-                shader_type spatial;
-                render_mode {{modes}};
-                uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-                uniform vec4 tint : source_color;
-                uniform sampler2D glow : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
-                void fragment() {
-                    vec4 t = texture(tex, UV) * tint;
-                    ALBEDO = t.rgb * {{(lamp ? "0.0" : "0.8")}};
-                    EMISSION = t.rgb * {{(lamp ? "5.0" : "COLOR.rgb * COLOR.rgb * 1.7")}};
-                    EMISSION += texture(glow, UV).rgb * 1.5;
-                    ROUGHNESS = {{(name == "rail" || name.StartsWith("sign") ? "0.5" : "0.9")}};
-                    SPECULAR = 0.2;
-                    {{alpha}}
-                }
-                """,
-        };
+        // Tarmac shines, and wet pavement a little. Extra layers of it lie over the joints.
+        bool shiny = RoadReflections && (name.StartsWith("road_") || name.StartsWith("overlay_blend_")) && (name.EndsWith("Tarmac") || name.EndsWith("Tunnel")) || RoadReflections && name == "pave";
+        string code = $$"""
+            shader_type spatial;
+            render_mode {{modes}};
+            uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+            uniform vec4 tint : source_color;
+            uniform sampler2D glow : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+            {{(RoadReflections ? "global uniform vec4 road_mirror;" : "")}}
+            {{(shiny ? RoadMirror.Declare : "")}}
+            void fragment() {
+                {{(RoadReflections ? RoadMirror.Clip(RoadLayer) : "")}}
+                vec4 t = texture(tex, UV) * tint;
+                ALBEDO = t.rgb * {{(lamp ? "0.0" : "0.8")}};
+                EMISSION = t.rgb * {{(lamp ? GlintStrength > 0 ? "9.0" : "5.0" : "COLOR.rgb * COLOR.rgb * 1.7")}};
+                EMISSION += texture(glow, UV).rgb * 1.5;
+                ROUGHNESS = {{(name == "rail" || name.StartsWith("sign") ? "0.5" : "0.9")}};
+                SPECULAR = 0.2;
+                {{(shiny ? Shine : "")}}
+                {{alpha}}
+            }
+            """;
+        // Many materials need the same program. Sharing it makes the level load much faster the first time.
+        if (!_programs.TryGetValue(code, out Shader? shader)) _programs[code] = shader = new Shader { Code = code };
         var dark = new ShaderMaterial { Shader = shader, RenderPriority = s.RenderPriority };
         if (s.AlbedoTexture != null) dark.SetShaderParameter("tex", s.AlbedoTexture);
         dark.SetShaderParameter("tint", s.AlbedoColor);
         if (s.EmissionTexture != null) dark.SetShaderParameter("glow", s.EmissionTexture);
+        if (shiny)
+        {
+            dark.SetShaderParameter("wet", Wetness);
+            dark.SetShaderParameter("amount", name == "pave" ? 0.3f * Wetness : 1);
+            _shiny.Add(dark);
+        }
         return _dark[s] = dark;
     }
+
+    /// <summary>Only a camera that sees the glints' layer gets road reflections, which leaves out the cars' own reflections.</summary>
+    private static readonly string Shine = $$"""
+        if ((CAMERA_VISIBLE_LAYERS & {{ScreenLayer}}u) != 0u) {
+            vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            EMISSION += reflection(at, VIEW, NORMAL, dot(t.rgb, vec3(4.0)), PROJECTION_MATRIX * VIEW_MATRIX, PROJECTION_MATRIX[1][1], FRAGCOORD.xy);
+        }
+        """;
 
     /// <summary>
     /// A halo on every lamp, and three real lights that move to the lamps nearest the car. Tunnel lamps burn by day too.
@@ -356,7 +403,7 @@ public partial class Level : Node3D
         _reach = d.GetProperty("lamp_reach").GetSingle();
         if (c.Length == 3) _lampColor = new Color(c[0], c[1], c[2]);
         for (int i = 0; i < _near.Length; i++)
-            AddChild(_near[i] = new OmniLight3D { LightEnergy = 0, LightCullMask = IsNight ? ~BakedLayer : uint.MaxValue, Position = _lamps[0] });
+            AddChild(_near[i] = new OmniLight3D { LightEnergy = 0, LightCullMask = IsNight ? ~(BakedLayer | RoadLayer) : uint.MaxValue, Position = _lamps[0] });
         if (_street == 0) return;
         var halo = new ShaderMaterial
         {
@@ -393,8 +440,10 @@ public partial class Level : Node3D
 
     public override void _Process(double delta)
     {
-        if (Follow == null || _lamps.Length == 0) return;
+        if (Follow == null) return;
         Vector3 car = ToLocal(Follow.GlobalPosition);
+        if (_around != null) _around.Position = car + Vector3.Up * 1.2f;
+        if (_lamps.Length == 0) return;
         Span<int> close = stackalloc int[_near.Length];
         Span<float> far = stackalloc float[_near.Length];
         far.Fill(float.MaxValue);
