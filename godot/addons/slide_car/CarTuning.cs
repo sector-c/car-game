@@ -39,6 +39,12 @@ public partial class CarTuning : Resource
     [Export] public float WallLoss = 1.5f;
     [Export] public float CarLoss = 0.2f;
 
+    [ExportGroup("Hits between cars")]
+    /// <summary>Share of the overlap added to the push each tick. Arcade rivals use 0.2.</summary>
+    [Export] public float HitPush = 0.1f;
+    /// <summary>Share of the push left after each tick. Arcade rivals use 0.4.</summary>
+    [Export] public float HitFade = 0.8f;
+
     [ExportGroup("Gears")]
     /// <summary>For neutral and gears 1 to 4: how fast the car notices the gas pedal.</summary>
     [Export] public float[] GasFollow = { 0.2f, 0.2f, 0.1f, 0.03f, 0.01f };

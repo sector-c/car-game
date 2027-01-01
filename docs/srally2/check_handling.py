@@ -38,9 +38,9 @@ class Game:
     def put(self, address, value, kind="f"):
         self.uc.mem_write(address, struct.pack(">" + kind, value))
 
-    def call(self, address):
+    def call(self, address, argument=CAR_OBJECT):
         self.uc.reg_write(ppc.UC_PPC_REG_1, 0x7FF000)
-        self.uc.reg_write(ppc.UC_PPC_REG_3, CAR_OBJECT)
+        self.uc.reg_write(ppc.UC_PPC_REG_3, argument)
         self.uc.reg_write(ppc.UC_PPC_REG_LR, STOP)
         self.uc.emu_start(address, STOP, count=1000000)
         assert self.uc.reg_read(ppc.UC_PPC_REG_PC) == STOP
