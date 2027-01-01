@@ -14,9 +14,21 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 | `PaceNotes` | Every corner's call, grade 1 (slowest) to 6, radius and gap from the one before |
 | `TreeDistance`, `PlantDistance` | Where modeled trees give way to flat ones, and where grass disappears |
 | `IsNight` | True for a level built after dark. Add `CarLights` under the car's `Body` for headlights |
+| `RoadReflections` | Tarmac, and wet pavements a little, reflect lamps, signs and cars at night |
+| `Wetness` | How wet the road looks at night, from 0, dry, to 1, just after rain. The grip stays the same |
+| `CarReflections` | Shiny cars reflect the sky and the level around the `Follow` car, by day and night |
+| `GlintStrength` | Star-shaped glints on lamps and the extra glow around them at night. 1 as built, 0 off |
 | `AddLight` | Turn off to use your own sun and sky |
 
-At night the level's light is baked and glows by itself, so it needs no light in the scene. Three real lights follow the lamps nearest the car and light only the car, and headlights fall on everything. The night level is on render layer 11. In tunnels the same three lights turn orange and also work by day, where the tunnel's roof keeps the sun off the car.
+At night the level's light is baked and glows by itself, so it needs no light in the scene. Three real lights follow the lamps nearest the car and light only the car, and headlights fall on everything. The level is on render layers of its own, which those lights skip at night. In tunnels the same three lights turn orange and also work by day, where the tunnel's roof keeps the sun off the car.
+
+## Reflections and glints
+
+- **Road:** a second camera under the road draws the level upside down into a half-size picture (`RoadMirror`), and the road's shader smears it towards the viewer like rough tarmac does. It follows the viewport's current camera, so split screen needs more than this. The mirror is flat and tilts with the road ahead, so reflections drift a little where a slope changes. Gravel, dirt and snow stay dull.
+- **Cars:** a reflection probe moves with the `Follow` car and lights everything on render layer 1. Keep cars on that layer. `CarVisual` has the paint to go with it. Other cars see the same surroundings as the followed one.
+- **Glints:** a sheet over the picture draws every lamp and bright highlight out into a four-armed star (`Glints`).
+
+The road draws the level a second time and the probe six small times per frame. On a slow graphics card, turn off `CarReflections` first, then `RoadReflections`. The level uses render layers 11 to 13. Leave them on in your camera's cull mask, or the effects disappear.
 
 The ground colliders carry the `surface` metadata that `slide_car` reads. Turn on MSAA for smooth leaf edges. When you export the game, add `*.json` to the files to include, or the level data stays behind.
 
@@ -24,3 +36,6 @@ The ground colliders carry the `surface` metadata that `slide_car` reads. Turn o
 
     godot --headless --fixed-fps 60 --disable-render-loop res://demo/level_demo.tscn -- cedar_pass check    # a computer driver, about 3 seconds
     godot res://demo/level_demo.tscn -- cedar_pass shots=/tmp/shots count=6                                 # pictures along the road
+    godot res://demo/level_demo.tscn -- lantern_bay_night car=vantir_s4                                     # with a carkit model from res://cars/
+
+Add `wet` for roads just after rain, `plain` to turn reflections and glints off, `at=20,640` to choose where the pictures are taken, and `close` to take them from beside the car.
