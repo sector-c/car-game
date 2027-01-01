@@ -484,3 +484,22 @@ def wear(seed, w=512, h=2048):
         d.line([(min(max(p, 0), w), min(max(q, 4), h - 4)) for p, q in line], fill=int(rng.integers(60, 115)), width=2)
     a = 1 - (1 - np.clip(a, 0, 1))*(1 - np.asarray(im, float)/255)
     return image(np.dstack([np.full((h, w), 12), np.full((h, w), 12), np.full((h, w), 14), 255*a]))
+
+
+def stripes(n=256):
+    """Red and white bands on a slant, for barrier arms, tape, crash cushions and fence feet."""
+    u, v = np.meshgrid(np.arange(n), np.arange(n))
+    band = ((u + v)//(n//4)) % 2
+    a = np.where(band[..., None] == 0, np.array([206, 34, 28]), np.array([238, 236, 228])).astype(float)
+    a *= (.9 + .12*noise(n, .08, 91))[..., None]
+    return image(a)
+
+
+def no_entry(n=256):
+    """A red disc with a white bar: no entry."""
+    im = Image.new("RGB", (n, n), (70, 72, 74))
+    d = ImageDraw.Draw(im)
+    d.ellipse([8, 8, n - 9, n - 9], fill=(238, 236, 230))
+    d.ellipse([20, 20, n - 21, n - 21], fill=(196, 28, 24))
+    d.rectangle([48, n//2 - 22, n - 49, n//2 + 22], fill=(242, 240, 236))
+    return im

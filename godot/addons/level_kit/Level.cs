@@ -8,6 +8,9 @@ namespace LevelKit;
 
 /// <summary>One co-driver call. Grade runs from 1, the slowest corner, to 6.</summary>
 public sealed record PaceNote(float At, string Call, int Grade, string Side, float Radius, int Gap, bool Into);
+/// <summary>A side road that opens off the racing road and is closed a little way in. Route runs from the racing road's edge,
+/// 2 m a point. Block is where the barrier stands, in metres along it, and Barrier what it is, such as forcefield.</summary>
+public sealed record Spur(string Name, string Kind, string Side, float At, float Block, string Barrier, Vector3[] Route);
 
 /// <summary>
 /// Loads a level that tools/levelkit built: the road and hills, what the car stands on, the plants, the sky and the
@@ -37,6 +40,9 @@ public partial class Level : Node3D
     [Export] public float CallSeconds { get; set; } = 3.5f;
     /// <summary>Collision layer of the ground and the roadside walls.</summary>
     [Export(PropertyHint.Layers3DPhysics)] public uint GroundLayer { get; set; } = 1;
+    /// <summary>Collision layer of the walls of light that close side roads in some levels. Racers collide with them, other
+    /// traffic drives through. The followed car is added by itself; call HoldBack for rivals.</summary>
+    [Export(PropertyHint.Layers3DPhysics)] public uint FieldLayer { get; set; } = 1 << 5;
     /// <summary>Where modeled trees give way to flat ones, and where low plants disappear.</summary>
     [Export] public float TreeDistance { get; set; } = 170;
     [Export] public float PlantDistance { get; set; } = 130;
@@ -65,6 +71,8 @@ public partial class Level : Node3D
     public float FinishAt { get; private set; }
     public IReadOnlyList<float> Checkpoints { get; private set; } = Array.Empty<float>();
     public IReadOnlyList<PaceNote> PaceNotes { get; private set; } = Array.Empty<PaceNote>();
+    /// <summary>The side roads of the level, closed by barriers. Later versions may open some as forks.</summary>
+    public IReadOnlyList<Spur> Spurs { get; private set; } = Array.Empty<Spur>();
     /// <summary>How far along the road the followed node is, in meters.</summary>
     public float Progress { get; private set; }
     public Transform3D Start => At(_startAt);
@@ -87,6 +95,8 @@ public partial class Level : Node3D
     private readonly Dictionary<Material, Material> _dark = new();
     private readonly Dictionary<string, Shader> _programs = new();
     private readonly List<ShaderMaterial> _shiny = new();
+    private bool _fields;
+    private ShaderMaterial? _field;
     private ReflectionProbe? _around;
 
     public override void _Ready()
@@ -182,8 +192,12 @@ public partial class Level : Node3D
         return along;
     }
 
+    /// <summary>Makes a car stop at the walls of light, as the racers do. Traffic that should pass through is left alone.</summary>
+    public void HoldBack(CollisionObject3D racer) => racer.CollisionMask |= FieldLayer;
+
     public override void _PhysicsProcess(double delta)
     {
+        if (_fields && Follow is CollisionObject3D racer && (racer.CollisionMask & FieldLayer) == 0) HoldBack(racer);
         if (Follow == null || _road.Length == 0) return;
         Vector3 now = ToLocal(Follow.GlobalPosition);
         float speed = now.DistanceTo(_last) / (float)delta;
@@ -231,6 +245,14 @@ public partial class Level : Node3D
     private void ReadRoute(JsonElement d)
     {
         IsNight = d.GetProperty("night").GetBoolean();
+        if (d.TryGetProperty("spurs", out JsonElement spurs))
+            Spurs = spurs.EnumerateArray().Select(q =>
+            {
+                float[] p = Floats(q.GetProperty("route"));
+                return new Spur(q.GetProperty("name").GetString() ?? "", q.GetProperty("kind").GetString() ?? "", q.GetProperty("side").GetString() ?? "",
+                    q.GetProperty("at").GetSingle(), q.GetProperty("block").GetSingle(), q.GetProperty("barrier").GetString() ?? "",
+                    Enumerable.Range(0, p.Length / 3).Select(i => new Vector3(p[3 * i], p[3 * i + 1], p[3 * i + 2])).ToArray());
+            }).ToArray();
         _step = d.GetProperty("route_step").GetSingle();
         if (Layout.Length == 0) Layout = Whole;
         if (d.TryGetProperty("layouts", out JsonElement layouts))
@@ -278,6 +300,23 @@ public partial class Level : Node3D
                 return;
             }
             name = parts[2];
+        }
+        if (name.StartsWith("stopfield_"))
+        {
+            var wall = new StaticBody3D { Name = name + "_body", CollisionLayer = FieldLayer, CollisionMask = 0 };
+            using Shape3D field = m.Mesh.CreateTrimeshShape();
+            wall.AddChild(new CollisionShape3D { Shape = field });
+            AddChild(wall);
+            _fields = true;
+            m.QueueFree();
+            return;
+        }
+        if (name.StartsWith("field_"))
+        {
+            m.MaterialOverride = _field ??= new ShaderMaterial { Shader = new Shader { Code = FieldCode } };
+            m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            m.Layers = BakedLayer;
+            return;
         }
         if (name.StartsWith("drive_") || name.StartsWith("stop_"))
         {
@@ -409,6 +448,33 @@ public partial class Level : Node3D
     /// cars' reflections leave the cars out. The road has a layer to itself because its mirror must not show it.
     /// </summary>
     private const uint BakedLayer = 1 << 10, RoadLayer = 1 << 11, ScreenLayer = 1 << 12;
+
+    /// <summary>
+    /// A wall of light across a closed side road: cyan ribs a metre and a half apart, chevrons drifting the way the racers go,
+    /// a bright amber seam where it meets the road, fading out towards the top. UV.x is metres along it, UV.y 0 at the foot
+    /// and 1 at the top. The strip on the road in front of it has UV.y under 0.05.
+    /// </summary>
+    private const string FieldCode = """
+        shader_type spatial;
+        render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+        uniform vec3 body : source_color = vec3(0.10, 0.78, 1.0);
+        uniform vec3 seam : source_color = vec3(1.0, 0.56, 0.12);
+        void fragment() {
+            float u = UV.x, v = UV.y;
+            if (v < 0.05) {                                  // the glow on the road in front of it
+                float pulse = 0.7 + 0.3 * sin(TIME * 4.0 - u * 1.3);
+                ALBEDO = seam * pulse * (1.0 - v / 0.05) * 0.9;
+            } else {
+                float ribs = pow(abs(cos(u * 3.14159 / 1.5)), 40.0);
+                float chev = smoothstep(0.42, 0.5, fract(u * 0.55 - abs(v - 0.42) * 0.9 - TIME * 0.7));
+                chev *= smoothstep(0.78, 0.15, abs(v - 0.42) * 2.0);
+                float scan = smoothstep(0.02, 0.0, abs(fract(v - TIME * 0.25) - 0.5) - 0.01) * 0.35;
+                float fade = pow(1.0 - v, 1.4);
+                float foot = smoothstep(0.12, 0.0, v);
+                ALBEDO = body * (0.10 + 0.55 * chev + 0.8 * ribs + scan) * fade + seam * foot * 1.2;
+            }
+        }
+        """;
 
     /// <summary>
     /// Baked light goes out as emission, so it needs no light in the scene. Headlights still fall on the plain texture.

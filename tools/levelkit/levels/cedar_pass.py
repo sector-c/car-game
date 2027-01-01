@@ -17,8 +17,15 @@ SPEC = dict(
     mix=dict(conifer=3, broadleaf=2), plants=1.0,
     sun=(44, 125),                    # height and compass bearing, degrees
     checkpoints=[560, 1130],
+    # Ways off the stage, all closed: a field gate, a lane for the spectators, a track into the woods, a forestry path.
+    spurs=[
+        dict(kind="farm_gate", at=46, side="left"),
+        dict(kind="spectator_lane", at=728, side="left"),
+        dict(kind="track_entrance", at=796, side="right"),
+        dict(kind="service_path", at=1690, side="left", barrier="forcefield"),
+    ],
     palette=dict(
-        road=dict(Tarmac=(70, 69, 70), Gravel=(128, 114, 94)), shoulder=(140, 128, 104), earth=(112, 92, 64),
+        road=dict(Tarmac=(70, 69, 70), Gravel=(128, 114, 94), Dirt=(116, 94, 68)), shoulder=(140, 128, 104), earth=(112, 92, 64),
         grass=((52, 72, 28), (104, 122, 50)), rock=((96, 92, 84), (150, 142, 124)), concrete=(168, 164, 152), bark=(104, 82, 62), rail=(176, 180, 182),
         leaf=dict(conifer=((16, 38, 26), (76, 112, 58)), broadleaf=((26, 50, 18), (136, 164, 62)), bush=((26, 48, 20), (118, 146, 58)), tuft=((48, 66, 24), (152, 164, 84))),
         sky=(74, 130, 196), haze=(186, 208, 222), cloud=(250, 250, 250), clouds=.45, fog=.0016,

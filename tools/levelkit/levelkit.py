@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from route import STEP, Branch, Route, labels, outside, smooth, surface_height, zones
+import spurs
 from textures import noise
 
 ROW = 4.0            # metres between visible rows, twice as coarse as the driving surface
@@ -34,6 +35,7 @@ TILE = {"shoulder": 3.0, "gutter": 1.2, "grass": 4.0, "rock": 7.0, "wall": 4.5} 
 
 class Level:
     sides, tile = SIDES, TILE
+    open_kind, open_reach = "verge", 3                # the roadside beside a spur's mouth, and for how many samples each way
     along = 8.0                                        # metres of road in one picture
 
     def __init__(self, spec):
@@ -44,6 +46,7 @@ class Level:
         self.sun = np.array([math.cos(el)*math.sin(az), math.sin(el), -math.cos(el)*math.cos(az)])
         self.name, self.roads = "main", [self]
         self.routes = {"main": r}
+        self.spurs = spurs.plan(self)                     # side roads that open off this road and are closed
         for k, b in enumerate(spec.get("branches", [])):
             self.routes[b["name"]] = Branch(b, self.routes, self.seed + 60 + k)
             self.roads.append(self._view(b))
@@ -54,14 +57,18 @@ class Level:
             lv._profiles()
         self._together()
         self._terrain()
+        spurs.settle(self)
         self.night = spec.get("time", "day") == "night"
         for lv in self.roads:
             lv.night = self.night
             lv._lamps()
         self.heads = np.concatenate([lv.heads for lv in self.roads])
         self._plant()
+        if self.spurs:
+            spurs.clear(self)
+            self.heads = np.concatenate([lv.heads for lv in self.roads])
         self._canopy()
-        own = ("route", "name", "spec", "surface", "kind", "trees", "room", "prof", "slope", "stop", "cut", "gap", "fine", "smooth", "lamps", "_edge")
+        own = ("route", "name", "spec", "surface", "kind", "trees", "room", "prof", "slope", "stop", "cut", "gap", "fine", "smooth", "lamps", "_edge", "mouth", "spurs")
         for lv in self.roads[1:]:
             lv.__dict__.update({k: v for k, v in self.__dict__.items() if k not in own})
             lv.houses = []
@@ -70,7 +77,7 @@ class Level:
     def _view(self, b):
         """A branch as a level of its own, which shares the ground, the light and the plants with the main one."""
         lv = copy.copy(self)
-        lv.route, lv.name = self.routes[b["name"]], b["name"]
+        lv.route, lv.name, lv.spurs = self.routes[b["name"]], b["name"], []
         lv.spec = {**self.spec, "surface": "Dirt", "left": "verge", "right": "verge", "trees": .5,
                    **{k: [] for k in ("boards", "flags", "bales", "galleries", "villages", "church", "props", "checkpoints")}, **b}
         return lv
@@ -91,6 +98,10 @@ class Level:
                     if k < mine:
                         self.gap[side][on & np.isinf(self.gap[side])] = t
         near = self.cut["left"] | self.cut["right"]
+        self.mouth = spurs.mouths(self) if self.name == "main" else {k: np.zeros(r.n, bool) for k in ("left", "right")}
+        for side in self.cut:                             # a spur opens the roadside as another road would
+            self.cut[side] |= self.mouth[side]
+            near = near | self.mouth[side]
         self.fine = np.convolve(near, np.ones(9), "same") > 0         # rows stand closer together there
 
     def _roadsides(self):
@@ -101,7 +112,8 @@ class Level:
         if r.loop:                                        # the last sample is the first one again
             self.kind["left"][-1], self.kind["right"][-1] = self.kind["left"][0], self.kind["right"][0]
         for side, cut in self.cut.items():                # flat and open where roads meet
-            self.kind[side][np.convolve(cut, np.ones(2*int(16/STEP) + 1), "same") > 0] = "verge"
+            self.kind[side][np.convolve(cut & ~self.mouth[side], np.ones(2*int(16/STEP) + 1), "same") > 0] = "verge"
+            self.kind[side][np.convolve(self.mouth[side], np.ones(2*self.open_reach + 1), "same") > 0] = self.open_kind
         self.trees = {k: zones(spec.get("trees", .8) if not isinstance(spec.get("trees"), dict) else spec["trees"][k], r.s) for k in ("left", "right")}
 
     def _together(self):
@@ -160,6 +172,7 @@ class Level:
         ends = []
         for lv in self.roads:
             for side, cut in lv.cut.items():
+                cut = cut & ~lv.mouth[side]                # a spur's mouth is closed by the spur's own walls
                 k = np.flatnonzero(cut[1:] != cut[:-1])
                 ends += [(lv, side, int(i + 1 if cut[i] else i)) for i in k]             # the last sample that has a roadside
         at = np.array([lv._edge[side][i][[0, 2]] for lv, side, i in ends]).reshape(-1, 2)

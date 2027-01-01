@@ -22,6 +22,7 @@ from city import NIGHT as CITY_NIGHT
 from city import SIDES as CITY_SIDES
 from levelkit import CHUNK, ROW, SIDES, TILE, Level, Plant, grid_tris, nearest, normals, prototypes
 import shadow
+import spurs
 from city import marks
 from alpine import SIDES as ALPINE_SIDES
 from alpine import Alpine
@@ -59,6 +60,28 @@ def validate(spec):
             wrong.append(f"branch {b['name']!r}: a name of letters and digits, other than main")
     if spec.get("branches") and city:
         wrong.append("branches: city levels cannot have them yet")
+    for n, q in enumerate(spec.get("spurs", [])):
+        tag = f"spur {q.get('name', n)}"
+        if q.get("kind") not in spurs.KINDS:
+            wrong.append(f"{tag} kind: {q.get('kind')!r} is not one of {', '.join(spurs.KINDS)}")
+            continue
+        if (q["kind"] in spurs.CITY) != city:
+            wrong.append(f"{tag} kind: {q['kind']} is for {'city' if q['kind'] in spurs.CITY else 'country and alpine'} levels")
+        base = {**spurs.KINDS[q["kind"]], **q}
+        if base["barrier"] not in spurs.BARRIERS:
+            wrong.append(f"{tag} barrier: {base['barrier']!r} is not one of {', '.join(spurs.BARRIERS)}")
+        if base.get("side", "right") not in ("left", "right", "both"):
+            wrong.append(f"{tag} side: {base['side']!r} should be left, right or both")
+        if base["surface"] not in SURFACES:
+            wrong.append(f"{tag} surface: {base['surface']!r} is not one of {', '.join(SURFACES)}")
+        elif base["surface"].rstrip("2") not in spec["palette"]["road"]:
+            wrong.append(f"palette road: no colour for {base['surface']!r}, which {tag} needs")
+        if base["sides"] not in (("street", "deck") if city else ("verge",)):
+            wrong.append(f"{tag} sides: {base['sides']!r} should be {'street or deck' if city else 'verge'}")
+        if not 5 <= base["angle"] <= 175:
+            wrong.append(f"{tag} angle: {base['angle']} should be 5 to 175 degrees")
+        if "at" not in q:
+            wrong.append(f"{tag}: needs at, the distance along the road")
     if spec.get("layouts") and not spec.get("loop"):
         wrong.append("layouts: only circuits can have them yet")
     wrong += [f"layout {q['name']!r}: a name of letters and digits, other than full" for q in spec.get("layouts", []) if not q["name"].isalnum() or q["name"] == "full"]
@@ -119,6 +142,7 @@ def checks(lv):
         out += branch_checks(lv)
     if city:
         out += city_checks(lv)
+    out += spurs.checks(lv)
     step = np.abs(np.diff(r.grade))/STEP
     say(step.max() < .02, f"sharpest crest or dip bends {step.max()*100:.2f}% per metre, limit 2")
     return out
@@ -194,6 +218,13 @@ def materials(g, spec, seed):
     m["sign_right"] = g.material("sign_right", tx.chevron(True), rough=.6)
     m["lamp"] = g.material("glow_lamp", color=(1, .86, .62, 1))
     m["checker"] = g.material("checker", tx.checker(), rough=.7, double=True)
+    if spec.get("spurs"):
+        m["stripes"] = g.material("stripes", tx.stripes(), rough=.6)
+        m["no_entry"] = g.material("sign_no_entry", tx.no_entry(), rough=.6)
+        m["glow_warn"] = g.material("glow_warn", color=(1, .55, .12, 1), emissive=(1, .5, .1))
+        m["field"] = g.material("field", color=(.35, .9, 1, .35), alpha="BLEND", emissive=(.2, .7, 1), double=True)
+        if "shoulder" not in m:
+            m["shoulder"] = m["pave"]
     return m
 
 
@@ -314,7 +345,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
     hard = np.array([lv.surface[k].startswith(("Tarmac", "Wet", "Tunnel")) for k in i])
     for k in np.flatnonzero(hard[:-1] & hard[1:]):
         seg = i[k:k + 2]
-        lines = [(-1 + .30/half[k], .07), (1 - .30/half[k], .07)]
+        lines = [(u, .07) for u, side in ((-1 + .30/half[k], "left"), (1 - .30/half[k], "right")) if not (lv.mouth[side][seg[0]] and lv.mouth[side][seg[1]])]
         bend = abs(r.curv[seg[0]]) > 1/70
         if bend or (int(round(r.s[seg[0]]/ROW)) % 3 == 0):
             lines.append((0, .07))
@@ -640,6 +671,12 @@ def write_map(lv, notes, path):
         q = list(zip(*px(v.route.pos[:, [0, 2]])))
         d.line(q, fill=(20, 20, 20), width=int(v.route.width.mean()*k) + 5, joint="curve")
         d.line(q, fill=color.get(v.surface[0].rstrip("2"), (236, 236, 236)), width=max(3, int(v.route.width.mean()*k)), joint="curve")
+    for sp in getattr(lv, "spurs", []):
+        q = list(zip(*px(sp.c[sp.t >= 0])))
+        d.line(q, fill=(20, 20, 20), width=int(sp.w*k) + 4, joint="curve")
+        d.line(q, fill=(150, 150, 150), width=max(2, int(sp.w*k)), joint="curve")
+        A, B = sp.barrier_line()
+        d.line(list(zip(*px(np.array([A[[0, 2]], B[[0, 2]]])))), fill=(80, 230, 255) if sp.barrier == "forcefield" else (235, 60, 50), width=5)
     X, Y = px(r.pos[:, [0, 2]])
     pts = list(zip(X, Y))
     d.line(pts, fill=(20, 20, 20), width=int(r.width.mean()*k) + 6, joint="curve")
@@ -692,7 +729,7 @@ def main():
     lv.laps = [layout(lv, q) for q in spec.get("layouts", [])]
     for v in lv.roads[1:]:
         v.corners = v.route.corners()
-    spec["_surfaces"] = sorted({n for v in lv.roads for n in v.surface})
+    spec["_surfaces"] = sorted({n for v in lv.roads for n in v.surface} | {sp.surface for sp in lv.spurs})
     folder = os.path.join(o.out, spec["name"])
     os.makedirs(folder, exist_ok=True)
     write_map(lv, notes, os.path.join(folder, "map.png"))
@@ -779,6 +816,7 @@ def main():
         tris += len(T)
     if isinstance(lv, Alpine):
         tris += lv.mountains(g, seed + 200)
+    tris += spurs.build(lv, g, mats, lambda P: road_tint(lv, P), Bag)
     solid = sum(drive(v, g) for v in lv.roads)
     g.save(os.path.join(folder, "level.glb"))
     pg = Glb()
@@ -830,6 +868,8 @@ def main():
         route=np.round(np.column_stack([r.pos, r.heading, r.width])[::2], 3).ravel().tolist(), route_step=STEP*2,
         pace_notes=notes, planting=planting, props=props,
         surfaces=surfaces(lv.surface))
+    if lv.spurs:
+        data["spurs"] = [sp.summary() for sp in lv.spurs]
     if lv.laps:
         data["layouts"] = [dict(
             name=q.name, title=q.title, length=round(q.length, 1), start=12.0, finish=16.0, loop=True, checkpoints=q.checkpoints, surfaces=surfaces(q.surface),

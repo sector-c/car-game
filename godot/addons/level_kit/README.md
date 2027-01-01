@@ -16,6 +16,7 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 | `Layout`, `Layouts`, `Barriers` | Some levels have several ways round. Set `Layout` to one of `Layouts` before the level enters the tree, and everything above is about that road. Barriers close the other roads unless `Barriers` is off |
 | `PaceNotes` | Every corner's call, grade 1 (slowest) to 6, radius and gap from the one before |
 | `TreeDistance`, `PlantDistance` | Where modeled trees give way to flat ones, and where grass disappears |
+| `FieldLayer`, `HoldBack(car)` | Some side roads are closed by a wall of light that stops only the racers. It collides on `FieldLayer`, layer 6 unless set. The followed car is held back by itself. Call `HoldBack` for rivals, and leave traffic that should drive through alone |
 | `IsNight` | True for a level built after dark. Add `CarLights` under the car's `Body` for headlights |
 | `RoadReflections` | Tarmac, and wet pavements a little, reflect lamps, signs and cars at night |
 | `Wetness` | How wet the road looks at night, from 0, dry, to 1, just after rain. The grip stays the same |

@@ -46,6 +46,7 @@ Follow these unless the user asks for another style. Details are in `docs/hakone
 - Few wall and window textures serve all buildings. Outlines, billboards, shop signs and direction signs make the difference.
 - At night, windows and signs give off their own light. Lamp pools are painted onto the road.
 - Tunnels are orange by day and night, and so is the car inside them.
+- The road is never the only road. Something opens off it every 150 to 300 m, and never more than about 600 m apart: side streets, crossroads, car parks, ramps. Each is closed within a few metres, and the city carries on behind it. See "Openings off the road".
 
 **High mountains and event roads**
 
@@ -92,6 +93,27 @@ Country and alpine levels can have extra roads in `branches`, and a circuit can 
 - If the road it joins lies lower, give the branch `heights` near its ends, or the link gets too steep.
 - Keep checkpoints and surface changes about 50 m away from a junction.
 - Drive every layout: add `layout=NAME` to the Godot check. Take pictures at each junction from both directions.
+
+## Openings off the road
+
+A road with nothing opening off it reads as a test track. `spurs` adds side roads that leave the racing road and are closed a little way in. The README's "Openings off the road" lists the keys, and `docs/city/junctions.md` the measurements behind them. `lantern_bay.py` has the city kinds and `cedar_pass.py` the country ones.
+
+- **Space them like a real place.** In a city, one every 150 to 300 m on street stretches, in clusters: two or three within 35 m, or a crossroads, then 200 to 450 m with none. A ramp every 600 to 1300 m on an expressway. In the country nothing was measured. As a start, a gate, lane or track every 300 to 600 m, more near villages and where spectators would stand.
+- **Shape them like the originals.** Side streets meet the road at 55 to 90 degrees, 5 to 7 m wide one way or 11 to 12 m both ways. Ramps leave at 10 to 25 degrees, about half the road's width, and climb or fall 5 to 8%. An on-ramp comes in from behind at 15 to 50 degrees (`angle` 130 to 165).
+- **Close them where the player can see the barrier.** 8 to 30 m in for a street, 5 to 8 m for a gate or a car park, 50 to 80 m for a ramp. Past the barrier the road should go on, with buildings along it or a field beyond, so it looks like somewhere you could go.
+- **Pick the barrier for the game's style.** Real ones: `jersey` blocks for streets and ramps, `boom` for car parks and driveways, `fence` for roadworks, `cones`, and `tape`, `gate`, `bales` or `logs` on a rally stage. `forcefield` is the arcade choice, a wall of light that stops the racers and lets traffic through. Use one style through a level unless the user asks for a mix.
+- **Dress the mouth.** A shallow corner becomes a gore with hatching, a crash cushion and a chevron board by itself. Direction signs (`route_signs`) before a ramp, and a crossing near a crossroads, finish it.
+- **At night** every corner of a side street gets a lamp, and barriers carry amber lights. Look at the openings in the night pictures too: an unlit mouth is a hole in the wall of lights.
+- Keep mouths 25 m from the start and the finish, out of tunnels, and apart from each other. Street kinds need the road at ground level.
+- The city is built around them: buildings line each side street and close its end, and trees and lamps keep off it. Look at the map: a side street should show as a gap with buildings either side, not an empty lot.
+
+## Forks, later
+
+Some day a level should let the racer choose, as an expressway does when it splits: two lit boards, one road each way, and the race going on down either. Nothing in the game does this yet. The data is ready for it:
+
+- Every spur is in `level.json` under `spurs`, with its name, kind, side, barrier and line on the map. `Level.Spurs` reads them in Godot.
+- A drivable fork is a branch, not a spur. In country and alpine levels, `branches` and `layouts` already make roads that leave and rejoin. To open a spur, give it a `name`, move it to `branches` with `leave=("main", at)`, a `join` and `points` or a `radius`, and take out its barrier.
+- Still to build: branches in cities, a route that can end on either of two roads (not only a lap), the choice itself (a trigger before the fork, the boards over the road, and which way the racer went), and barriers that open or close by layout. Use our own sign style and invented road names.
 
 ## High mountains
 
@@ -167,9 +189,15 @@ Run the import again after every rebuild, or the pictures show the old models. O
 
 The `check` run must print `ok` with about 0 s off the road and every surface the level has. It takes a few seconds. Pictures take about 20 seconds without a graphics card, and need no `xvfb-run` on a computer with a screen. To play a level by hand, run the demo scene with `-- NAME`, such as `-- lantern_bay_night`. Add `car=NAME` for a car from `godot/cars/`, `wet` for a road after rain, `plain` to compare without the effects, `at=20,640` to choose where pictures are taken and `close` for pictures beside the car.
 
+If the level has `spurs`, drive into each of them:
+
+    godot --headless --fixed-fps 60 --disable-render-loop res://tests/spur_check.tscn -- NAME
+
+It must print `ok` for every spur: the racer stops before the barrier, and where the barrier is a `forcefield`, a car that is not held back drives on through. Take pictures of each mouth from the racing road, with `look=45` or `look=-45`.
+
 To race the finished level against three rivals, play `res://demo/race_demo.tscn -- NAME`. With `-- NAME check` the computer drives all four cars and the run must print `ok` for each.
 
-In a cloud session without Godot: download the mono build from the `godotengine/godot-builds` releases on GitHub. If Microsoft's download site is blocked, the conda-forge packages `dotnet-sdk` and `dotnet-runtime` hold the same SDK. Set `DOTNET_ROOT` to their `lib/dotnet` folder and `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
+In a cloud session without Godot: download the mono build from the `godotengine/godot-builds` releases on GitHub. If Microsoft's download site is blocked, the conda-forge packages `dotnet-sdk` and `dotnet-runtime` hold the same SDK. Set `DOTNET_ROOT` to their `lib/dotnet` folder and `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`. Their newest list may offer only a newer SDK. That builds the game too, as long as `dotnet-runtime` 10 is unpacked beside it. A `.conda` file is a zip holding `.tar.zst` archives.
 
 ## When a check fails
 
@@ -196,11 +224,13 @@ Put them beside a picture of the style you are after. Differences are easier to 
 - Country: tufts as tall as the car's doors. Make them smaller and plant more.
 - Mountains that look like pale noise. Darken the rock, and keep snow off steep faces.
 - At night, a road you can't read beyond the headlights. Add lamps at the next corner or raise `moon`.
+- A road that runs on and on with nothing opening off it. Add `spurs`.
+- A side street that looks like an empty lot. Its buildings couldn't fit: move it away from the next corner or shorten it.
 - A view with nothing in it. Place a landmark with `props`: a GLB of a hut, bridge, tower or parked car.
 
 ## Limits
 
-- Roads can fork and rejoin, but not cross. No crossroads or overpasses, no forks or circuits in cities, and `layouts` only on a circuit. Tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
+- Roads can fork and rejoin, but not cross. No drivable crossroads or overpasses, no drivable forks or circuits in cities, and `layouts` only on a circuit. Side roads that are closed (`spurs`) work everywhere. Tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
 - No water, traffic, trams or people yet.
 - Landmarks are models you make or the user supplies.
 

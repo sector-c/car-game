@@ -119,13 +119,48 @@ Where roads meet, the roadsides turn to `verge` by themselves, and a bare wedge 
 
 Red and white barriers close every road that a layout leaves out. `--check` floods each junction in each layout, and fails if the walls and barriers let a car out or stand in its way.
 
+## Openings off the road
+
+A road with nothing opening off it looks like a test track. `spurs` adds side roads that leave the racing road and are closed a little way in: a street, a car park, a ramp, a field gate. The car can turn into the mouth and meets a barrier. Past the barrier the road goes on for show. [docs/city/junctions.md](../../docs/city/junctions.md) has the measurements behind the defaults. `levels/lantern_bay.py` and `levels/cedar_pass.py` have some of each.
+
+    spurs=[dict(kind="side_street", at=62, side="left", barrier="forcefield"), dict(kind="crossroads", at=228)]
+
+| Kind | Where | Width, angle, length, barrier at | Barrier | Sides |
+|---|---|---|---|---|
+| `side_street` | city | 7 m, 90 degrees, 70 m, 12 m | `jersey` | kerb and pavement, buildings along it and across its end |
+| `crossroads` | city | 8 m each side, 90, 70, 12 | `jersey` | the same on both sides of the road |
+| `driveway` | city | 4 m, 90, 16, 5 | `boom` | kerb and pavement |
+| `parking` | city | 6.5 m, 90, 30, 8 | `boom`, with a booth | kerb and pavement |
+| `off_ramp`, `on_ramp` | city | 7.5 m, 12 or 168 degrees, 160 m, 60 m | `jersey` | parapets, a deck on piers, a gore with a crash cushion |
+| `service_path` | country | 3.6 m, 75, 45, 5 | `tape` | verge |
+| `farm_gate` | country | 4.2 m, 90, 24, 7 | `gate` | verge |
+| `track_entrance` | country | 5 m, 70, 40, 7 | `bales` | verge |
+| `spectator_lane` | country | 3 m, 90, 30, 4 | `tape` | verge |
+
+| Key | Meaning |
+|---|---|
+| `kind` | One of the above. City kinds only in a city, the others only in the country or the mountains |
+| `at`, `side` | Metres along the road, and `left`, `right` or `both`. A crossroads is both unless set |
+| `angle` | Degrees from the driving direction: 90 is square, less leaves forward, more comes in from behind |
+| `width`, `length`, `bend` | Metres, and degrees it turns over its length, right positive |
+| `block` | Metres in from the road's edge where the barrier stands. Left out, it stands just clear of the corners |
+| `barrier` | `jersey` (red and white blocks with a no-entry sign), `boom` (a gate arm), `fence` (a site fence), `cones`, `tape`, `gate` (a wooden field gate), `bales`, `logs`, or `forcefield` |
+| `rise` | Metres it climbs (or falls, below 0) over its length. For ramps |
+| `corner` | Radius of the kerb where it meets the road. A corner under 50 degrees gets a gore instead |
+| `surface`, `sides`, `lines` | What it is made of, `street`, `deck` or `verge` sides, and whether it gets a stop line and a centre line |
+| `name` | Letters and digits. It names the spur in `level.json`, and later a road of its own |
+
+`forcefield` is the arcade barrier: a wall of light that stops the racers and lets other traffic through. It is built as `field_N`, which Godot draws with a shader of its own, and `stopfield_N`, which Godot puts on `FieldLayer`. Everything else a spur has is an ordinary `stop_` wall.
+
+Keep a spur's mouth away from the start, the finish, tunnels and other mouths, and street kinds on a street at ground level. `--check` fails if one breaks these rules, runs into another stretch of road, or if a car could get past a barrier. Each spur goes into `level.json` under `spurs`, with its line on the map, so that a later version can turn it into a real fork.
+
 ## More keys
 
 Optional: `seed`, `heading`, `easing` (metres to ease into a corner), `camber`, `bumps`, `hills` and `rolling` (strength of the slopes and of the far hills), `margin`, `run_out` (road after the finish, 60) and `verge_surface` (what the roadside drives like, `Dirt`).
 
 ## What comes out
 
-- `level.glb`: `road_*`, `side_*` and `overlay_*` per 128 m of road, `land_*` tiles for the hills, `town_*` and `roof_*` in a city, and hidden `drive_SURFACE_*` and `stop_*` meshes for the physics.
+- `level.glb`: `road_*`, `side_*` and `overlay_*` per 128 m of road, and `*_spur_N` and `field_N` for each spur, `land_*` tiles for the hills, `town_*` and `roof_*` in a city, and hidden `drive_SURFACE_*` and `stop_*` meshes for the physics.
 - `plants.glb` and the planting list in `level.json`: about 20 small models placed thousands of times.
 - `level.json`: route, checkpoints, surfaces and co-driver calls, for the whole road and for each layout. Meshes that only some layouts show are called `only_NAME+NAME_*`.
 - `sky.jpg` and `map.png`.
