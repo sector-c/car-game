@@ -56,6 +56,17 @@ public sealed class HandlingModel
 
     public static float FromRadians(float radians) => radians * (65536 / MathF.Tau);
 
+    /// <summary>Skips the handling and just goes that way at that speed, for a car on rails. Radians and m/s.</summary>
+    public void Follow(float heading, float body, float speed)
+    {
+        float was = Heading, share = speed / (KmhToMs * Car.TopSpeed) * 4;
+        (Heading, Speed, Power) = (FromRadians(heading), speed, 1);
+        Turn = Heading - was;
+        Slide = VisibleSlide = FromRadians(body - heading);
+        Gear = Math.Clamp(1 + (int)share, 1, 4);
+        Rpm = 4500 + 4000 * (share % 1);
+    }
+
     public void Step(in HandlingInput input)
     {
         float steer = Math.Clamp(input.Steer, -1, 1);

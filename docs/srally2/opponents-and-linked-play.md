@@ -21,6 +21,19 @@ speed  = min(speed + accel, top * corner)
 - Two things can still disturb a rival: a collision pushes it sideways or forward while it is ahead of the player ([details](handling.md#hits-between-cars)), and within 19 road sections ahead of the player a rival directly behind a slower rival drops to 1 km/h below it (0x33380).
 - Difficulty changes the time allowance table (0xE58C8 normal length, 0xE5B48 long). No use of it was found in the rival code. (code)
 
+## How a rival steers
+
+Rivals do not use the player's handling model. They move along the waypoints like a train, and only look like they drive. All of this section is **code**, from 0x3298C to 0x33CC0.
+
+- **One line for everyone.** Each tick a rival finds its nearest waypoint `i`, looking up to 10 ahead. Its direction of travel turns 1/12 of the remaining angle towards waypoint `i+1`. Nothing moves it sideways except a hit, and nothing in the routine looks for a way around another car.
+- **No braking before a bend.** Speed drops to the corner factor once the rival is there.
+- **The slide is only drawn.** The body has its own direction. It turns 1/16 of the remaining angle per tick towards waypoint `i + 1 + trunc((corner - 0.4) * 7)`, so 1 to 5 waypoints ahead, and the car points into a bend early. The front wheels are drawn turned back by the difference.
+- **Queueing** (0x33380): within 19 sections ahead of the player, a rival one section behind a slower one drops to 1 km/h below it.
+- **Hits** only push a rival while it is within those 19 sections ahead of the player.
+- A rival more than 100 m from its nearest waypoint is switched off.
+
+[ArcadeDriver.cs](../../godot/addons/racing/ArcadeDriver.cs) is a Godot driver with these rules.
+
 ## First place is not on the road until the last stage
 
 A championship starts at position 16 of 16. At each stage 0x3FF38 places at most this many rivals ahead:

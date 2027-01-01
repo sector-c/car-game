@@ -50,6 +50,12 @@ public partial class SlideCar : CharacterBody3D
     public bool IsHandbrakeOn => Handbrake;
     public bool IsAirborne { get; private set; }
 
+    /// <summary>
+    /// Set this every tick to move the car without the handling model, as if on rails: the direction of travel and the
+    /// direction the body points, in radians and positive to the right, and the speed in m/s. Springs, walls and hits still work.
+    /// </summary>
+    public (float Heading, float Body, float Speed)? Rails { get; set; }
+
     /// <summary>How far another car reaches into this one, pointing away from it. Null if none does.</summary>
     public Vector3? Contact { get; internal set; }
 
@@ -123,6 +129,7 @@ public partial class SlideCar : CharacterBody3D
         };
         _rise = _pitch = _roll = _pitchRate = _rollRate = _wallPush = 0;
         _shove = Vector3.Zero;
+        Rails = null;
         Contact = null;
         IsAirborne = false;
         Array.Fill(_travel, RestTravel);
@@ -151,7 +158,8 @@ public partial class SlideCar : CharacterBody3D
         _shove *= Tuning.HitFade;
         if (Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
         UpdateBody();
-        Model.Step(new HandlingInput
+        if (Rails is { } rails) Model.Follow(rails.Heading, rails.Body, rails.Speed);
+        else Model.Step(new HandlingInput
         {
             Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, ManualGear = ManualGear,
             FrontLeft = _surface[0], FrontRight = _surface[1],

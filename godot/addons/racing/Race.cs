@@ -66,12 +66,30 @@ public partial class Race : Node
         return Add(new Entrant { Name = name, Car = car, Driver = driver, IsPlayer = true });
     }
 
+    /// <summary>A rival that drives like you do: it races for the best line, and overtakes.</summary>
     public Entrant AddRival(string name, SlideCar car, RivalPace pace)
     {
-        // Rivals take hits as in the arcade game: pushed harder for a shorter time, and without losing speed.
+        ArcadeHits(car);
+        return Add(Automatic(name, car, pace, false));
+    }
+
+    /// <summary>
+    /// A rival as in Sega Rally 2. It waits down the road instead of on the grid, and it is a moving obstacle: you
+    /// pass it, but it never reacts to you.
+    /// </summary>
+    public Entrant AddRival(string name, SlideCar car, ArcadePace pace)
+    {
+        ArcadeHits(car);
+        var entrant = new Entrant { Name = name, Car = car, Driver = null! };
+        entrant.Driver = new ArcadeDriver { Line = Line, Pace = pace, Field = _entrants, Self = entrant };
+        return Add(entrant, pace.HeadStart);
+    }
+
+    /// <summary>Rivals take hits as in the arcade game: pushed harder for a shorter time, and without losing speed.</summary>
+    private static void ArcadeHits(SlideCar car)
+    {
         car.Tuning = (CarTuning)car.Tuning.Duplicate();
         (car.Tuning.HitPush, car.Tuning.HitFade, car.Tuning.CarLoss) = (0.2f, 0.4f, 0);
-        return Add(Automatic(name, car, pace, false));
     }
 
     /// <summary>A player's car that the computer drives, for tests and demonstrations.</summary>
@@ -98,7 +116,7 @@ public partial class Race : Node
             break;
         }
         entrant.Rescues++;
-        (entrant.Driver as RivalDriver)?.Reset();
+        (entrant.Driver as ComputerDriver)?.Reset();
     }
 
     private Entrant Automatic(string name, SlideCar car, RivalPace pace, bool player)
@@ -108,13 +126,14 @@ public partial class Race : Node
         return entrant;
     }
 
-    private Entrant Add(Entrant entrant)
+    private Entrant Add(Entrant entrant, float headStart = 0)
     {
-        int place = _entrants.Count;
+        int place = _entrants.Count(e => e.Driver is not ArcadeDriver);
         _entrants.Add(entrant);
-        entrant.Position = place + 1;
+        entrant.Position = _entrants.Count;
         float front = Level.DistanceAlong(Level.Start.Origin) + 1;
-        Put(entrant, Math.Max(front - place * GridGap, 2.2f), Level.WidthAt(front) * (place % 2 == 0 ? -0.24f : 0.24f));
+        if (headStart > 0) Put(entrant, front + headStart, Line.Offset(front + headStart));
+        else Put(entrant, Math.Max(front - place * GridGap, 2.2f), Level.WidthAt(front) * (place % 2 == 0 ? -0.24f : 0.24f));
         entrant.Driver.ProcessMode = ProcessModeEnum.Disabled;
         if (entrant.Driver.GetParent() == null) entrant.Car.AddChild(entrant.Driver);
         entrant.Car.Brake = 1;
@@ -169,7 +188,7 @@ public partial class Race : Node
             return;
         }
         bool lost = Math.Abs(road.Origin.Y - at.Y) > 5 || Math.Abs(e.Side) > Level.WidthAt(e.Distance) / 2 + 8;
-        e.Stopped = e.Car.SpeedMs < 1 && Time > 3 && e.Driver is RivalDriver { ProcessMode: not ProcessModeEnum.Disabled } ? e.Stopped + delta : 0;
+        e.Stopped = e.Car.SpeedMs < 1 && Time > 3 && e.Driver is ComputerDriver { ProcessMode: not ProcessModeEnum.Disabled } ? e.Stopped + delta : 0;
         if (lost || e.Stopped > 2) Rescue(e);
     }
 
@@ -178,7 +197,7 @@ public partial class Race : Node
     {
         int before = _entrants.Count(x => x != e && x.Time != null);
         float last = Level.Length - 9, side = before % 2 == 0 ? -1.9f : 1.9f;
-        if (e.Driver is not RivalDriver driver)
+        if (e.Driver is not ComputerDriver driver)
         {
             e.Driver.QueueFree();
             driver = new RivalDriver { Line = Line, Pace = new RivalPace(200, 0.9f, 12, 0), Field = _entrants, Self = e };
