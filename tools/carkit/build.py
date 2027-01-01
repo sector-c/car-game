@@ -14,6 +14,7 @@ import math
 from collections import defaultdict
 import os
 import sys
+from pathlib import Path
 
 import bpy
 import numpy as np
@@ -403,6 +404,20 @@ def color(text):
     return c
 
 
+def resolve_source(source):
+    """Keep legacy build command paths working without duplicate car specs."""
+    source = Path(source)
+    if source.is_file():
+        return source
+    here = Path(__file__).resolve().parent
+    catalog = json.loads((here / "vehicle-identities.json").read_text())
+    for key, item in catalog.items():
+        legacy = here / item["legacySourceFile"]
+        if source.resolve() == legacy.resolve() or (source.suffix == "" and str(source) == key):
+            return here / item["sourceFile"]
+    return source
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("car")
@@ -414,7 +429,7 @@ def main():
                     help="no livery graphics or lettering, in COLOR or the car's base color, for traffic cars")
     ap.add_argument("--paint", choices=paintlut.TYPES, help="the paint finish, in place of SPEC['paint']")
     a = ap.parse_args()
-    mod = importlib.util.spec_from_file_location("car", a.car)
+    mod = importlib.util.spec_from_file_location("car", resolve_source(a.car))
     car = importlib.util.module_from_spec(mod)
     mod.loader.exec_module(car)
     spec = car.SPEC

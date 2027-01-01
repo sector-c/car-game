@@ -2,7 +2,7 @@
 
 SPEC = {
     "name": "170F Evo. 3",
-    "maker": "Moorlin-Boyd", "model_key": "dachs", "asset_stem": "dachs", "display_name": "Moorlin-Boyd 170F Evo. 3",
+    "maker": "Moorlin-Boyd", "model_key": "dachs", "asset_stem": "moorlin-boyd_170f_evo_3", "display_name": "Moorlin-Boyd 170F Evo. 3",
     "length": (-2.37, 2.06), "width": 1.78, "height": 1.40,
     "axles": (1.31, -1.31), "track": 1.51, "wheel_radius": .32, "wheel_width": .25, "rim_radius": .235,
     "arch_radius": .385, "flare": .035, "flare_width": .10, "arch_lip": {"width": .11, "out": .042},

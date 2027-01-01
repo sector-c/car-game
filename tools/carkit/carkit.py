@@ -1,7 +1,7 @@
 """Build a low-poly rally car the way Sega Rally 2 did, from a small Python spec.
 
     pip install bpy numpy pillow
-    python3 tools/carkit/build.py tools/carkit/cars/kestrel.py out/
+    python3 tools/carkit/build.py tools/carkit/cars/oso_motor_co_jammer_xt.py out/
 
 Coordinates while modeling: metres, X right, Y up, Z forward, ground at Y = 0 and Z = 0
 halfway between the axles. The GLB is written in glTF's own convention (Y up, front +Z).

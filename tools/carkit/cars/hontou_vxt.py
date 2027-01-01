@@ -2,7 +2,7 @@
 
 SPEC = {
     "name": "VXT",
-    "maker": "Hontou", "model_key": "suzaku", "asset_stem": "suzaku", "display_name": "Hontou VXT",
+    "maker": "Hontou", "model_key": "suzaku", "asset_stem": "hontou_vxt", "display_name": "Hontou VXT",
     "length": (-2.16, 2.10), "width": 1.84, "height": 1.19,
     "axles": (1.25, -1.28), "track": 1.56, "wheel_radius": .315, "wheel_width": .25, "rim_radius": .23,
     "arch_radius": .38, "flare": .022, "flare_width": .17, "arch_lip": {"width": .05, "out": .020},

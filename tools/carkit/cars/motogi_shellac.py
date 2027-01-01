@@ -3,7 +3,7 @@ import math
 
 SPEC = {
     "name": "Shellac",
-    "maker": "Motogi", "model_key": "hibari", "asset_stem": "hibari", "display_name": "Motogi Shellac",
+    "maker": "Motogi", "model_key": "hibari", "asset_stem": "motogi_shellac", "display_name": "Motogi Shellac",
     "length": (-2.08, 1.96), "width": 1.72, "height": 1.31,
     "axles": (1.215, -1.215), "track": 1.47, "wheel_radius": .30, "wheel_width": .24, "rim_radius": .19,
     "arch_radius": .365, "flare": .040, "flare_width": .13, "arch_lip": {"width": .065, "out": .028},

@@ -40,17 +40,17 @@ Set a maker's name in capitals on the livery when appropriate; use the exact own
 
 | Car | Maker | Spec | Kind of car | Size reference |
 |---|---|---|---|---|
-| Arratio | Fuslio | `cars/falcata.py` | 1970s mid-engined wedge | Lamborghini Countach LP400 |
-| Tabi | Motogi | `cars/tabi.py` | flat-nosed service van | Toyota HiAce KDH201V |
-| VXT | Hontou | `cars/suzaku.py` | 1990s mid-engined coupe | Honda NSX NA1 |
-| Sorako R33 | Ichini | `cars/hakuba.py` | early 1980s turbo coupe | Nissan Skyline R30 |
-| Bullit | Confidential | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
-| 170F Evo. 3 | Moorlin-Boyd | `cars/dachs.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
-| Bubbli | Okombi | `cars/bubbi.py` | round two-door hatch | Volkswagen New Beetle 2.0 |
-| Coyote | Confidential | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
-| Shellac | Motogi | `cars/hibari.py` | early 1970s hardtop coupe | Toyota Celica 1600GT (TA22) |
-| Jammer XT | Oso Motor Co. | `cars/kestrel.py` | front-engined AWD rally hatch | Ford Escort WRC (Sega Rally 2) |
-| Latudis | Laconica | `cars/vantir.py` | mid-engined rally wedge | Lancia Stratos HF (Sega Rally 2) |
+| Arratio | Fuslio | `cars/fuslio_arratio.py` | 1970s mid-engined wedge | Lamborghini Countach LP400 |
+| Tabi | Motogi | `cars/motogi_tabi.py` | flat-nosed service van | Toyota HiAce KDH201V |
+| VXT | Hontou | `cars/hontou_vxt.py` | 1990s mid-engined coupe | Honda NSX NA1 |
+| Sorako R33 | Ichini | `cars/ichini_sorako_r33.py` | early 1980s turbo coupe | Nissan Skyline R30 |
+| Bullit | Confidential | `cars/confidential_bullit.py` | late 1960s pony car | Chevrolet Camaro Z28 |
+| 170F Evo. 3 | Moorlin-Boyd | `cars/moorlin-boyd_170f_evo_3.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
+| Bubbli | Okombi | `cars/okombi_bubbli.py` | round two-door hatch | Volkswagen New Beetle 2.0 |
+| Coyote | Confidential | `cars/confidential_coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
+| Shellac | Motogi | `cars/motogi_shellac.py` | early 1970s hardtop coupe | Toyota Celica 1600GT (TA22) |
+| Jammer XT | Oso Motor Co. | `cars/oso_motor_co_jammer_xt.py` | front-engined AWD rally hatch | Ford Escort WRC (Sega Rally 2) |
+| Latudis | Laconica | `cars/laconica_latudis.py` | mid-engined rally wedge | Lancia Stratos HF (Sega Rally 2) |
 
 The names in this table are the owner-approved names; source filenames and asset identifiers remain stable. Only overall size, axle positions and stance come from the reference cars. The bodies, lamps, windows and liveries are our own.
 

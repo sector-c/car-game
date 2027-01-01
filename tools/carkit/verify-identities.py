@@ -10,11 +10,15 @@ assert roster_path.exists()==native_path.exists(), 'Both handling rosters must e
 roster=json.loads(roster_path.read_text().removeprefix('export const roster = ').rstrip().removesuffix(';')) if roster_path.exists() else None
 native=native_path.read_text() if native_path.exists() else None
 if roster is not None: assert set(catalog)==set(roster)
+assert len({item['assetStem'] for item in catalog.values()}) == len(catalog)
+assert {p.name for p in (here/'cars').glob('*.py')} == {Path(item['sourceFile']).name for item in catalog.values()}
 for key,item in catalog.items():
-    m=importlib.util.spec_from_file_location('car_'+key,here/'cars'/f'{key}.py')
+    m=importlib.util.spec_from_file_location('car_'+key,here/item['sourceFile'])
     car=importlib.util.module_from_spec(m);m.loader.exec_module(car)
     s=car.SPEC
     assert s['model_key']==key
+    assert s['asset_stem']==item['assetStem']==Path(item['sourceFile']).stem
+    assert not (here/item['legacySourceFile']).exists()
     assert (s['maker'],s['name'],s['display_name'])==(item['manufacturer'],item['model'],item['displayName'])
     assert s['display_name']==s['maker']+' '+s['name']
     if roster is not None:

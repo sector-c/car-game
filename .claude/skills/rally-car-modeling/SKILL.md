@@ -13,7 +13,7 @@ The tools are in `sector-c/car-game` on `main`, under `tools/carkit`, and the Go
 
     pip install bpy numpy pillow      # bpy is Blender as a Python module and needs a matching Python version
     cd tools/carkit
-    python3 build.py cars/kestrel.py /tmp/out            # preview, about 20 s
+    python3 build.py cars/oso_motor_co_jammer_xt.py /tmp/out            # preview, about 20 s
     python3 build.py cars/mine.py /tmp/out --no-render   # checks only, about 6 s
     python3 build.py cars/mine.py /tmp/out --plain       # no livery, for traffic
     python3 build.py cars/mine.py /tmp/out --paint pearl # another paint finish than SPEC["paint"]
@@ -75,7 +75,7 @@ The tables are generated from our own numbers in `paintlut.py`. Never copy, conv
 ## Workflow
 
 1. **Brief.** Settle the class (hatch, saloon, wedge, truck), era, drivetrain layout and mood. If the user gave none, choose and say so. If they gave reference pictures, read side proportions in wheel diameters: wheelbase, overhangs, belt height, roof height, screen angles. Then name the two or three shapes that make the car recognisable, such as three arcs or a wedge nose, and get those right before anything else.
-2. **Copy the nearest spec.** `cars/kestrel.py` for an upright front-engined car, `cars/vantir.py` for a low car with a rear deck, `cars/bubbi.py` for a round one with separate wings.
+2. **Copy the nearest spec.** `cars/oso_motor_co_jammer_xt.py` for an upright front-engined car, `cars/laconica_latudis.py` for a low car with a rear deck, `cars/okombi_bubbli.py` for a round one with separate wings.
 3. **Block in** `length`, `width`, `height`, `axles`, wheels and the belt line. Look only at the side view until the stance is right.
 4. **Shape** the feature lines, then nose and tail, then the cabin.
 5. **Check and look.** Run the build, open `NAME_sheet.png`, and compare every view with the brief. The checks catch holes, floating parts, budgets and too few crisp edges, not ugliness. Expect three to six rounds.

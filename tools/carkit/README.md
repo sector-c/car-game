@@ -3,19 +3,19 @@
 Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirrored body skin around real holes for the glass, five flat livery projections, separate wheels on anchors and four detail levels. One Python file per car goes in, a GLB comes out.
 
     pip install bpy numpy pillow
-    python3 build.py cars/kestrel.py out/           # about 20 seconds, --no-render takes 3
-    python3 build.py cars/kestrel.py out/ --final   # cleaner preview, about a minute
-    python3 build.py cars/kestrel.py out/ --plain '#2f5d8a'   # the same car with no livery, for traffic
-    python3 build.py cars/kestrel.py out/ --paint metallic    # another paint finish than the car's own
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/           # about 20 seconds, --no-render takes 3
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --final   # cleaner preview, about a minute
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --plain '#2f5d8a'   # the same car with no livery, for traffic
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --paint metallic    # another paint finish than the car's own
 
 | File | Purpose |
 |---|---|
-| `cars/kestrel.py`, `cars/vantir.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
-| `cars/falcata.py`, `cars/tabi.py`, `cars/suzaku.py`, `cars/hakuba.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
-| `cars/pronghorn.py`, `cars/dachs.py` | A late 60s pony car and a square 80s saloon |
-| `cars/bubbi.py` | A domed two-door with big separate fenders and one round lamp on each |
-| `cars/coyote.py` | A long-nosed 60s sports coupe with side pipes |
-| `cars/hibari.py` | A small early 70s hardtop coupe with four lamps and bolt-on arches |
+| `cars/oso_motor_co_jammer_xt.py`, `cars/laconica_latudis.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
+| `cars/fuslio_arratio.py`, `cars/motogi_tabi.py`, `cars/hontou_vxt.py`, `cars/ichini_sorako_r33.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
+| `cars/confidential_bullit.py`, `cars/moorlin-boyd_170f_evo_3.py` | A late 60s pony car and a square 80s saloon |
+| `cars/okombi_bubbli.py` | A domed two-door with big separate fenders and one round lamp on each |
+| `cars/confidential_coyote.py` | A long-nosed 60s sports coupe with side pipes |
+| `cars/motogi_shellac.py` | A small early 70s hardtop coupe with four lamps and bolt-on arches |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
 | `crew.py` | The driver and co-driver, built as separate models |
 | `paint.py` | Livery painter that works in metres |
@@ -29,7 +29,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 
 `crease` on a feature line, `bumper` and `arch_lip` in the spec give crisp edges. `Mesh.patch` lays shaped lamps on the skin. `Painter.lens`, `badge`, `grille` and the automatic window trim carry the small detail. An optional `stickers(p)` in the car file paints after the trim.
 
-`fender` in the spec puts a separate round wing over each wheel, as on a 1940s shape: `x` is its outer face, `inner` where it ends inside the body, `up` its height above the wheel centre, and `nose` and `tail` how far it reaches towards the end of the car and towards the door. `screen_arc` in the `cabin` curves the windscreen and the tail window outward, so the cabin reads as a dome. `cars/bubbi.py` uses both.
+`fender` in the spec puts a separate round wing over each wheel, as on a 1940s shape: `x` is its outer face, `inner` where it ends inside the body, `up` its height above the wheel centre, and `nose` and `tail` how far it reaches towards the end of the car and towards the door. `screen_arc` in the `cabin` curves the windscreen and the tail window outward, so the cabin reads as a dome. `cars/okombi_bubbli.py` uses both.
 
 ## Nothing floats
 
@@ -39,8 +39,8 @@ Every added part has to reach into the body or into another part that does. `bui
 
 `--plain` builds any car with no livery: one body color, no stickers, no lettering, and blank tyre walls. What makes it read as a real car stays: panel gaps, vents, grilles, lamps and lenses, the window trim and the near-black surrounds and bumpers. Give a color as `#rrggbb` or `r,g,b`, or leave it out to use the color of the car's first `fill()`. The wing and other `accent` parts take the body color too. The files end in `_plain`, so a plain build and the full livery can share one output folder.
 
-    python3 build.py cars/vantir.py out/ --plain            # the Vantir in its cream base
-    python3 build.py cars/vantir.py out/ --plain 160,30,28  # a red one
+    python3 build.py cars/laconica_latudis.py out/ --plain            # the Vantir in its cream base
+    python3 build.py cars/laconica_latudis.py out/ --plain 160,30,28  # a red one
 
 The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
 
@@ -122,4 +122,4 @@ Nothing in this folder contains game data. The paint tables are generated from o
 
 ## Model identifiers and display names
 
-The owner-approved manufacturer/model catalog is [vehicle-identities.json](vehicle-identities.json). Car source names, internal keys, asset stems and wheel/model links remain stable for compatibility; the visible model name, full display name, exported root and livery lettering use the new identity. The previous name is listed for migration. Run `python tools/carkit/verify-identities.py` from the repository root to check all model identities and any installed handling rosters.
+The owner-approved manufacturer/model catalog is [vehicle-identities.json](vehicle-identities.json). The catalog records the canonical source filename and generated asset stem alongside the previous source/asset names and stable model keys. Sources and newly generated assets use full manufacturer/model filenames. Old build commands are resolved through the legacy source alias; existing model keys and wheel links stay unchanged. Run `python tools/carkit/verify-identities.py` from the repository root to check all model identities and any installed handling rosters.
