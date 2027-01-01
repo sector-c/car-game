@@ -55,7 +55,7 @@ def extras(m, lv):
         m.box("body", "black", (0, .275, 1.98), (.68, .295, 2.34), taper=(.97, 1))
         for k in range(3):                                                                              # slats on the quarter window
             m.box("body", "black", (.655, 1.045 + .05*k, -1.07 + .05*k), (.725 - .022*k, 1.06 + .05*k, -.68))
-        m.box("body", "tyre", (.66, .06, .86), (.90, .25, .88)); m.box("body", "tyre", (.66, .06, -1.89), (.90, .27, -1.87))
+        m.mudflaps(SPEC)
         for s in (.50,):
             m.tube("body", "metal", (s, .30, -2.08), (s, .30, -2.38), .045, 8); m.disc("body", "black", (s, .30, -2.381), .036, (0, 0, -1), 8)
 

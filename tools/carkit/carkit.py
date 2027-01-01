@@ -166,6 +166,50 @@ class Mesh:
             (cx + (x - cx)*taper[0] + shift[0], y1, cz + (z - cz)*taper[1] + shift[1]) for x, z in base]
         self.solid(part, sheet, pts, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mirror)
 
+    def under(self, x, z, parts=("body",)):
+        """Height of the lowest body point above the road at (x, z), or None where there is no body."""
+        best = None
+        for part, sheet, q in self.faces:
+            if part not in parts or sheet == "tyre":
+                continue
+            for k in range(1, len(q) - 1):
+                a, b, c = q[0], q[k], q[k+1]
+                d = (b[0]-a[0])*(c[2]-a[2]) - (c[0]-a[0])*(b[2]-a[2])
+                if abs(d) < 1e-9:
+                    continue
+                u = ((x-a[0])*(c[2]-a[2]) - (c[0]-a[0])*(z-a[2]))/d
+                v = ((b[0]-a[0])*(z-a[2]) - (x-a[0])*(b[2]-a[2]))/d
+                if u >= -1e-6 and v >= -1e-6 and u + v <= 1 + 1e-6:
+                    y = a[1] + u*(b[1]-a[1]) + v*(c[1]-a[1])
+                    best = y if best is None else min(best, y)
+        return best
+
+    def mudflaps(self, spec, bottom=.06, reach=.10):
+        """A flap behind each wheel, hung from the body. Its top edge follows the floor and the flank and ends inside them.
+
+        bottom is the height off the road. reach is how far the flap may climb the flank to cover the outer part of the tyre.
+        """
+        half, wide = spec["track"]/2, spec["wheel_width"]/2
+        for axle in spec["axles"]:
+            z = axle - spec["arch_radius"] - .025          # just behind the wheel opening
+            floor = self.under(half - wide, z)
+            x0, x1 = half - wide, half + wide
+            while x1 > x0 + .05:                           # no wider than the body it hangs from
+                y = self.under(x1, z)
+                if y is not None and y < floor + reach:
+                    break
+                x1 -= .005
+            xs = [x0 + (x1 - x0)*k/3 for k in range(4)]
+            top = [(x, self.under(x, z) + .012, z) for x in xs]
+            low = [(x, bottom, z - .015) for x in xs]      # it trails a little
+            back = lambda p: (p[0], p[1], p[2] - .018)
+            for k in range(3):
+                self.face("body", "tyre", [low[k], low[k+1], top[k+1], top[k]], (0, 0, 1))
+                self.face("body", "tyre", [back(p) for p in (low[k], low[k+1], top[k+1], top[k])], (0, 0, -1))
+            self.face("body", "tyre", [low[0], low[3], back(low[3]), back(low[0])], (0, -1, 0))
+            self.face("body", "tyre", [low[0], top[0], back(top[0]), back(low[0])], (-1, 0, 0))
+            self.face("body", "tyre", [low[3], top[3], back(top[3]), back(low[3])], (1, 0, 0))
+
     def disc(self, part, sheet, centre, radius, axis=(0, 0, 1), n=10, depth=0.0, mirror=True):
         """Flat lamp or cap facing axis. depth adds a rim going back from the face."""
         c, a = np.array(centre, float), np.array(axis, float)
@@ -182,6 +226,8 @@ class Mesh:
             for k in range(n):
                 p, q = ring[k], ring[(k+1) % n]
                 self.face(part, "black", [p, q, q - a*depth, p - a*depth], (p + q)/2 - c, mirror)
+            if isinstance(sheet, Lens) and sheet.name == "spot":        # stands clear of the car, so the chase camera sees its back
+                self.disc(part, "black", c - a*depth, radius, -a, n, 0, mirror)
 
     def tube(self, part, sheet, a, b, radius, n=6, mirror=True, ends=True):
         a, b = np.array(a, float), np.array(b, float)
@@ -366,6 +412,7 @@ class Skin:
         self.creases(side, deck, i0, i1)
         self.underside()
         self.greenhouse(i0, i1, frac)
+        self.fenders()
         self.arch_lips()
 
     def push(self, z, bump):
@@ -392,6 +439,49 @@ class Skin:
         m.crease([row[0] for row in side])
         for i in (i0, i1):
             m.crease(deck[i])
+
+    def fenders(self):
+        """Separate round wings that stand out from the body. Each is a dome over its wheel that plunges into the skin.
+
+        fender: {"x": outer face, "inner": where it ends inside the body, "up": height of the dome above the wheel centre,
+        "nose" and "tail": (reach towards the end of the car, reach towards the door)}
+        """
+        s, m, c = self.s, self.mesh, self.s.get("fender")
+        if not c:
+            return
+        steps, arcs = {0: (12, (0, 14, 34, 56, 76, 90)), 1: (8, (0, 22, 52, 90)), 2: (5, (0, 40, 90))}[self.level]
+        R, yc = s["arch_radius"], s["wheel_radius"]
+        low = -math.degrees(math.asin(min(1, c.get("drop", .09)/R)))
+        for zc in s["axles"]:
+            sign = 1 if zc > 0 else -1
+            end, door = c["nose" if zc > 0 else "tail"]
+            rows, back = [], []
+            for k in range(steps + 1):
+                a = math.radians(low + (180 - 2*low)*k/steps)         # 0 points at the end of the car, 180 at the door
+                ca, sa = math.cos(a), math.sin(a)
+                reach = np.array(((end if ca > 0 else door)*ca, c["up"]*sa if sa > 0 else R*sa))
+                start = np.array((R*ca, R*sa))
+                row = []
+                for t in map(math.radians, arcs):
+                    q = start + (reach - start)*math.sin(t)
+                    row.append(np.array((c["inner"] + (c["x"] - c["inner"])*math.cos(t)**.8, yc + q[1], zc + sign*q[0])))
+                rows.append(row)
+                back.append(row[0]*(0, 1, 1) + (c["x"] - .14, 0, 0))
+            centre = np.array((c["inner"], yc, zc))
+            for i in range(steps):
+                for j in range(len(arcs) - 1):
+                    q = [rows[i][j], rows[i][j+1], rows[i+1][j+1], rows[i+1][j]]
+                    out = np.mean(q, axis=0) - centre
+                    n = newell(q)
+                    n = np.abs(n/(np.linalg.norm(n) or 1))
+                    sheet = "right" if n[0] > .5 else "top" if n[1] > n[2] else ("front" if zc > 0 else "rear") if sign*out[2] > 0 else "right"
+                    m.face("body", sheet, q, out)
+                mid = (rows[i][0] + rows[i+1][0])/2
+                m.face("body", "black", [rows[i][0], rows[i+1][0], back[i+1], back[i]], (centre - mid)*(0, 1, 1))
+            for row, b in ((rows[0], back[0]), (rows[-1], back[-1])):    # close the two feet
+                for j in range(len(arcs) - 1):
+                    m.face("body", "black", [b, row[j], row[j+1]], (0, -1, 0))
+            m.crease([r[0] for r in rows])
 
     def arch_lips(self):
         """A crisp raised band around each wheel opening."""
@@ -490,10 +580,14 @@ class Skin:
             zt = ztop(z)
             x, y, _ = roof(zt)
             top.append(np.array((x, y, zt)))
-        def lift(p, q, u):
+        arcs = g.get("screen_arc", (0, 0))                   # how far the windscreen and the tail window curve out of a flat plane
+        def swell(z, u):
+            a = arcs[0]*ease(1 - (g["cowl"] - z)/.7)*np.array((0, .5, .85)) + arcs[1]*ease(1 - (z - g["tail"])/.7)*np.array((0, .6, -.8))
+            return a*4*u*(1-u)
+        def lift(p, q, u, z):
             r = p*(1-u) + q*u
-            return r + (tumble(u), 0, 0)
-        side = [[lift(p, q, u) for u in up] for p, q in zip(base, top)]
+            return r + (tumble(u), 0, 0) + swell(z, u)
+        side = [[lift(p, q, u, z) for u in up] for p, q, z in zip(base, top, zs)]
         is_window = lambda i: any(a - 1e-4 <= zs[i] and zs[i+1] <= b + 1e-4 for a, b in g["windows"])
         hole = lambda i, j: is_window(i) and glass_rows(j)
         m.grid("body", "right", side, (1, 0, 0), skip=hole)
@@ -517,10 +611,10 @@ class Skin:
         m.grid("body", "top", rows, (0, 1, 0))
 
         # Screens use the same heights as the side frames, so both sides of a pillar share their vertices.
-        for deck_row, roof_row, toward, sheet, part, top_row in (
-                (self.deck[i1], rows[-1], (0, .3, 1), "top", "glass_front", len(up) - (3 if lv == 0 else 2)),
-                (self.deck[i0], rows[0], (0, .3, -1), "rear", "glass_rear", len(up) - 2)):
-            screen = [[a*(1-u) + b*u + (tumble(u)*f, 0, 0) for u in up] for a, b, f in zip(deck_row, roof_row, frac)]
+        for deck_row, roof_row, toward, sheet, part, top_row, at in (
+                (self.deck[i1], rows[-1], (0, .3, 1), "top", "glass_front", len(up) - (3 if lv == 0 else 2), zs[-1]),
+                (self.deck[i0], rows[0], (0, .3, -1), "rear", "glass_rear", len(up) - 2, zs[0])):
+            screen = [[a*(1-u) + b*u + (tumble(u)*f, 0, 0) + swell(at, u) for u in up] for a, b, f in zip(deck_row, roof_row, frac)]
             hole2 = lambda i, j: i >= 1 and 1 <= j < top_row
             m.grid("body", sheet, screen, toward, skip=hole2)
             self.window(screen, hole2, toward, part)

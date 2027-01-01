@@ -12,7 +12,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `cars/kestrel.py`, `cars/vantir.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
 | `cars/falcata.py`, `cars/tabi.py`, `cars/suzaku.py`, `cars/hakuba.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
 | `cars/pronghorn.py`, `cars/dachs.py` | A late 60s pony car and a square 80s saloon |
-| `cars/bubbi.py` | A round two-door hatch with a dark band across the nose |
+| `cars/bubbi.py` | A domed two-door with big separate fenders and one round lamp on each |
 | `cars/coyote.py` | A long-nosed 60s sports coupe with side pipes |
 | `cars/hibari.py` | A small early 70s hardtop coupe with four lamps and bolt-on arches |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
@@ -24,6 +24,12 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 ## What keeps a car from looking soft
 
 `crease` on a feature line, `bumper` and `arch_lip` in the spec give crisp edges. `Mesh.patch` lays shaped lamps on the skin. `Painter.lens`, `badge`, `grille` and the automatic window trim carry the small detail. An optional `stickers(p)` in the car file paints after the trim.
+
+`fender` in the spec puts a separate round wing over each wheel, as on a 1940s shape: `x` is its outer face, `inner` where it ends inside the body, `up` its height above the wheel centre, and `nose` and `tail` how far it reaches towards the end of the car and towards the door. `screen_arc` in the `cabin` curves the windscreen and the tail window outward, so the cabin reads as a dome. `cars/bubbi.py` uses both.
+
+## Nothing floats
+
+Every added part has to reach into the body or into another part that does. `build.py` fails a car with a part that hangs in the air and prints where it is. `m.mudflaps(SPEC)` in `extras` hangs the four flaps behind the wheels: it finds the floor and the flank above each flap and runs the flap up into them, so they fit any car without measuring. For other parts, take the height or depth from `m.surface(...)` or `m.under(x, z)` and go a centimetre past it, and give a mirror a stem that ends inside the door.
 
 ## Plain paint for traffic cars
 

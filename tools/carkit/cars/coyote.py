@@ -62,7 +62,7 @@ def extras(m, lv):
         m.box("body", "black", (0, .695, 2.00), (.44, .72, 2.12))
         blade(m, "front", (.24, .38, .52, .64), .405, .45, .045); blade(m, "rear", (.24, .40, .56, .66), .495, .54, .045)   # small split bumpers
         m.box("body", "black", (0, .27, 1.90), (.62, .288, 2.20), taper=(.97, 1))
-        m.box("body", "tyre", (.64, .05, .78), (.78, .22, .80)); m.box("body", "tyre", (.64, .06, -1.75), (.88, .30, -1.73))
+        m.mudflaps(SPEC)
         m.disc("body", "metal", (.33, *m.surface("top", .33, -1.99, .008)[1:]), .065, (0, 1, -.1), 10, .02, mirror=False)   # racing filler cap
         for k in range(3):                                                                                        # wing vents behind the front wheels
             z = .74 - .075*k
