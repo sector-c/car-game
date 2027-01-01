@@ -86,7 +86,7 @@ export class Rival {
     this.think = REPLAN;
     const others = [];
     for (const e of this.race.entrants) {
-      if (e === this.self || e.time !== null) continue;
+      if (e === this.self || e.time != null) continue;
       // How fast that driver goes, compared with this one in the same place. Learned by watching.
       const now = clamp(e.car.speed / read(this.fast, e.distance), .1, 1.3), pace = mix(this.seen.get(e) ?? now, now, .06);
       this.seen.set(e, pace);
@@ -183,7 +183,7 @@ export class ArcadeRival {
     if (this.park) this.speed = Math.min(this.speed, Math.sqrt(18 * Math.max(this.park.distance - s, 0)));
     // The only thing it does about another rival: it stays behind, a little slower.
     for (const e of this.race.entrants)
-      if (e !== this.self && e.rival instanceof ArcadeRival && e.distance > s && e.distance - s < 10 && e.time === null && this.speed > e.car.speed) this.speed = Math.max(e.car.speed - 1 / 3.6, 0);
+      if (e !== this.self && e.rival instanceof ArcadeRival && e.distance > s && e.distance - s < 10 && e.time == null && this.speed > e.car.speed) this.speed = Math.max(e.car.speed - 1 / 3.6, 0);
     this.travel += this.angle(this.travel, s + 10, car) / 12;
     this.body += this.angle(this.body, s + 10 + Math.trunc((corner - .4) * 7) * 10, car) / 16;
     car.rails = { heading: this.travel, body: this.body, speed: this.speed };
