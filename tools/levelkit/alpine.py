@@ -48,7 +48,7 @@ class Alpine(Level):
 
     def _height(self, P):
         """Beside the road the roadsides decide. Between its stretches the ground is a skin stretched from one to the next."""
-        d, i = nearest(P, self.route.pos[:, [0, 2]])
+        d, i = nearest(P, self.all.pos[:, [0, 2]])
         if not hasattr(self, "skin"):
             self._stretch()
         out, near = self.grid(self.skin, P), d < 50
@@ -61,7 +61,7 @@ class Alpine(Level):
         self.mid = (r.pos.min(0) + r.pos.max(0))[[0, 2]]/2
         X, Z = np.meshgrid(self.gx, self.gz)
         P = np.stack([X.ravel(), Z.ravel()], 1)
-        pin = nearest(P, r.pos[:, [0, 2]])[0] < 50 + CELL*1.5
+        pin = nearest(P, self.all.pos[:, [0, 2]])[0] < 50 + CELL*1.5
         H = np.zeros(len(P))
         H[pin] = self._asked(P[pin])
         H, pin = H.reshape(X.shape), pin.reshape(X.shape)
@@ -214,7 +214,7 @@ class Alpine(Level):
     def _houses(self):
         """Where houses stand, before the trees are planted: rows along the villages, and huts out on the alp."""
         r, rng = self.route, np.random.default_rng(self.seed + 900)
-        centre, self.houses = r.pos[:, [0, 2]], []
+        centre, self.houses = self.all.pos[:, [0, 2]], []
         def place(s, off, turn, size, kind):
             p = r.at(float(s), float(off))
             q = p[[0, 2]]
@@ -260,7 +260,7 @@ class Alpine(Level):
         cell, woods = 7.0, self.spec.get("woods", .4)
         X, Z = np.meshgrid(np.arange(self.gx[2], self.gx[-3], cell), np.arange(self.gz[2], self.gz[-3], cell))
         P = np.stack([X.ravel(), Z.ravel()], 1) + rng.uniform(-3, 3, (X.size, 2))
-        d = nearest(P, r.pos[:, [0, 2]])[0]
+        d = nearest(P, self.all.pos[:, [0, 2]])[0]
         y = self.grid(self.H, P)
         patch = noise(256, .16, self.seed + 71, 1.8)
         want = patch[(P[:, 1]/900*256).astype(int) % 256, (P[:, 0]/900*256).astype(int) % 256]
@@ -329,7 +329,7 @@ class Alpine(Level):
         """Rough wooden fences along the meadows."""
         r, i = self.route, self.rows(a, b)
         for side, sign in (("left", -1), ("right", 1)):
-            on = (self.kind[side][i] == "alp") & (self.room[side][i] > 3)
+            on = (self.kind[side][i] == "alp") & (self.room[side][i] > 3) & ~self.cut[side][i]
             for k in np.flatnonzero(on[:-1] & on[1:]):
                 off, h = self.prof[side]
                 ends = [self._edge[side][q] + r.right[q]*sign*2.45 + up*np.interp(2.45, off[q], h[q]) for q in i[k:k + 2]]
@@ -351,6 +351,8 @@ class Alpine(Level):
             for sign, s0, s1 in ((inner, c["start"] + L*.18, c["end"] - L*.12), (-inner, c["end"] - L*.15, c["end"] + 16)):
                 s = np.arange(round(s0/STEP), round(s1/STEP) + 1)
                 s = s[(s*STEP >= a) & (s*STEP <= b) & (s < r.n)]
+                if len(s) and self.cut["left" if sign < 0 else "right"][s].any():
+                    continue
                 if len(s) < 2 or not all(self.surface[k].startswith("Tarmac") for k in s):
                     continue
                 half = r.width[s]/2
@@ -367,7 +369,7 @@ class Alpine(Level):
         for n, (s, side) in enumerate(spots):
             s = s % r.length
             k, sign = int(s/STEP), -1 if side == "left" else 1
-            if not a <= s < b or self.kind[side][k] not in ("alp", "verge", "rail", "bank", "drop", "street") or self.room[side][k] < 3.4:
+            if not a <= s < b or self.kind[side][k] not in ("alp", "verge", "rail", "bank", "drop", "street") or self.room[side][k] < 3.4 or self.cut[side][k]:
                 continue
             if any(g0 - 6 < s < g1 + 6 for g0, g1, _ in self.spec.get("galleries", [])):
                 continue
@@ -437,7 +439,7 @@ class Alpine(Level):
             n = max(2, int(round(L/w.get("gap", 210))))
             t = np.linspace(0, L, n + 1)
             q = ends[0] + way*t[:, None]
-            centre = r.pos[:, [0, 2]]
+            centre = self.all.pos[:, [0, 2]]
             for k in range(1, n):                         # no pylon on the road
                 for shift in range(0, 60, 6):
                     if nearest(q[k][None], centre)[0][0] > 11:

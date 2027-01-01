@@ -146,6 +146,196 @@ class Route:
         return out
 
 
+def beside(P, route):
+    """For points on the map: the nearest sample of a road, metres along it from there, and metres to its right."""
+    P = np.asarray(P, float).reshape(-1, 2)
+    c = route.pos[:, [0, 2]]
+    i = np.concatenate([((P[a:a + 2000, None] - c[None])**2).sum(2).argmin(1) for a in range(0, max(1, len(P)), 2000)]) if len(P) else np.zeros(0, int)
+    v = P - c[i]
+    return i, (v*route.forward[i][:, [0, 2]]).sum(1), (v*route.right[i][:, [0, 2]]).sum(1)
+
+
+def outside(P, route):
+    """Metres from points on the map to the edge of a road, less than 0 on it."""
+    i, f, o = beside(P, route)
+    return np.where(abs(f) < 1.5, abs(o), np.hypot(f, o)) - route.width[i]/2
+
+
+def surface_height(P, route):
+    """Height of a road's surface at points on the map, carried on past its edges."""
+    i, f, o = beside(P, route)
+    return route.pos[i, 1] + route.grade[i]*f - route.camber[i]*o
+
+
+def spaced(P, step, loop=False):
+    """Points at even distances, as near to `step` as a whole number of them allows. On a loop that number is even."""
+    d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))])
+    n = max(4, int(round(d[-1]/step)))
+    n += n % 2 if loop else 0
+    t = np.linspace(0, d[-1], n + 1)
+    return np.stack([np.interp(t, d, c) for c in P.T], 1)
+
+
+class Branch(Route):
+    """A road that peels off another one and flows into another, or back into the same one.
+
+    leave and join are (road, distance) or (road, distance, -1) to run against that road's direction. The way between
+    is either `points`, rough places on the map that it rounds off, or a single bend of `radius` that touches both."""
+
+    def __init__(self, spec, roads, seed=1):
+        self.loop, self.name, self.stretched = False, spec["name"], (0.0, np.zeros(1))
+        ends = [(*spec[k], 1)[:3] for k in ("leave", "join")]
+        (ra, sa, wa), (rb, sb, wb) = ends
+        A, B = roads[ra], roads[rb]
+        if "radius" in spec:
+            line, sa, sb = self._bend(A, sa, wa, B, sb, wb, spec["radius"])
+        else:
+            line = self._rounded(A, sa, wa, B, sb, wb, np.array(spec["points"], float), spec.get("easing", 26))
+        self.start, self.end = (ra, float(sa), wa), (rb, float(sb), wb)
+        line = spaced(line, STEP)
+        self.n = len(line)
+        self.s = np.arange(self.n)*STEP
+        self.length = float(self.s[-1])
+        self._directions(line)
+        # as wide as the roads it meets, where it meets them
+        wide, i = float(spec.get("width", 7.5)), np.arange(self.n)*STEP
+        flare = lambda d: (lambda u: 1 - u*u*(3 - 2*u))(np.clip(d/min(34, self.length*.8), 0, 1))
+        self.width = wide + (A.width[int(sa/STEP)] - wide)*flare(i) + (B.width[int(sb/STEP)] - wide)*flare(i[::-1])
+        self._heights(A, B, spec, seed)
+
+    def _directions(self, line):
+        d = np.gradient(line, axis=0)
+        if self.loop:
+            d[[0, -1]] = (line[1] - line[-2])/2
+        head = np.unwrap(np.arctan2(d[:, 0], -d[:, 1]))
+        self.heading = head
+        bend = np.gradient(head, STEP)
+        if self.loop:
+            bend[[0, -1]] = (head[1] - head[0] + head[-1] - head[-2])/(2*STEP)
+        self.curv = smooth(bend, 5, self.loop)
+        self.right = np.stack([np.cos(head), np.zeros(self.n), np.sin(head)], 1)
+        self.forward = np.stack([np.sin(head), np.zeros(self.n), -np.cos(head)], 1)
+        self.pos = np.stack([line[:, 0], np.zeros(self.n), line[:, 1]], 1)
+
+    @staticmethod
+    def _rounded(A, sa, wa, B, sb, wb, points, easing):
+        """The marked points as a smooth line that begins and ends along the roads it meets."""
+        pa, pb = A.at(float(sa))[[0, 2]], B.at(float(sb))[[0, 2]]
+        ta, tb = (wa*A.forward[int(sa/STEP)][[0, 2]], wb*B.forward[int(sb/STEP)][[0, 2]])
+        rough = np.array([pa - ta*80, pa, pa + ta*10, *points, pb - tb*10, pb, pb + tb*80])
+        line = smooth(spaced(rough, 1.0), easing*STEP)               # one point per metre here
+        i, j = np.hypot(*(line - pa).T).argmin(), np.hypot(*(line - pb).T).argmin()
+        line = line[i:j + 1]
+        t = np.arange(len(line))
+        fade = lambda x: (lambda u: 1 - u*u*(3 - 2*u))(np.clip(x/40, 0, 1))[:, None]
+        return line + (pa - line[0])*fade(t) + (pb - line[-1])*fade(t[::-1])
+
+    @staticmethod
+    def _bend(A, sa, wa, B, sb, wb, radius):
+        """One arc that touches both roads. Its middle is as far from the one as from the other."""
+        best = None
+        for turn in (1, -1):
+            i, j = (np.arange(max(0, int((s - 70)/STEP)), min(r.n, int((s + 70)/STEP))) for r, s in ((A, sa), (B, sb)))
+            a, b = (r.pos[k][:, [0, 2]] + r.right[k][:, [0, 2]]*(w*turn*radius) for r, k, w in ((A, i, wa), (B, j, wb)))
+            gap = np.hypot(*(a[:, None] - b[None]).transpose(2, 0, 1))
+            # several arcs can fit, so the distances given decide
+            score = gap + .02*(abs(i[:, None]*STEP - sa) + abs(j[None]*STEP - sb))
+            p, q = np.unravel_index(score.argmin(), score.shape)
+            if best is None or score[p, q] < best[0]:
+                best = (score[p, q], turn, (a[p] + b[q])/2, i[p], j[q])
+        _, turn, middle, i, j = best
+        pa, pb = A.pos[i][[0, 2]], B.pos[j][[0, 2]]
+        u, v = pa - middle, pb - middle
+        sweep = (math.atan2(v[1], v[0]) - math.atan2(u[1], u[0]))*turn % (2*math.pi)
+        t = np.linspace(0, 1, max(8, int(sweep*radius)))
+        a = math.atan2(u[1], u[0]) + turn*sweep*t
+        size = np.hypot(*u)*(1 - t) + np.hypot(*v)*t
+        return middle + np.stack([np.cos(a), np.sin(a)], 1)*size[:, None], i*STEP, j*STEP
+
+    def _heights(self, A, B, spec, seed):
+        """On the roads it meets it lies in their surface. Between them it climbs evenly, or through `heights`."""
+        xz, half = self.pos[:, [0, 2]], self.width/2
+        y, lean = np.zeros(self.n), np.clip(self.curv*2.2, -spec.get("camber", .05), spec.get("camber", .05))
+        hold = np.zeros(self.n)
+        knots = []
+        for road, k in ((A, np.arange(self.n)), (B, np.arange(self.n)[::-1])):
+            near = outside(xz[k], road) < half[k]*(1.1 if self.n > 100 else .75)
+            m = max(3, int(near.argmin()) if not near.all() else self.n//2)
+            q = k[:m]                                                  # samples that share the other road's surface
+            i, _, _ = beside(xz[q], road)
+            y[q] = surface_height(xz[q], road)
+            slope = road.grade[i][:, None]*road.forward[i][:, [0, 2]] - road.camber[i][:, None]*road.right[i][:, [0, 2]]
+            lean[q] = -(slope*self.right[q][:, [0, 2]]).sum(1)
+            hold[k] = np.maximum(hold[k], 1 - np.clip((np.arange(self.n) - m + 1)/min(8, self.n/5), 0, 1))
+            last, rise = q[-1], (y[q[-1]] - y[q[-3]])/2
+            on = k[min(m + 5, self.n//2 - 1)] if m + 5 < self.n//2 else last
+            knots.append((last, on, rise))
+        (a, a1, ga), (b, b1, gb) = knots
+        ks = [(a, y[a])] + ([(a1, y[a] + ga*(a1 - a))] if a1 > a else [])
+        ks += [(s/STEP, h) for s, h in spec.get("heights", []) if a1 < s/STEP < b1]
+        ks += ([(b1, y[b] + gb*(b - b1))] if b1 < b else []) + [(b, y[b])]
+        kx, kh = np.array(ks, float).T
+        i = np.arange(self.n)
+        free = np.interp(i, kx, kh)
+        free[:a], free[b + 1:] = y[:a], y[b + 1:]
+        if b - a < 60 and not spec.get("heights"):        # a short one: the gentlest line from slope to slope
+            t, L = np.clip((i - a)/max(1, b - a), 0, 1), b - a
+            free = y[a]*(1 + 2*t)*(1 - t)**2 + ga*L*t*(1 - t)**2 + y[b]*t*t*(3 - 2*t) + gb*L*t*t*(t - 1)
+            free[:a], free[b + 1:] = y[:a], y[b + 1:]
+            hold[:] = 1
+        bumps = smooth(np.random.default_rng(seed).normal(0, 1, self.n), 9)*spec.get("bumps", .09)
+        easy = smooth(free, spec.get("crest", 26)) + bumps
+        for q in (np.arange(0, a + 1), np.arange(b, self.n)):
+            free[q] = y[q]
+        self.pos[:, 1] = easy*(1 - hold) + free*hold
+        soft = smooth(lean, 10)
+        self.camber = soft*(1 - hold) + (lean if hold.min() < 1 else smooth(lean, 4))*hold
+        self.grade = np.gradient(self.pos[:, 1], STEP)
+
+
+class Lap(Route):
+    """A circuit made of parts of several roads. `via` names them in driving order, with a - for one driven against its direction."""
+
+    def __init__(self, spec, roads):
+        self.loop, self.name, self.stretched = True, spec["name"], (0.0, np.zeros(1))
+        via = [(n.lstrip("-"), -1 if n.startswith("-") else 1) for n in spec["via"]]
+        enter, leave = [None]*len(via), [None]*len(via)
+        for k, (name, way) in enumerate(via):                          # where each part hands over to the next
+            m = (k + 1) % len(via)
+            other, oway = via[m]
+            mine, theirs = (roads[name].end if way > 0 else roads[name].start) if name != "main" else None, \
+                (roads[other].start if oway > 0 else roads[other].end) if other != "main" else None
+            full = lambda n, w, at_end: (roads[n].length if (w > 0) == at_end else 0.0)
+            if theirs and theirs[0] == name:
+                leave[k], enter[m] = theirs[1], full(other, oway, False)
+            elif mine and mine[0] == other:
+                leave[k], enter[m] = full(name, way, True), mine[1]
+            else:
+                raise SystemExit(f"FAIL layout {self.name}: {name} does not meet {other}")
+        parts, self.parts = [], []
+        for k, (name, way) in enumerate(via):
+            r, a, b = roads[name], int(round(enter[k]/STEP)), int(round(leave[k]/STEP))
+            if name == "main" and k == 0:                              # the lap starts inside this part
+                go = int(round(spec.get("start", 0)/STEP))
+                home = np.arange(a, go + 1) if a <= go else np.concatenate([np.arange(a, r.n), np.arange(1, go + 1)])
+                i, tail = np.arange(go, b + 1), home
+                self.parts.append((name, tail))
+            else:
+                i = np.arange(a, b + way, way)
+            self.parts.append((name, i))
+            parts.append((name, i))
+        parts.append((via[0][0], tail))
+        rows = np.concatenate([np.column_stack([roads[n].pos[i][:, [0, 2, 1]], roads[n].width[i]])[1 if k else 0:] for k, (n, i) in enumerate(parts)])
+        rows = spaced(rows, STEP, True)
+        self.n = len(rows)
+        self.s = np.arange(self.n)*STEP
+        self.length = float(self.s[-1])
+        Branch._directions(self, rows[:, :2])
+        self.pos[:, 1], self.width = smooth(rows[:, 2], 4, True), smooth(rows[:, 3], 12, True)
+        self.grade = np.gradient(self.pos[:, 1], STEP)
+        self.camber = np.zeros(self.n)
+
+
 def zones(value, s):
     """A number, or [(from, value), ...] as one value per sample."""
     if not isinstance(value, (list, tuple)):

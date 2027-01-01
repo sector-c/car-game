@@ -89,6 +89,34 @@ Set `place="alpine"`. Everything of a country level works, and three more roadsi
 
 Keep `fog` near .00013, or the peaks disappear, and give the game's camera a `Far` of about 7000. Tarmac corners under 130 m radius get kerbs. The names on the flags and boards are set in `alpine.py`.
 
+## Roads that branch off
+
+A country or alpine level can have more roads than the one in `line`, and a circuit can offer several ways round. `levels/murmel_ring.py` has both.
+
+`branches` lists the extra roads. Each leaves a road and flows into another one, or back into the same one, without a step or a corner:
+
+| Key | Meaning |
+|---|---|
+| `name` | Letters and digits. The road in `line` is called `main` |
+| `leave`, `join` | `(road, distance)`, along the direction of that road, or `(road, distance, -1)` against it. The road must stand earlier in the list |
+| `points` | Rough `(x, z)` places on the map to pass through. Sharp corners get rounded, by `easing` (26) |
+| `radius` | In place of `points`: one bend that touches both roads, such as a hairpin into a road that comes back alongside. It looks for the best spot within 70 m of `leave` and `join` |
+| `width`, `surface`, `left`, `right`, `trees`, `camber`, `bumps` | As for the level. Without them: 7.5, `Dirt`, `verge`, `verge`, .5 |
+| `heights` | `(distance, height)` between the two ends. The ends follow the roads they meet. Without it the road climbs evenly |
+
+Where roads meet, the roadsides turn to `verge` by themselves, and a bare wedge fills the gap until both have a roadside again.
+
+`layouts` lists the ways round, next to the whole circuit, which is always called `full`:
+
+| Key | Meaning |
+|---|---|
+| `name`, `title` | `Level.Layout` takes the name |
+| `via` | The roads in driving order, such as `["main", "cut"]`, with `-cut` to drive one against its direction. The lap comes back to the first |
+| `start` | Where on `main` the lap begins, 0 if left out. It gets a gate of its own if none is there |
+| `gates` | `(road, distance)`: checkpoints for this layout only. It keeps those of the full circuit that it passes |
+
+Red and white barriers close every road that a layout leaves out. `--check` floods each junction in each layout, and fails if the walls and barriers let a car out or stand in its way.
+
 ## More keys
 
 Optional: `seed`, `heading`, `easing` (metres to ease into a corner), `camber`, `bumps`, `hills` and `rolling` (strength of the slopes and of the far hills), `margin`, `run_out` (road after the finish, 60) and `verge_surface` (what the roadside drives like, `Dirt`).
@@ -97,7 +125,7 @@ Optional: `seed`, `heading`, `easing` (metres to ease into a corner), `camber`, 
 
 - `level.glb`: `road_*`, `side_*` and `overlay_*` per 128 m of road, `land_*` tiles for the hills, `town_*` and `roof_*` in a city, and hidden `drive_SURFACE_*` and `stop_*` meshes for the physics.
 - `plants.glb` and the planting list in `level.json`: about 20 small models placed thousands of times.
-- `level.json`: route, checkpoints, surfaces and co-driver calls.
+- `level.json`: route, checkpoints, surfaces and co-driver calls, for the whole road and for each layout. Meshes that only some layouts show are called `only_NAME+NAME_*`.
 - `sky.jpg` and `map.png`.
 
 [Level.cs](../../godot/addons/level_kit/README.md) loads the folder. Nothing in this folder contains game data.

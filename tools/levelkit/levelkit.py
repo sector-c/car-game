@@ -1,9 +1,11 @@
 """Turns a route and a few roadside rules into a level: road, roadsides, hills, planting, baked shade and a driving surface."""
+import copy
 import math
+from types import SimpleNamespace
 
 import numpy as np
 
-from route import STEP, Route, labels, smooth, zones
+from route import STEP, Branch, Route, labels, outside, smooth, surface_height, zones
 from textures import noise
 
 ROW = 4.0            # metres between visible rows, twice as coarse as the driving surface
@@ -26,6 +28,7 @@ SIDES = {
                  mats=["shoulder", "shoulder", "grass", "grass", "grass", "grass"], slope=-.52, stop=.55),
 }
 STRIPS = ("shoulder", "gutter", "grass", "rock", "wall")
+GORE = 1.8           # metres between two roads that part, below which there is no room for a roadside
 TILE = {"shoulder": 3.0, "gutter": 1.2, "grass": 4.0, "rock": 7.0, "wall": 4.5}       # metres per repeat
 
 
@@ -36,33 +39,181 @@ class Level:
         self.spec, self.seed = spec, spec.get("seed", 1)
         self.rng = np.random.default_rng(self.seed)
         self.route = r = Route(spec)
-        self.surface = labels(spec["surface"], r.s)
         el, az = math.radians(spec["sun"][0]), math.radians(spec["sun"][1])
         self.sun = np.array([math.cos(el)*math.sin(az), math.sin(el), -math.cos(el)*math.cos(az)])
+        self.name, self.roads = "main", [self]
+        self.routes = {"main": r}
+        for k, b in enumerate(spec.get("branches", [])):
+            self.routes[b["name"]] = Branch(b, self.routes, self.seed + 60 + k)
+            self.roads.append(self._view(b))
+        for lv in self.roads:
+            lv._cuts()
+            lv._roadsides()
+            lv._clearance()
+            lv._profiles()
+        self._together()
+        self._terrain()
+        self.night = spec.get("time", "day") == "night"
+        for lv in self.roads:
+            lv.night = self.night
+            lv._lamps()
+        self.heads = np.concatenate([lv.heads for lv in self.roads])
+        self._plant()
+        self._canopy()
+        own = ("route", "name", "spec", "surface", "kind", "trees", "room", "prof", "slope", "stop", "cut", "gap", "fine", "smooth", "lamps", "_edge")
+        for lv in self.roads[1:]:
+            lv.__dict__.update({k: v for k, v in self.__dict__.items() if k not in own})
+            lv.houses = []
+
+    # ------------------------------------------------------------ several roads
+    def _view(self, b):
+        """A branch as a level of its own, which shares the ground, the light and the plants with the main one."""
+        lv = copy.copy(self)
+        lv.route, lv.name = self.routes[b["name"]], b["name"]
+        lv.spec = {**self.spec, "surface": "Dirt", "left": "verge", "right": "verge", "trees": .5,
+                   **{k: [] for k in ("boards", "flags", "bales", "galleries", "villages", "church", "props", "checkpoints")}, **b}
+        return lv
+
+    def _cuts(self):
+        """Where a roadside gives way to another road: `cut` per sample, and for a branch how wide the gap is that is left to fill."""
+        r = self.route
+        mine = list(self.routes).index(self.name)
+        self.cut, self.gap = {}, {}
+        for side, sign in (("left", -1), ("right", 1)):
+            self.cut[side], self.gap[side] = np.zeros(r.n, bool), np.full(r.n, np.inf)
+            for k, other in enumerate(self.routes.values()):
+                if k == mine:
+                    continue
+                for t in np.arange(-.06 if k < mine else .05, GORE + .01, .11):
+                    on = outside(r.pos[:, [0, 2]] + r.right[:, [0, 2]]*(sign*(r.width/2 + t))[:, None], other) < 0
+                    self.cut[side] |= on
+                    if k < mine:
+                        self.gap[side][on & np.isinf(self.gap[side])] = t
+        near = self.cut["left"] | self.cut["right"]
+        self.fine = np.convolve(near, np.ones(9), "same") > 0         # rows stand closer together there
+
+    def _roadsides(self):
+        r, spec = self.route, self.spec
+        self.surface = labels(spec["surface"], r.s)
         self.smooth = lambda a, metres: smooth(a, metres, r.loop)
         self.kind = {"left": labels(spec["left"], r.s), "right": labels(spec["right"], r.s)}
         if r.loop:                                        # the last sample is the first one again
             self.kind["left"][-1], self.kind["right"][-1] = self.kind["left"][0], self.kind["right"][0]
+        for side, cut in self.cut.items():                # flat and open where roads meet
+            self.kind[side][np.convolve(cut, np.ones(2*int(16/STEP) + 1), "same") > 0] = "verge"
         self.trees = {k: zones(spec.get("trees", .8) if not isinstance(spec.get("trees"), dict) else spec["trees"][k], r.s) for k in ("left", "right")}
-        self._clearance()
-        self._profiles()
-        self._terrain()
-        self.night = spec.get("time", "day") == "night"
-        self._lamps()
-        self._plant()
-        self._canopy()
+
+    def _together(self):
+        """Every road's samples in one row, for questions about the ground: which road is near, and what does it ask for."""
+        rows = []
+        for n, lv in enumerate(self.roads):
+            r, lv._edge = lv.route, {k: lv.edge(k) for k in ("left", "right")}
+            on = np.ones(r.n, bool)
+            for other in list(self.routes.values())[:n]:              # a branch speaks up once it has left the other road
+                on &= outside(r.pos[:, [0, 2]], other) > -2.5
+            rows.append((lv, on, np.flatnonzero(on), np.arange(0, r.n, 3)))
+        both = lambda f: np.concatenate([f(lv)[on] for lv, on, _, _ in rows])
+        self.all = SimpleNamespace(
+            pos=both(lambda lv: lv.route.pos), right=both(lambda lv: lv.route.right), width=both(lambda lv: lv.route.width),
+            road=np.concatenate([np.full(len(i), n) for n, (_, _, i, _) in enumerate(rows)]), at=np.concatenate([i for _, _, i, _ in rows]),
+            prof={k: tuple(both(lambda lv: lv.prof[k][j]) for j in (0, 1)) for k in ("left", "right")},
+            slope={k: both(lambda lv: lv.slope[k]) for k in ("left", "right")}, trees={k: both(lambda lv: lv.trees[k]) for k in ("left", "right")})
+        self.all.n = len(self.all.pos)
+        self.all.pick = np.flatnonzero(np.isin(self.all.at % 3, 0))
+        for lv in self.roads[1:]:
+            lv.all = self.all
+
+    def gores(self, bag, mat="shoulder"):
+        """The bare wedge between this road and the one it has just left, up to where both have a roadside again."""
+        r = self.route
+        for side, sign in (("left", -1), ("right", 1)):
+            gap = self.gap[side]
+            some = np.isfinite(gap)
+            edge = r.pos[:, [0, 2]] + r.right[:, [0, 2]]*(sign*r.width/2)[:, None]
+            g = np.where(some, gap + .35, 0)
+            P = np.stack([edge, edge + r.right[:, [0, 2]]*(sign*g)[:, None]], 1)
+            y = np.repeat(self._edge[side][:, 1:2], 2, 1)
+            best = np.full(r.n, np.inf)
+            for name, other in self.routes.items():
+                if name == self.name:
+                    break
+                d = outside(P[:, 1], other)
+                near = some & (d < best)
+                y[near, 1] = surface_height(P[near, 1], other) - .03
+                best = np.minimum(best, d)
+            on = (some[:-1] & (gap[:-1] > .06)) | (some[1:] & (gap[1:] > .06))
+            k = np.flatnonzero(on)
+            if not len(k):
+                continue
+            Q = np.stack([P[..., 0], y, P[..., 1]], -1)
+            T = np.concatenate([np.stack([k*2, k*2 + 1, k*2 + 2], 1), np.stack([k*2 + 1, k*2 + 3, k*2 + 2], 1)])
+            T = T if sign > 0 else T[:, ::-1]
+            keep = np.unique(T)
+            new = np.full(r.n*2, -1)
+            new[keep] = np.arange(len(keep))
+            V = Q.reshape(-1, 3)[keep]
+            bag.append((V, new[T])) if isinstance(bag, list) else bag.add(mat, V, new[T], V[:, [0, 2]]/self.tile[mat], self.tint(V))
+
+    def joints(self):
+        """Where one road's roadside ends and another's takes over: pairs of (road, side, sample), nearest first."""
+        ends = []
+        for lv in self.roads:
+            for side, cut in lv.cut.items():
+                k = np.flatnonzero(cut[1:] != cut[:-1])
+                ends += [(lv, side, int(i + 1 if cut[i] else i)) for i in k]             # the last sample that has a roadside
+        at = np.array([lv._edge[side][i][[0, 2]] for lv, side, i in ends]).reshape(-1, 2)
+        gap = np.hypot(*(at[:, None] - at[None]).transpose(2, 0, 1))
+        gap[np.tril_indices(len(ends))] = np.inf
+        out = []
+        while len(ends) and gap.min() < 9:
+            a, b = np.unravel_index(gap.argmin(), gap.shape)
+            gap[[a, b]] = gap[:, [a, b]] = np.inf
+            out.append((ends[a], ends[b]))
+        return out
+
+    def seams(self):
+        """The roadside between two such ends: a ladder of points from one cross-section to the other, and the wall across it."""
+        out = []
+        for pair in self.joints():
+            rows, feet = [], []
+            for lv, side, i in pair:
+                k = np.array([i])
+                rows.append(np.stack([lv.side_point(side, k, j)[0] for j in range(8)]))
+                sign = -1 if side == "left" else 1
+                feet.append(lv._edge[side][i] + lv.route.right[i]*sign*min(lv.stop[side][i], lv.room[side][i]))
+            (a, sa, i), (b, sb, j) = pair
+            if (a.route.right[i] @ b.route.right[j])*(1 if sa == sb else -1) < 0:
+                out.append((None, None, np.array(feet), None))       # face to face: the two roadsides touch already
+                continue
+            P = np.stack(rows)
+            P[:, :, 1] -= .03
+            T = grid_tris(2, 8)
+            up = np.cross(P.reshape(-1, 3)[T[:, 1]] - P.reshape(-1, 3)[T[:, 0]], P.reshape(-1, 3)[T[:, 2]] - P.reshape(-1, 3)[T[:, 0]])[:, 1]
+            T = np.where((up < 0)[:, None], T[:, ::-1], T)
+            out.append((P, T, np.array(feet), self.roads[0].sides["verge"]["mats"] + ["grass"]))
+        return out
+
+    def clear(self, p, room=.6):
+        """True where a thing can stand without being on another road."""
+        q = np.asarray(p, float)[[0, 2]][None]
+        return all(outside(q, other)[0] > room for name, other in self.routes.items() if name != self.name)
 
     # ------------------------------------------------------------ cross-sections
     def _clearance(self):
         """How far each side can reach before it gets closer to another stretch of road than to its own."""
         r, far = self.route, 14.0
-        centre = r.pos[:, [0, 2]]
+        centre = [r.pos[:, [0, 2]]]
+        for name, other in self.routes.items():           # where another road lies apart from this one
+            if name != self.name:
+                q = other.pos[:, [0, 2]]
+                centre.append(q[outside(q, r) > other.width/2])
+        centre = np.concatenate(centre)
         self.room = {}
         for side, sign in (("left", -1), ("right", 1)):
             room = np.full(r.n, far)
             for d in np.arange(1.0, far, .5):
                 off = r.width/2 + d
-                p = centre + r.right[:, [0, 2]]*(sign*off)[:, None]
+                p = r.pos[:, [0, 2]] + r.right[:, [0, 2]]*(sign*off)[:, None]
                 near = nearest(p, centre)[0]
                 room = np.where((near < off*.985) & (room == far), max(.9, d - .5), room)
             k = int(8/STEP)
@@ -109,10 +260,21 @@ class Level:
             p[..., 1] = self.ground(p[..., [0, 2]]) - .7
         return p
 
+    def roadside(self, side, i, points):
+        """The first `points` of the cross-sections at samples i. Where they reach onto another road they go below it."""
+        P = np.stack([self.side_point(side, i, j) for j in range(points)], 1)
+        k = np.flatnonzero(self.fine[i])
+        for name, other in self.routes.items() if len(k) else ():
+            if name != self.name:
+                q = P[k].reshape(-1, 3)
+                on = outside(q[:, [0, 2]], other) < 0
+                q[on, 1] = np.minimum(q[on, 1], surface_height(q[on][:, [0, 2]], other) - .15)
+                P[k] = q.reshape(len(k), points, 3)
+        return P
+
     # ------------------------------------------------------------ hills
     def _terrain(self):
-        r = self.route
-        self._edge = {k: self.edge(k) for k in ("left", "right")}
+        r = self.all
         pad = self.spec.get("margin", 170)
         lo, hi = r.pos.min(0) - pad, r.pos.max(0) + pad
         self.gx, self.gz = np.arange(lo[0], hi[0] + CELL, CELL), np.arange(lo[2], hi[2] + CELL, CELL)
@@ -125,28 +287,28 @@ class Level:
         # Lower the grid wherever the roadside covers it, so it can never poke through.
         side = self._side_of(P, self.near_i.ravel())
         half = r.width[self.near_i]/2
-        reach = np.where(side.reshape(X.shape) < 0, self.prof["left"][0][self.near_i, 6], self.prof["right"][0][self.near_i, 6])
+        reach = np.where(side.reshape(X.shape) < 0, r.prof["left"][0][self.near_i, 6], r.prof["right"][0][self.near_i, 6])
         under = self.near < half + reach - .2
-        low = np.minimum(self.prof["left"][1].min(1), self.prof["right"][1].min(1))[self.near_i]
+        low = np.minimum(r.prof["left"][1].min(1), r.prof["right"][1].min(1))[self.near_i]
         self.hole = np.zeros_like(under)
         self.shown = np.where(under, r.pos[self.near_i, 1] + np.minimum(low, 0) - 1.6, self.H)
 
     def _side_of(self, P, i):
-        d = P - self.route.pos[i][:, [0, 2]]
-        r = self.route.right[i][:, [0, 2]]
+        d = P - self.all.pos[i][:, [0, 2]]
+        r = self.all.right[i][:, [0, 2]]
         return np.sign((d*r).sum(1))
 
     def _height(self, P):
         """Ground height, and the distance to the road and where along it."""
         out = self._asked(P)
         # The exact nearest distance matters beside the road, where samples 6 m apart are too coarse.
-        d, i = nearest(P, self.route.pos[:, [0, 2]])
+        d, i = nearest(P, self.all.pos[:, [0, 2]])
         return out + self._rolling(P, d), d, i
 
     def _asked(self, P):
         """Every stretch of road asks for its own hillside and the nearest ones win."""
-        r = self.route
-        pick = np.arange(0, r.n, 3)
+        r = self.all
+        pick = r.pick
         c, right = r.pos[pick], r.right[pick][:, [0, 2]]
         out = np.zeros(len(P))
         for a in range(0, len(P), 4000):
@@ -159,8 +321,8 @@ class Level:
             t = np.clip(lr/np.maximum(d, .5)*.9 + .5, 0, 1)
             ask = 0
             for side, share in (("left", 1 - t), ("right", t)):
-                off, h = self.prof[side]
-                foot, end, sl = off[pick, 6], h[pick, 6], self.slope[side][pick]
+                off, h = r.prof[side]
+                foot, end, sl = off[pick, 6], h[pick, 6], r.slope[side][pick]
                 x = np.maximum(e - foot[None], 0)
                 inner = np.clip(e/np.maximum(foot[None], .5), 0, 1)*end[None]
                 ask = ask + share*(c[None, :, 1] + inner + sl[None]*55*(1 - np.exp(-x/55)))
@@ -208,7 +370,8 @@ class Level:
             off = {"rock": .5, "wall": .5, "bank": .95}.get(self.kind[side][k], 1.25)
             foot = self._edge[side][k] + r.right[k]*sign*min(off, self.room[side][k])
             head = foot + np.array([0, 4.3, 0]) - r.right[k]*sign*1.1
-            self.lamps.append((foot, head, r.right[k]*sign, r.forward[k]))
+            if self.clear(foot):
+                self.lamps.append((foot, head, r.right[k]*sign, r.forward[k]))
             s += max(8.0, gap[k])
         self.heads = np.array([q[1] for q in self.lamps]).reshape(-1, 3)
 
@@ -232,13 +395,13 @@ class Level:
         share = np.array(share, float)/sum(share)
         items = []           # proto, x, y, z, yaw, scale
         # low plants sit on the roadside strips themselves
-        for side in ("left", "right"):
-            sign = -1 if side == "left" else 1
-            off, h = self.prof[side]
+        for lv, side in ((lv, side) for lv in self.roads for side in ("left", "right")):
+            sign, r = -1 if side == "left" else 1, lv.route
+            off, h = lv.prof[side]
             low = spec.get("plants", 1.0)
             for i in range(0, r.n - 1):
-                kind = self.kind[side][i]
-                if self.room[side][i] < 1.5:
+                kind = lv.kind[side][i]
+                if lv.room[side][i] < 1.5 or lv.cut[side][i]:
                     continue
                 first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3, "alp": 2.9, "drop": 1.8, "street": 9}[kind]
                 n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5, "alp": 4.0, "drop": 3.5, "street": 0}[kind])
@@ -246,11 +409,12 @@ class Level:
                     o = first + (off[i, 6] - first)*rng.random()**1.4
                     if o > off[i, 6]:
                         continue
-                    y = self._edge[side][i, 1] + np.interp(o, off[i], h[i])
-                    p = self._edge[side][i] + r.right[i]*sign*o + r.forward[i]*rng.uniform(0, STEP)
-                    tall = o > 2.4 and rng.random() < .45*self.trees[side][i]
+                    y = lv._edge[side][i, 1] + np.interp(o, off[i], h[i])
+                    p = lv._edge[side][i] + r.right[i]*sign*o + r.forward[i]*rng.uniform(0, STEP)
+                    tall = o > 2.4 and rng.random() < .45*lv.trees[side][i]
                     items.append(("bush" if tall else "tuft", p[0], y - .05, p[2], rng.random()*6.28, rng.uniform(.7, 1.3)*(1 if tall else 1.0)))
         # trees stand on the terrain
+        r = self.all
         cell = 3.6
         gx, gz = np.arange(self.gx[1], self.gx[-2], cell), np.arange(self.gz[1], self.gz[-2], cell)
         X, Z = np.meshgrid(gx, gz)
@@ -260,11 +424,11 @@ class Level:
         P, d, i = P[keep], d[keep], i[keep]
         side = self._side_of(P, i)
         e = d - r.width[i]/2
-        want = np.where(side < 0, self.trees["left"][i], self.trees["right"][i])
-        reach = np.where(side < 0, self.prof["left"][0][i, 6], self.prof["right"][0][i, 6])
+        want = np.where(side < 0, r.trees["left"][i], r.trees["right"][i])
+        reach = np.where(side < 0, r.prof["left"][0][i, 6], r.prof["right"][0][i, 6])
         clump = .55 + .75*np.sin(P[:, 0]*.071 + 1.3)*np.sin(P[:, 1]*.063 + .4)
         chance = want*np.clip(clump + .25, .12, 1)*np.where(e < 26, .95, np.where(e < 50, .60, .34))
-        ends = ((i < 2) | (i > r.n - 3)) & (not r.loop)                       # past the ends, trees close the view
+        ends = ((i < 2) | (i > r.n - 3)) & (not self.route.loop)                       # past the ends, trees close the view
         chance = np.where(ends, np.maximum(chance, .6*(e < 40)), chance)
         ok = (rng.random(len(P)) < chance) & (e > np.where(ends, 5, np.maximum(3.4, reach*.8)))
         P, e = P[ok], e[ok]
@@ -310,7 +474,9 @@ class Level:
         i = np.arange(int(a/STEP), int(b/STEP) + 1, k)
         last = min(int(round(b/STEP)), self.route.n - 1)
         i = i[i <= last]
-        return np.append(i, last) if i[-1] != last else i
+        i = np.append(i, last) if i[-1] != last else i
+        more = np.arange(i[0], last + 1)
+        return np.union1d(i, more[self.fine[more]])
 
     def chunks(self):
         L, out, a = self.route.length, [], 0.0
@@ -336,6 +502,11 @@ class Level:
         half = r.width[i]/2
         P = np.stack([r.at(r.s[i], k*half) for k in u], 1)
         P[..., 1] += lift + np.maximum(0, 1 - np.abs(u))[None]*.05
+        if self.name != "main":                           # slips under the roads it meets
+            for name, other in self.routes.items():
+                if name == self.name:
+                    break
+                P[..., 1] -= .09*np.clip(-outside(P.reshape(-1, 3)[:, [0, 2]], other)/.3, 0, 1).reshape(P.shape[:2])
         uv = np.stack([np.broadcast_to((u + 1)/2, P.shape[:2]), np.repeat(r.s[i][:, None]/8, len(u), 1)], -1)
         return P, uv
 
@@ -355,7 +526,7 @@ class Level:
                 n = int(24/STEP)
                 i = np.arange(0, r.n, n)
                 q = r.pos[i][:, [0, 2]] + r.right[i][:, [0, 2]]*(sign*(off + 5*np.sin(i*.37)))[:, None]
-                d = nearest(q, r.pos[:, [0, 2]])[0]
+                d = nearest(q, self.all.pos[:, [0, 2]])[0]
                 y = self.grid(self.H, q)
                 for k in range(len(i) - 1):
                     if min(d[k], d[k + 1]) < off*.82 or self.trees[side][i[k]] < .15:
