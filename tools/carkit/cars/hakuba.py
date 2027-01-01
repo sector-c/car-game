@@ -46,12 +46,12 @@ def extras(m, lv):
             m.disc("lamps_head", "spot", (x, .865, 2.17), .095, (0, .03, 1), 12, .10)
         m.box("body", "black", (0, .755, 2.03), (.50, .785, 2.14))
         m.box("body", "top", (-.34, .90, 1.56), (.06, .965, 1.16), taper=(.9, .5), shift=(0, -.10), mirror=False)   # off-centre turbo scoop
-        m.box("body", "black", (-.315, .915, 1.56), (.035, .948, 1.563), mirror=False)
+        m.box("body", "black", (-.315, .915, 1.49), (.035, .945, 1.563), mirror=False)
         for k in range(4):                                                                            # rear window slats
             z, y = -1.06 - .115*k, 1.262 - .078*k
             m.box("body", "black", (0, y, z - .055), (.50 + .02*k, y + .016, z + .035), shift=(0, -.01))
         m.box("body", "black", (0, .205, 1.88), (.74, .225, 2.25), taper=(.98, 1))
-        m.box("body", "tyre", (.62, .05, .80), (.86, .22, .82)); m.box("body", "tyre", (.62, .05, -1.81), (.86, .23, -1.79))
+        m.mudflaps(SPEC)
         for x in (-.50, -.38):
             m.tube("body", "metal", (x, .27, -2.06), (x, .27, -2.35), .042, 8, mirror=False); m.disc("body", "black", (x, .27, -2.351), .034, (0, 0, -1), 8, mirror=False)
 

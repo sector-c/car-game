@@ -62,9 +62,9 @@ def extras(m, lv):
         m.box("body", "accent2", (-.15, y - .015, -.44), (.15, y + .05, -.14), taper=(.85, .5), shift=(0, -.06), mirror=False)   # roof vent
         m.box("body", "black", (-.13, y - .005, -.145), (.13, y + .035, -.135), taper=(.95, 1), mirror=False)
         m.box("body", "black", (-.56, .245, 1.60), (.56, .262, 1.90), taper=(.96, 1), mirror=False)
-        m.box("body", "tyre", (.62, .05, .77), (.84, .22, .79)); m.box("body", "tyre", (.62, .05, -1.71), (.84, .25, -1.69))
+        m.mudflaps(SPEC)
         for x in (.36, .45):                                                                            # twin pipes on one side
-            m.tube("body", "metal", (x, .30, -1.95), (x, .30, -2.14), .032, 8, mirror=False); m.disc("body", "black", (x, .30, -2.141), .025, (0, 0, -1), 8, mirror=False)
+            m.tube("body", "metal", (x, .365, -1.95), (x, .365, -2.14), .032, 8, mirror=False); m.disc("body", "black", (x, .365, -2.141), .025, (0, 0, -1), 8, mirror=False)
 
 
 SPEC["extras"] = extras
