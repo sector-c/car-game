@@ -23,7 +23,7 @@ The tools are in `sector-c/car-game` under `tools/carkit`. `tools/carkit/README.
 
 The game uses Godot 4.8 with C#. Copy the GLB into the project, add a `CarVisual` node (`godot/addons/car_visual/CarVisual.cs`), set `Model` to the GLB, and feed it from the physics: `SteerAngle` (radians, positive right), `SetWheel(i, travel, spinRate)` with the order front left, front right, rear left, rear right, `HeadLampsOn` and `BrakeLampsOn`. It turns the model so the nose faces -Z, switches detail levels by distance and stops Godot from simplifying them.
 
-**Drivers are separate models, never part of a car.** Cars ship with empty seats, a steering wheel and two nodes, `seat_driver` and `seat_codriver`. `python3 crew.py OUT` writes `driver.glb` and `codriver.glb`, near-black figures that read by their outline. The game seats them while it runs with `SetOccupant(CarSeat.Driver, scene)`, and `ClearOccupant` or `TakeOccupant` empties the seat. Any other character works if it is posed sitting, faces +Z, has its origin at the hips and is at most 0.80 m from there to the top of the head. The full rules are in `godot/addons/car_visual/README.md`.
+**Drivers are separate models, never part of a car.** Cars ship with empty seats, a steering wheel and two nodes, `seat_driver` and `seat_codriver`. `python3 crew.py OUT` writes `driver.glb` and `codriver.glb`, near-black figures that read by their outline. The game seats them while it runs with `SetOccupant(CarSeat.Driver, scene)`, and `ClearOccupant` or `TakeOccupant` empties the seat. Any other character works if it is posed sitting, faces +Z, has its origin at the hips and is at most 0.80 m from there to the top of the head and reaches at most 0.03 m below. The full rules are in `godot/addons/car_visual/README.md`.
 
 ## How the original cars are built
 
@@ -106,6 +106,7 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 | Looks soft or like a toy | Add creases, the bumper step and arch lips, then more stickers. Adding polygons does not help |
 | Lettering cut off | It runs into an arch or a panel edge. Move or shrink it |
 | "seated figures clear the cabin" fails | Raise `drop`, or move `z` in `cabin.seats` back from the windscreen |
+| "Seats are ... mm above the floor" fails | The car is too low for a seated figure. Raise the roof, lower the `sill`, or reduce `drop` in `cabin.seats` while the cabin check still passes |
 | Driver hard to see in the game | Keep the figure darker than the `cabin` color and the glass near 50% opacity, and move `z` clear of the door pillar |
 | Slab sides | Move the middle line out 2 to 4 cm and pull the sill in |
 | Wrong proportions | Wheels too small, cabin too tall or glass too deep. Compare with rule 1 |

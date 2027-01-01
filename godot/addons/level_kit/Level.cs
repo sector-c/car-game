@@ -19,12 +19,20 @@ public partial class Level : Node3D
     /// <summary>The index of the checkpoint the followed node has just passed.</summary>
     [Signal] public delegate void CheckpointReachedEventHandler(int index);
     [Signal] public delegate void FinishedEventHandler();
+    /// <summary>A lap of a circuit is complete. lap counts from 1, seconds is its time.</summary>
+    [Signal] public delegate void LapCompletedEventHandler(int lap, float seconds);
     /// <summary>It is time to call this corner. Index is its place in PaceNotes.</summary>
     [Signal] public delegate void PaceNoteDueEventHandler(int index);
 
     [Export(PropertyHint.Dir)] public string Folder { get; set; } = "res://levels/cedar_pass";
+    /// <summary>Which way round, on a level with several. Empty or "full" is the whole road. Set it before the level enters the tree.</summary>
+    [Export] public string Layout { get; set; } = "";
+    /// <summary>Barriers close the roads that the layout leaves out. Turn off to roam over all of them.</summary>
+    [Export] public bool Barriers { get; set; } = true;
     /// <summary>The car. Checkpoints, the finish and pace notes follow it.</summary>
     [Export] public Node3D? Follow { get; set; }
+    /// <summary>Laps until Finished, on a circuit. Other levels ignore it.</summary>
+    [Export(PropertyHint.Range, "1,99")] public int Laps { get; set; } = 1;
     /// <summary>How long before a corner its call is due, so a faster car hears it from farther away.</summary>
     [Export] public float CallSeconds { get; set; } = 3.5f;
     /// <summary>Collision layer of the ground and the roadside walls.</summary>
@@ -46,7 +54,13 @@ public partial class Level : Node3D
 
     /// <summary>True when the level was built after dark. The car then needs headlights, such as CarLights.</summary>
     public bool IsNight { get; private set; }
+    /// <summary>True when the road leads back to its start. Progress then begins again at 0 with every lap.</summary>
+    public bool IsCircuit { get; private set; }
+    /// <summary>The lap the followed node is on, from 1.</summary>
+    public int Lap { get; private set; } = 1;
     public string Title { get; private set; } = "";
+    /// <summary>The names of all layouts, "full" first.</summary>
+    public IReadOnlyList<string> Layouts { get; private set; } = new[] { Whole };
     public float Length { get; private set; }
     public float FinishAt { get; private set; }
     public IReadOnlyList<float> Checkpoints { get; private set; } = Array.Empty<float>();
@@ -55,12 +69,14 @@ public partial class Level : Node3D
     public float Progress { get; private set; }
     public Transform3D Start => At(_startAt);
 
+    private const string Whole = "full";
     private Vector3[] _road = Array.Empty<Vector3>();
     private float[] _heading = Array.Empty<float>(), _width = Array.Empty<float>();
     private (float From, string Name)[] _surfaces = Array.Empty<(float, string)>();
     private float _step = 4, _startAt;
     private int _nextCheckpoint, _nextNote;
     private bool _finished;
+    private float _driven, _lapTime;                        // metres since the line, less what was driven backward
     private Vector3 _last;
     private Vector3[] _lamps = Array.Empty<Vector3>();      // street lamps first, then tunnel lamps
     private int _street;
@@ -90,7 +106,7 @@ public partial class Level : Node3D
         Node world = scene.Instantiate();
         AddChild(world);
         var seen = new HashSet<Material>();
-        foreach (MeshInstance3D m in Meshes(world)) Dress(m, seen);
+        foreach (MeshInstance3D m in Meshes(world).ToArray()) Dress(m, seen);
         Plant(d, plants, seen);
         foreach (JsonElement p in d.GetProperty("props").EnumerateArray()) Prop(p);
         Lamps(d);
@@ -116,11 +132,15 @@ public partial class Level : Node3D
         _nextCheckpoint = _nextNote = 0;
         _finished = false;
         Progress = _startAt;
+        Lap = 1;
+        _driven = _startAt - FinishAt;
+        _lapTime = 0;
     }
 
     /// <summary>A place on the road: meters from the start, meters to the right of the middle. It faces along the road.</summary>
     public Transform3D At(float distance, float right = 0)
     {
+        if (IsCircuit) distance = Mathf.PosMod(distance, Length);
         float t = Mathf.Clamp(distance / _step, 0, _road.Length - 1.001f);
         int i = (int)t;
         t -= i;
@@ -129,7 +149,7 @@ public partial class Level : Node3D
         return new Transform3D(basis, _road[i].Lerp(_road[i + 1], t) + basis.X * right);
     }
 
-    public float WidthAt(float distance) => _width[Math.Clamp((int)(distance / _step), 0, _width.Length - 1)];
+    public float WidthAt(float distance) => _width[Math.Clamp((int)((IsCircuit ? Mathf.PosMod(distance, Length) : distance) / _step), 0, _width.Length - 1)];
 
     /// <summary>The name of the road's surface at a distance, such as Tarmac or Gravel.</summary>
     public string SurfaceAt(float distance)
@@ -143,15 +163,17 @@ public partial class Level : Node3D
     /// <summary>Meters from the start to the point of the road closest to a place. Looks near `from` when it is given.</summary>
     public float DistanceAlong(Vector3 place, float from = -1)
     {
-        int a = 0, b = _road.Length - 2;
+        int legs = _road.Length - 1, a = 0, b = legs - 1;
         if (from >= 0)
         {
-            a = Math.Max(0, (int)(from / _step) - 8);
-            b = Math.Min(b, (int)(from / _step) + 12);
+            a = (int)(from / _step) - 8;
+            b = a + 20;
+            if (!IsCircuit) (a, b) = (Math.Max(0, a), Math.Min(b, legs - 1));
         }
         float best = float.MaxValue, along = 0;
-        for (int i = a; i <= b; i++)
+        for (int k = a; k <= b; k++)
         {
+            int i = Mathf.PosMod(k, legs);                  // on a circuit the last leg is next to the first
             Vector3 leg = _road[i + 1] - _road[i];
             float t = Mathf.Clamp((place - _road[i]).Dot(leg) / leg.LengthSquared(), 0, 1);
             float far = place.DistanceSquaredTo(_road[i] + leg * t);
@@ -168,18 +190,40 @@ public partial class Level : Node3D
         // A jump means the car was put somewhere else, so look along the whole road.
         bool moved = now.DistanceTo(_last) > 20;
         _last = now;
+        float before = Progress;
         Progress = DistanceAlong(now, moved ? -1 : Progress);
+        _lapTime += (float)delta;
         if (moved)
         {
+            _driven = Progress - FinishAt;
             _nextCheckpoint = Checkpoints.Count(c => c <= Progress);
             _nextNote = PaceNotes.Count(n => n.At <= Progress);
             return;
+        }
+        if (IsCircuit)
+        {
+            _driven += Mathf.Wrap(Progress - before, -Length / 2, Length / 2);
+            if (_driven >= Length)
+            {
+                _driven -= Length;
+                EmitSignal(SignalName.LapCompleted, Lap, _lapTime);
+                _nextCheckpoint = _nextNote = 0;
+                _lapTime = 0;
+                if (!_finished && Lap >= Laps)
+                {
+                    _finished = true;
+                    EmitSignal(SignalName.Finished);
+                }
+                Lap++;
+            }
+            // Over the end of the road but not yet over the line, or backed up behind the line at the start.
+            if (_driven < 0 || _driven > Length - FinishAt) return;
         }
         while (_nextNote < PaceNotes.Count && Progress + Math.Max(speed * CallSeconds, 25) >= PaceNotes[_nextNote].At)
             EmitSignal(SignalName.PaceNoteDue, _nextNote++);
         while (_nextCheckpoint < Checkpoints.Count && Progress >= Checkpoints[_nextCheckpoint])
             EmitSignal(SignalName.CheckpointReached, _nextCheckpoint++);
-        if (_finished || Progress < FinishAt) return;
+        if (IsCircuit || _finished || Progress < FinishAt) return;
         _finished = true;
         EmitSignal(SignalName.Finished);
     }
@@ -187,11 +231,23 @@ public partial class Level : Node3D
     private void ReadRoute(JsonElement d)
     {
         IsNight = d.GetProperty("night").GetBoolean();
+        _step = d.GetProperty("route_step").GetSingle();
+        if (Layout.Length == 0) Layout = Whole;
+        if (d.TryGetProperty("layouts", out JsonElement layouts))
+            Layouts = layouts.EnumerateArray().Select(l => l.GetProperty("name").GetString()!).Prepend(Whole).ToArray();
+        if (!Layouts.Contains(Layout))
+        {
+            GD.PushError($"{Name}: {Folder} has no layout {Layout}, only {string.Join(", ", Layouts)}.");
+            Layout = Whole;
+        }
+        // A layout brings its own title, road, gates and notes. The rest of the file is about the place.
+        if (Layout != Whole) d = layouts.EnumerateArray().First(l => l.GetProperty("name").GetString() == Layout);
         Title = d.GetProperty("title").GetString() ?? "";
         Length = d.GetProperty("length").GetSingle();
         FinishAt = d.GetProperty("finish").GetSingle();
         _startAt = Progress = d.GetProperty("start").GetSingle();
-        _step = d.GetProperty("route_step").GetSingle();
+        IsCircuit = d.TryGetProperty("loop", out JsonElement loop) && loop.GetBoolean();
+        _driven = _startAt - FinishAt;
         float[] r = Floats(d.GetProperty("route"));
         int n = r.Length / 5;
         (_road, _heading, _width) = (new Vector3[n], new float[n], new float[n]);
@@ -208,10 +264,21 @@ public partial class Level : Node3D
             p.GetProperty("into").GetBoolean())).ToArray();
     }
 
-    /// <summary>Names carry the meaning: drive_Gravel_... is ground, stop_... a wall, overlay_... lies on the road, roof_... covers a tunnel.</summary>
+    /// <summary>Names carry the meaning: drive_Gravel_... is ground, stop_... a wall, overlay_... lies on the road, roof_... covers a tunnel.
+    /// only_A+B_ in front of such a name keeps it to the layouts A and B.</summary>
     private void Dress(MeshInstance3D m, HashSet<Material> seen)
     {
         string name = m.Name;
+        if (name.StartsWith("only_"))
+        {
+            string[] parts = name.Split('_', 3);
+            if (!parts[1].Split('+').Contains(Layout) || !Barriers && parts[2].Contains("closed"))
+            {
+                m.Free();
+                return;
+            }
+            name = parts[2];
+        }
         if (name.StartsWith("drive_") || name.StartsWith("stop_"))
         {
             var body = new StaticBody3D { Name = name + "_body", CollisionLayer = GroundLayer, CollisionMask = 0 };
