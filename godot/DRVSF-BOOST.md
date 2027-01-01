@@ -48,3 +48,7 @@ The input file and archive were materialized from the owner's supplied files, un
 - Browser: hold E or standard gamepad R1/RB button; touch BOOST. Choose capacity and recharge upgrades separately. Changing setup resets the run. Boost is exposed in V1 and V2 and not in Sega Rally baseline. The original Carkit roster still uses its existing matched vehicle specs.
 - Godot demo: hold E or R1; U cycles size, I cycles recharge. Boost is never exercised implicitly by legacy driving input.
 - Numerical tests: node check-boost.mjs validates every capacity, the recharge bands and multipliers, rearm/release, empty and disallowed activation, boost benefit in V1/V2, and no drain without input. Native DriverSfCheck validates the same burst durations/rearm and benefit while preserving all earlier driving and roster regression tests. Physical effects still need retail replay/telemetry calibration.
+
+
+## Follow-up: native V10 camera
+See [Native boost and turn study](DRVSF-NATIVE-BOOST-TURN.md) for the recovered speed/pressure-dependent camera response and turn/drift primitives. Browser V10 includes these findings; the physical boost solver and native Godot implementation are unchanged.

@@ -69,3 +69,7 @@ The experimental **PS3 data chase** is the browser default; **V8 chase** is the 
 Independent JS test suite validates all eleven mounts, angle samples, recurrence, aspect conversion, boost, release, rear look and collision. The previous V8 checks continue to pass unchanged in the V8 comparison mode, as do model, boost and vehicle-physics tests. Actual browser driving on Jammer XT reached 74 km/h with 79° horizontal FOV and boosted to 86 km/h; V8 comparison selected and switched back successfully, original model loaded. The new camera frames the car far closer than V8. This is an observable improvement in fidelity to recovered parameter geometry, not a claim that it matches original-game feel without reference footage.
 
 Next: follow the full native yaw path around 0x214080–0x216114 and trace the ability camera adapter for boost displacement, before running one controlled original-game camera capture at idle, acceleration, cornering and boost. No need to make repeated game patches.
+
+
+## Follow-up: native V10 camera
+See [Native boost and turn study](DRVSF-NATIVE-BOOST-TURN.md) for the recovered speed/pressure-dependent camera response and turn/drift primitives. Browser V10 includes these findings; the physical boost solver and native Godot implementation are unchanged.

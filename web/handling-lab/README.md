@@ -20,3 +20,6 @@ Use C (controller Select) to switch views; hold Q or click the right stick to lo
 
 
 V9: PS3 data chase (default) uses the recovered nonlinear lens curve/recurrence and donor-specific mounts. V8 chase remains selectable; yaw, terrain and boost envelope are still independent candidates. Run `node check-native-camera.mjs` in addition to the V8 checks. See [PS3 native camera recovery](../../godot/DRVSF-NATIVE-CAMERA.md) for evidence and limits.
+
+
+V10: PS3 native-informed chase (default) adds the recovered speed/pressure-dependent boost transfer function, five-position direction recurrence, and a flat-ground drift adaptation. V9/V8 remain selectable; physics unchanged. Run `node check-native-camera-v10.mjs`. See [native boost and turn study](../../godot/DRVSF-NATIVE-BOOST-TURN.md).

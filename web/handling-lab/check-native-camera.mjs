@@ -8,7 +8,7 @@ near(sourceCatchUp(0,1,1/120),.1);
 near(sourceCatchUp(0,1,1/60),.19);
 near(verticalFromHorizontal(60,16/9),35.9833978);
 const keys=['bubbi','coyote','dachs','falcata','hakuba','hibari','kestrel','pronghorn','suzaku','tabi','vantir'];
-const base={position:{x:0,y:0,z:0},heading:0,slide:0,speed:0,reverse:false,bodyRoll:0,boostActive:false,boostPressure:0,mode:'chase',aspect:16/9};
+const base={position:{x:0,y:0,z:0},heading:0,slide:0,speed:0,reverse:false,bodyRoll:0,boostActive:false,boostPressure:0,mode:'sourceV9',aspect:16/9};
 const sample=(r,i,n=120,dt=1/60,w={})=>{let p;for(let k=0;k<n;k++)p=r.step(i,dt,w);return p};
 for(const key of keys){
  const size=cameraSize(key,2.5),m=sourceMount(key),r=new DynamicCamera(),input={...base,size};

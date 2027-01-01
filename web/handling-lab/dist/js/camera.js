@@ -1,9 +1,9 @@
 // Partially recovered native lens, plus an independent camera rig.
-import {sourceLens,sourceCatchUp,sourceMount,verticalFromHorizontal} from './native-camera.js';
+import {sourceLens,sourceCatchUp,sourceMount,verticalFromHorizontal,SourceBoostCamera,SourceTurnCamera} from './native-camera.js';
 // The source confirms separate dynamic chase inputs, 3 / 2 / 20 / .05 boost settings.
 // Units, world-space geometry, smoothing law and speed FOV curve below are authored candidates.
-export const CAMERA_MODES=['chase','driver','bonnet','bumper','pilot','legacy'];
-export const CAMERA_NAMES={chase:'PS3 data chase',pilot:'V8 chase',driver:'Driver eye',bonnet:'Bonnet',bumper:'Bumper',legacy:'Legacy chase'};
+export const CAMERA_MODES=['chase','driver','bonnet','bumper','sourceV9','pilot','legacy'];
+export const CAMERA_NAMES={chase:'PS3 native-informed chase',sourceV9:'V9 data chase',pilot:'V8 chase',driver:'Driver eye',bonnet:'Bonnet',bumper:'Bumper',legacy:'Legacy chase'};
 export const CAMERA_SOURCE=Object.freeze({fovPositive:.1,fovNegative:.1,turn:.0328,roll:1,periscopeHeight:.2,periscopeFocus:.2,periscopeFocalRatePositive:.01,periscopeFocalRateNegative:.01,periscopeEyeRatePositive:.01,periscopeEyeRateNegative:.01,terrainCheckDistance:32.5,terrainCheckVehicleOffset:65,boostDistanceMax:3,boostDistanceSustain:2,boostFovMax:20,boostShakeScale:.05});
 const pi=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,exp=(dt,rate)=>1-Math.exp(-dt*rate);
 const angle=(a)=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -19,11 +19,11 @@ export function cameraSize(key,wheelbase){
 }
 export class DynamicCamera {
  constructor(){this.reset()}
- reset(){this.ready=false;this.mode=null;this.time=0;this.boostAge=0;this.pullback=0;this.boostFov=0;this.shake=0;this.orbit=0;this.arm=1;this.legacyEye=null}
+ reset(){this.sourceBoost=new SourceBoostCamera();this.sourceTurn=new SourceTurnCamera();this.ready=false;this.mode=null;this.time=0;this.boostAge=0;this.pullback=0;this.boostFov=0;this.shake=0;this.orbit=0;this.arm=1;this.legacyEye=null}
  step(input,dt,world={}){
   dt=clamp(Number.isFinite(dt)?dt:0,0,.1);
   const mode=CAMERA_MODES.includes(input.mode)?input.mode:'chase', snap=!this.ready||mode!==this.mode||input.snap;
-  const native=mode==='chase', chase=native||mode==='pilot';
+  const moreNative=mode==='chase',native=moreNative||mode==='sourceV9', chase=native||mode==='pilot';
   const p=input.position, speed=Math.max(0,input.speed||0),body=input.heading+input.slide,travel=input.reverse?input.heading+pi:input.heading;
   const size=input.size, roof=size.height, length=size.front+size.rear;
   const velocityBlend=.22+.63*clamp(speed/18,0,1);
@@ -35,8 +35,9 @@ export class DynamicCamera {
    this.heading=headingAim;this.orbit=orbitAim;this.anchorY=p.y;this.terrainEye=0;this.terrainFocus=0;this.arm=1;this.roll=0;
    this.eyeOffset=null;this.focusOffset=null;this.fov=null;this.nativeSpeed=undefined;this.mode=mode;this.ready=true;
   }
-  this.heading+=angle(headingAim-this.heading)*exp(dt,chase?3.9:14);
-  this.heading=angle(this.heading);
+  let driftBias=0;
+  if(moreNative){const t=this.sourceTurn.step(body,travel,p,speed,input.reverse,dt,snap);this.heading=t.heading;driftBias=t.bias;}
+  else{this.heading+=angle(headingAim-this.heading)*exp(dt,chase?3.9:14);this.heading=angle(this.heading);}
   this.orbit+=angle(orbitAim-this.orbit)*exp(dt,10);
   this.orbit=angle(this.orbit);
   this.time+=dt;
@@ -48,6 +49,8 @@ export class DynamicCamera {
   }else{
    this.boostAge=0;const relax=exp(dt,7);this.pullback=lerp(this.pullback,0,relax);this.boostFov=lerp(this.boostFov,0,relax);this.shake=lerp(this.shake,0,relax);
   }
+  const sourceFx=this.sourceBoost.step(!!input.boostActive,speed,input.topSpeed??55.88,dt);
+  const fx=moreNative?sourceFx:{pullback:this.pullback,boostFov:this.boostFov,shake:this.shake};
   const forward=fwd(this.heading),view=fwd(this.heading+this.orbit),side=right(this.heading+this.orbit),bodyF=fwd(body),bodyR=right(body);
   let eyeOffset,focusOffset,baseFov,applyBoost=mode!=='legacy';
   const fast=clamp(speed/42,0,1),lookBackAmount=clamp(Math.abs(this.orbit)/pi,0,1);
@@ -72,12 +75,12 @@ export class DynamicCamera {
     const m=size.mount??sourceMount(), normalized=speed/75;
     this.nativeSpeed=this.nativeSpeed==null?normalized:sourceCatchUp(this.nativeSpeed,normalized,dt);
     const speedRatio=clamp(this.nativeSpeed,0,1);
-    const back=m.distance+m.pullback*speedRatio+this.pullback;
+    const back=m.distance+m.pullback*speedRatio+(moreNative?0:this.pullback);
     const up=.30+m.eyeRise+m.focusRise+this.terrainEye;
     const lead=(-m.targetZ+m.pivotZ*speedRatio)*(1-lookBackAmount);
     eyeOffset=vec(-view.x*back,up,-view.z*back);
     focusOffset=vec(view.x*lead,.30+m.focusRise+this.terrainFocus,view.z*lead);
-    baseFov=verticalFromHorizontal(sourceLens(this.nativeSpeed)+this.boostFov,input.aspect??16/9);
+    baseFov=verticalFromHorizontal(sourceLens(this.nativeSpeed)+fx.boostFov,input.aspect??16/9);
    }else{
     const back=6.6+length*.25+fast*.65+this.pullback;
     const up=2.05+roof*.65+this.terrainEye+fast*.15;
@@ -106,16 +109,17 @@ export class DynamicCamera {
   if(this.fov==null||mode==='legacy'||native)this.fov=baseFov;else this.fov=lerp(this.fov,baseFov,exp(dt,baseFov>this.fov?12:8));
   const anchor=vec(p.x,this.anchorY,p.z),pivot=plus(anchor,vec(0,Math.max(.6,roof*.6),0));
   const ideal=plus(anchor,this.eyeOffset),focus=plus(anchor,this.focusOffset);
+  if(moreNative){ideal.x-=view.x*fx.pullback;ideal.z-=view.z*fx.pullback;}
   // Collision snaps inward, extends softly once clear. Check after smoothing.
   const hit=chase&&world.clip?clamp(world.clip(pivot,ideal,.28),0,1):1;
   this.arm=hit<this.arm?hit:lerp(this.arm,hit,exp(dt,5));
   let eye=chase?mix(pivot,ideal,this.arm):ideal;
   if(mode==='legacy'){this.legacyEye=snap||!this.legacyEye?ideal:mix(this.legacyEye,ideal,exp(dt,11));eye=clone(this.legacyEye)}
   // Band-limited deterministic shake: no feedback into smoothed eye or steering.
-  const s=applyBoost?this.shake:0;
+  const s=applyBoost?fx.shake:0;
   if(s>0&&!input.reduceShake){eye.x+=side.x*s*Math.sin(this.time*2*pi*9);eye.z+=side.z*s*Math.sin(this.time*2*pi*9);eye.y+=s*.65*Math.sin(this.time*2*pi*13+.7);}
   const rollAim=chase?clamp((input.bodyRoll||0)*.15,-.045,.045):0;
   this.roll=lerp(this.roll,rollAim,exp(dt,12));
-  return {eye,focus,fov:clamp(this.fov,native?10:42,native?150:99),horizontalFov:native?sourceLens(this.nativeSpeed)+this.boostFov:null,roll:this.roll+(input.reduceShake?0:s*.12*Math.sin(this.time*2*pi*7)),pullback:mode==='legacy'?2*(input.boostPressure||0):chase?this.pullback:0,boostFov:mode==='legacy'?20*(input.boostPressure||0):this.boostFov,shake:input.reduceShake?0:s,arm:this.arm,bodyVisible:chase||mode==='legacy'||(mode==='bonnet'&&!input.lookBack),mode};
+  return {eye,focus,fov:clamp(this.fov,native?10:42,native?150:99),horizontalFov:native?sourceLens(this.nativeSpeed)+fx.boostFov:null,roll:this.roll+(input.reduceShake?0:s*.12*Math.sin(this.time*2*pi*7)),pullback:mode==='legacy'?2*(input.boostPressure||0):chase?fx.pullback:0,boostFov:mode==='legacy'?20*(input.boostPressure||0):fx.boostFov,shake:input.reduceShake?0:s,driftBias,visualPressure:moreNative?sourceFx.pressure:null,arm:this.arm,bodyVisible:chase||mode==='legacy'||(mode==='bonnet'&&!input.lookBack),mode};
  }
 }

@@ -33,5 +33,5 @@ for(const mode of CAMERA_MODES){const out=tick(new DynamicCamera(),{...input,mod
 const a=step(new DynamicCamera(),{...input,speed:30,boostActive:true},1,60);
 const b=step(new DynamicCamera(),{...input,speed:30,boostActive:true},1,120);
 assert.ok(Math.abs(a.pullback-b.pullback)<.03&&Math.abs(a.fov-b.fov)<.05);
-console.log('Camera chase, turn and wrap, boost peak/sustain/release and gating, reduce shake, hill, wall, reverse look, six views and frame rate checks passed.');
+console.log('Camera chase, turn and wrap, boost peak/sustain/release and gating, reduce shake, hill, wall, reverse look, seven views and frame rate checks passed.');
 console.log(JSON.stringify({rest,fast,peak,sustain:sustain.pullback,release:release.pullback,hill:hi.eye.y,blocked:gHit.arm,turn:turnDone.eye}));
