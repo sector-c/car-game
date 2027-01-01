@@ -97,21 +97,24 @@ export class World {
     this.cell = 8;
     this.ground = new Map();
     this.walls = new Map();
-    for (const part of level.ground) {
-      const surface = Math.max(SURFACES.indexOf(part.surface), 0), at = part.at;
-      for (let k = 0; k < part.tri.length; k += 3) {
-        const [a, b, c] = [0, 1, 2].map(j => at.slice(part.tri[k + j] * 3, part.tri[k + j] * 3 + 3));
-        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        const size = Math.hypot(nx, ny, nz) * (ny < 0 ? -1 : 1);
-        if (Math.abs(ny) < 1e-9) continue;
-        nx /= size; ny /= size; nz /= size;
-        this.put(this.ground, a, b, c, { a, ux, uz, vx, vz, det: ux * vz - uz * vx, nx, ny, nz, surface });
-      }
-    }
+    for (const part of level.ground) this.addGround(part);
     for (const [x, z, x2, z2, low, high] of level.walls) {
       const length = Math.hypot(x2 - x, z2 - z);
       this.put(this.walls, [x, 0, z], [x2, 0, z2], [x, 0, z], { x, z, tx: (x2 - x) / length, tz: (z2 - z) / length, length, low, high });
+    }
+  }
+
+  /** Triangles to drive on: at holds their corners and tri which corners belong together. */
+  addGround(part) {
+    const surface = Math.max(SURFACES.indexOf(part.surface), 0), at = part.at;
+    for (let k = 0; k < part.tri.length; k += 3) {
+      const [a, b, c] = [0, 1, 2].map(j => at.slice(part.tri[k + j] * 3, part.tri[k + j] * 3 + 3));
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const size = Math.hypot(nx, ny, nz) * (ny < 0 ? -1 : 1);
+      if (Math.abs(ny) < 1e-9) continue;
+      nx /= size; ny /= size; nz /= size;
+      this.put(this.ground, a, b, c, { a, ux, uz, vx, vz, det: ux * vz - uz * vx, nx, ny, nz, surface });
     }
   }
 

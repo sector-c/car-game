@@ -2,8 +2,8 @@
 import { Vector3 } from '../lib/three.module.js';
 import { Car, World, DEFAULTS, SURFACES, findContacts, fromRadians, radians } from './car.js';
 
-const clamp = (x, a, b) => Math.min(Math.max(x, a), b), mix = (a, b, t) => a + (b - a) * t;
-const toward = (x, to, step) => Math.abs(to - x) <= step ? to : x + Math.sign(to - x) * step;
+export const clamp = (x, a, b) => Math.min(Math.max(x, a), b), mix = (a, b, t) => a + (b - a) * t;
+export const toward = (x, to, step) => Math.abs(to - x) <= step ? to : x + Math.sign(to - x) * step;
 
 export class Road {
   constructor(data) {
@@ -80,7 +80,7 @@ export class RacingLine {
   }
 }
 
-const read = (values, distance) => {
+export const read = (values, distance) => {
   const t = clamp(distance / 4, 0, values.length - 1.001), i = Math.floor(t);
   return mix(values[i], values[i + 1], t - i);
 };
@@ -101,9 +101,9 @@ export const RIVALS = [
 const SIDE_BY_SIDE = 2.3, BESIDE = 5, ATTACK = 1.25;
 
 /** Steers and brakes one car along the racing line, goes around other cars and passes them. */
-class Rival {
+export class Rival {
   constructor(race, self, pace) {
-    Object.assign(this, { race, self, pace, line: race.line, wait: pace.reaction, attack: 0, park: null });
+    Object.assign(this, { race, self, pace, line: race.line, wait: pace.reaction, attack: 0, park: null, hold: null });
     const c = self.car.tuning, top = pace.top / 3.6, { lineBend, roadBend } = this.line;
     this.fast = this.line.speeds(c, top, pace.commitment, pace.braking, lineBend);
     this.road = this.line.speeds(c, top, pace.commitment, pace.braking, roadBend);
@@ -117,7 +117,8 @@ class Rival {
     const { car, distance: s } = this.self, v = car.speed;
     this.wait -= 1 / 60;
     if (this.wait > 0) return;
-    const wanted = this.park ? this.park.right - read(this.line.offset, s) : this.choose(s);
+    const wanted = this.park ? this.park.right - read(this.line.offset, s)
+      : this.hold !== null ? clamp(this.hold, -this.line.room(s), this.line.room(s)) - read(this.line.offset, s) : this.choose(s);
     this.aside = toward(this.aside, wanted, Math.min(.5 + v * .15, 4.5) / 60);
 
     // Steer at a point ahead, by asking for just the turn that leads there.
@@ -174,7 +175,7 @@ class Rival {
 }
 
 /** The handling model's own turning rule, solved for the steering wheel. */
-function steerFor(car, turn) {
+export function steerFor(car, turn) {
   const m = car.model, t = car.tuning, out = m.slide > 0 ? 0 : 1, share = m.speed / (t.TopSpeed * .278);
   const full = t.Surfaces[car.surface[out]].Turn * ((1 - m.power) * t.TurnOffGas + (1 - share) * t.TurnLowSpeed + t.TurnBase);
   return (fromRadians(turn / 60) - m.slideTurn * t.Surfaces[car.surface[out + 2]].SlideTurn) / Math.max(full, 1);
