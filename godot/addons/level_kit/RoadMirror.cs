@@ -100,7 +100,8 @@ public partial class RoadMirror : SubViewport
     /// <summary>Shader declarations for a surface that reflects. Call reflection() in fragment().</summary>
     public const string Declare = """
         uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_black;
-        uniform float shine = 1.0;
+        uniform float wet = 1.0;
+        uniform float amount = 1.0;
         uniform float curve = 1.0;
         vec3 reflection(vec3 at, vec3 view, vec3 normal, float grain, mat4 to_screen, float to_screen_up, vec2 pixel) {
             // A point as far under the mirror as the road is above it, so that things meet their reflection on slopes too.
@@ -115,13 +116,15 @@ public partial class RoadMirror : SubViewport
             for (int i = 0; i < 16; i++) {
                 float k = (float(i) + noise) / 16.0 * 2.0 - 1.0;
                 float w = 1.0 - 0.85 * k * k;
-                vec2 q = uv + vec2(0.0, k * 0.075);
+                vec2 q = uv + vec2(0.0, k * mix(0.12, 0.075, wet));
                 w *= step(0.0, q.y) * step(q.y, 1.0);
                 sum += min(texture(mirror, q).rgb, vec3(3.0)) * w;
                 all += w;
             }
-            float fresnel = 0.10 + 0.70 * pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 3.0);
-            return pow(sum / max(all, 0.001), vec3(curve)) * fresnel * shine * smoothstep(2.5, 1.0, abs(h));
+            // Water shines from every side. Dry tarmac only does so far ahead, where the eye skims along it.
+            float skim = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+            float fresnel = mix(0.015 + 0.33 * pow(skim, 5.0), 0.10 + 0.70 * pow(skim, 3.0), wet);
+            return pow(sum / max(all, 0.001), vec3(curve)) * fresnel * amount * smoothstep(2.5, 1.0, abs(h));
         }
         """;
 }

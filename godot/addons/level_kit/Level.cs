@@ -35,8 +35,10 @@ public partial class Level : Node3D
     /// <summary>Turn off when the scene brings its own sun and sky.</summary>
     [Export] public bool AddLight { get; set; } = true;
 
-    /// <summary>How strongly tarmac reflects lamps, signs and cars at night. 0 turns it off and saves drawing the level a second time.</summary>
-    [Export(PropertyHint.Range, "0,2")] public float RoadShine { get; set; } = 1;
+    /// <summary>Tarmac reflects lamps, signs and cars at night. Turn off to save drawing the level a second time.</summary>
+    [Export] public bool RoadReflections { get; set; } = true;
+    /// <summary>How wet the road looks at night, from 0, dry, to 1, just after rain. Only the look changes, not the grip.</summary>
+    [Export(PropertyHint.Range, "0,1")] public float Wetness { get; set; }
     /// <summary>Shiny cars on render layer 1 reflect the sky and the level around the followed car, by day and night.</summary>
     [Export] public bool CarReflections { get; set; } = true;
     /// <summary>Strength of the star-shaped glints on lamps at night, and of the extra glow around them. 0 turns them off.</summary>
@@ -83,7 +85,7 @@ public partial class Level : Node3D
         using JsonDocument file = JsonDocument.Parse(text);
         JsonElement d = file.RootElement;
         ReadRoute(d);
-        if (IsNight && RoadShine > 0) RoadMirror.Prepare();
+        if (IsNight && RoadReflections) RoadMirror.Prepare();
         Node world = scene.Instantiate();
         AddChild(world);
         var seen = new HashSet<Material>();
@@ -343,18 +345,18 @@ public partial class Level : Node3D
         string alpha = leaf ? "ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.4; ALPHA_ANTIALIASING_EDGE = 0.25; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(tex, 0));"
             : over ? "ALPHA = t.a * COLOR.a;" : "";
         if (leaf) modes += ", alpha_to_coverage";
-        // Tarmac shines, and pavement a little. Extra layers of it lie over the joints.
-        bool shiny = RoadShine > 0 && (name.StartsWith("road_") || name.StartsWith("overlay_blend_")) && (name.EndsWith("Tarmac") || name.EndsWith("Tunnel")) || RoadShine > 0 && name == "pave";
+        // Tarmac shines, and wet pavement a little. Extra layers of it lie over the joints.
+        bool shiny = RoadReflections && (name.StartsWith("road_") || name.StartsWith("overlay_blend_")) && (name.EndsWith("Tarmac") || name.EndsWith("Tunnel")) || RoadReflections && name == "pave";
         string code = $$"""
             shader_type spatial;
             render_mode {{modes}};
             uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
             uniform vec4 tint : source_color;
             uniform sampler2D glow : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
-            {{(RoadShine > 0 ? "global uniform vec4 road_mirror;" : "")}}
+            {{(RoadReflections ? "global uniform vec4 road_mirror;" : "")}}
             {{(shiny ? RoadMirror.Declare : "")}}
             void fragment() {
-                {{(RoadShine > 0 ? RoadMirror.Clip(RoadLayer) : "")}}
+                {{(RoadReflections ? RoadMirror.Clip(RoadLayer) : "")}}
                 vec4 t = texture(tex, UV) * tint;
                 ALBEDO = t.rgb * {{(lamp ? "0.0" : "0.8")}};
                 EMISSION = t.rgb * {{(lamp ? GlintStrength > 0 ? "9.0" : "5.0" : "COLOR.rgb * COLOR.rgb * 1.7")}};
@@ -373,7 +375,8 @@ public partial class Level : Node3D
         if (s.EmissionTexture != null) dark.SetShaderParameter("glow", s.EmissionTexture);
         if (shiny)
         {
-            dark.SetShaderParameter("shine", name == "pave" ? RoadShine * 0.3f : RoadShine);
+            dark.SetShaderParameter("wet", Wetness);
+            dark.SetShaderParameter("amount", name == "pave" ? 0.3f * Wetness : 1);
             _shiny.Add(dark);
         }
         return _dark[s] = dark;

@@ -9,7 +9,7 @@ using LevelKit;
 /// `check` to drive it unseen and exit 1 on trouble, and `shots=DIR` to save pictures
 /// along the road and quit, six of them unless `count=N` says otherwise, or at the distances in `at=100,250`.
 /// `car=NAME` puts a carkit model from res://cars/NAME.glb on the road in place of the blue box.
-/// `close` takes the pictures from beside the car's nose. `plain` turns reflections and glints off, to compare.
+/// `close` takes the pictures from beside the car's nose. `wet` makes the road look rained on. `plain` turns reflections and glints off, to compare.
 /// </summary>
 public partial class LevelDemo : Node3D
 {
@@ -32,10 +32,11 @@ public partial class LevelDemo : Node3D
         _check = args.Contains("check");
         _auto = _check || args.Contains("auto");
         _shots = args.FirstOrDefault(a => a.StartsWith("shots="))?[6..];
-        string name = args.FirstOrDefault(a => a is not ("check" or "auto" or "plain" or "close") && !a.Contains('=')) ?? "cedar_pass";
+        string name = args.FirstOrDefault(a => a is not ("check" or "auto" or "plain" or "wet" or "close") && !a.Contains('=')) ?? "cedar_pass";
         bool plain = args.Contains("plain");
         _level = new Level { Folder = $"res://levels/{name}" };
-        if (plain) (_level.RoadShine, _level.CarReflections, _level.GlintStrength) = (0, false, 0);
+        if (plain) (_level.RoadReflections, _level.CarReflections, _level.GlintStrength) = (false, false, 0);
+        if (args.Contains("wet")) _level.Wetness = 1;
         AddChild(_level);
         if (_level.Length == 0) { GetTree().Quit(1); return; }
         _car = GD.Load<PackedScene>("res://addons/slide_car/slide_car.tscn").Instantiate<SlideCar>();

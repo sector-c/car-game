@@ -14,7 +14,8 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 | `PaceNotes` | Every corner's call, grade 1 (slowest) to 6, radius and gap from the one before |
 | `TreeDistance`, `PlantDistance` | Where modeled trees give way to flat ones, and where grass disappears |
 | `IsNight` | True for a level built after dark. Add `CarLights` under the car's `Body` for headlights |
-| `RoadShine` | How strongly tarmac, and pavements a little, reflect lamps, signs and cars at night. 1 as built, 0 off |
+| `RoadReflections` | Tarmac, and wet pavements a little, reflect lamps, signs and cars at night |
+| `Wetness` | How wet the road looks at night, from 0, dry, to 1, just after rain. The grip stays the same |
 | `CarReflections` | Shiny cars reflect the sky and the level around the `Follow` car, by day and night |
 | `GlintStrength` | Star-shaped glints on lamps and the extra glow around them at night. 1 as built, 0 off |
 | `AddLight` | Turn off to use your own sun and sky |
@@ -27,7 +28,7 @@ At night the level's light is baked and glows by itself, so it needs no light in
 - **Cars:** a reflection probe moves with the `Follow` car and lights everything on render layer 1. Keep cars on that layer. `CarVisual` has the paint to go with it. Other cars see the same surroundings as the followed one.
 - **Glints:** a sheet over the picture draws every lamp and bright highlight out into a four-armed star (`Glints`).
 
-The road draws the level a second time and the probe six small times per frame. On a slow graphics card, turn off `CarReflections` first, then set `RoadShine` to 0. The level uses render layers 11 to 13. Leave them on in your camera's cull mask, or the effects disappear.
+The road draws the level a second time and the probe six small times per frame. On a slow graphics card, turn off `CarReflections` first, then `RoadReflections`. The level uses render layers 11 to 13. Leave them on in your camera's cull mask, or the effects disappear.
 
 The ground colliders carry the `surface` metadata that `slide_car` reads. Turn on MSAA for smooth leaf edges. When you export the game, add `*.json` to the files to include, or the level data stays behind.
 
@@ -37,4 +38,4 @@ The ground colliders carry the `surface` metadata that `slide_car` reads. Turn o
     godot res://demo/level_demo.tscn -- cedar_pass shots=/tmp/shots count=6                                 # pictures along the road
     godot res://demo/level_demo.tscn -- lantern_bay_night car=vantir_s4                                     # with a carkit model from res://cars/
 
-Add `plain` to turn reflections and glints off, `at=20,640` to choose where the pictures are taken, and `close` to take them from beside the car.
+Add `wet` for roads just after rain, `plain` to turn reflections and glints off, `at=20,640` to choose where the pictures are taken, and `close` to take them from beside the car.
