@@ -1,0 +1,160 @@
+---
+name: "make-level"
+description: "Make original drivable levels for car-game, in the country or a city, by day or night. Use when designing, building, changing or checking a level, course, stage or track."
+---
+
+# Make level
+
+Build original levels with the construction methods measured from arcade mountain and city courses. One short Python file describes the level. Out comes a folder that Godot loads and the `slide_car` car can drive.
+
+## Setup
+
+The tools are in `sector-c/car-game` under `tools/levelkit`, the sign lettering is in `tools/signkit`, and the Godot side is `godot/addons/level_kit`. `tools/levelkit/README.md` lists every key of the level file. Read it before writing one.
+
+    pip install numpy pillow
+    cd tools/levelkit
+    python3 build.py levels/NAME.py /tmp/out --check               # map and checks, a few seconds
+    python3 build.py levels/NAME.py ../../godot/levels             # the whole level, about a minute
+    python3 build.py levels/NAME.py ../../godot/levels --night     # the same level after dark, as NAME_night
+
+## How the originals are built
+
+Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md` and `docs/city/construction.md`.
+
+**Everywhere**
+
+1. **The road comes first, and everything hangs off it.** About 8.6 m wide.
+2. **The two sides differ, and keep changing.** Something closed on one side, a view on the other, then they swap.
+3. **Light is baked** into the vertex colours, by day and by night.
+4. **Textures are photos.** Drawn ones look clean and even up close, and people notice.
+5. **The picture is darker than you expect.** Roads are nearly black and shade is deep, so sunlit walls and signs stand out.
+6. **Shadows on the road are sharp** and lie on it as their own layer.
+7. **Small overlays tell the story:** worn lines, skid marks into slow corners, patches, arrow signs on the outside of bends.
+8. **What you drive on is separate from what you see.** The builder makes a finer driving mesh, with walls that follow the roadside.
+9. **Night is the same course with different light.** No sun or shade, lamps with a glow, and fog that goes almost black.
+
+**Mountain**
+
+- The road hardly ever runs straight: 43% is under 80 m radius, 36% nearly straight. Typical gradient 7%, steep parts 12%.
+- Plants are 72% of the triangles. They come in depth bands: grass and bushes at the edge, modeled trees from 2 m behind it, flat trees behind those, painted tree lines, then a far ridge.
+
+**City**
+
+- The roads are faster: 5 to 8% is under 80 m radius, about half is nearly straight. Mostly flat, with ramps of 5 to 12%.
+- The road changes level: on a deck above the streets, in a cutting, through a tunnel.
+- Buildings are 30 to 57% of the triangles. They stand close, 20 to 45 m tall with a few over 80 m, and rise about 19 m above a raised road.
+- Few wall and window textures serve all buildings. Outlines, billboards, shop signs and direction signs make the difference.
+- At night, windows and signs give off their own light. Lamp pools are painted onto the road.
+- Tunnels are orange by day and night, and so is the car inside them.
+
+## Workflow
+
+1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km.
+2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a city.
+3. **Draw the road** with `line` and `heights`. Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
+4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
+5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
+6. **Build and drive it.** Run the computer driver, then take pictures and look at every one.
+7. **Fix the two weakest views** and repeat. Expect two to four rounds.
+8. **Deliver** the map, three or four pictures and the level file. Zip the built folder if the user has no Python.
+
+## Country sides
+
+Put `rail` where the hill falls away, usually the outside of a climbing bend, and `rock`, `wall` or `bank` opposite. `verge` is flat and open.
+
+## City
+
+Set `place="city"`. The ground is flat at height 0, and `heights` decides what the road is:
+
+| Height | The road | Sides |
+|---|---|---|
+| 0, within 0.45 m | A street with shops, trees, power lines and pavements | `street` |
+| Above 0 | A ramp, then a deck on piers from 4.5 m | `parapet`, `panel` (sound wall), `railing` (open), `fence` (chain link), `twin` (a second carriageway) |
+| Below 0 | A cutting between tiled walls | `cutting` |
+| -6.2 or lower | A tunnel where `surface` is `Tunnel` | Set for you |
+
+- Use all four in one level if it fits. Coming out of a tunnel or up over the roofs is what people remember.
+- Allow 170 m of ramp for 10 m of height. Change from `street` to `parapet` just before the ramp starts to rise.
+- Use `railing` where there is something to see, and `panel` to close a side before a view opens. `twin` makes an expressway feel wide. It is scenery, 10 m across, and needs that room.
+- `buildings` sets their usual `height`, the share of `towers`, `density`, `styles` and wall colours. Low `flats`, `punched` and `brick` with `density=.6` read as a suburb. `glass`, `ribbon`, `office` and `fins` with more towers read as a business district.
+- Put `route_signs` before a ramp or tunnel, and `crossings` on streets.
+- Keep 50 m or more between two stretches of road, so buildings fit between them.
+- Keep `fog` low, about .0006. Haze is what makes a city look washed out.
+
+## Stores and signs
+
+- Lettering comes from `tools/signkit`: 26 open-source English and Japanese faces, picked by the job they do, such as `highway`, `road_jp`, `brush` or `neon`. Its README says what each is for. `pick(text, size, roles...)` finds a face that has every character.
+- A shopping street looks generic when the same flat board repeats. Mix Japanese and English, add small print such as opening hours and phone numbers, and vary the shape: flat boards, boxes, tall signs, awnings, round signs, lanterns.
+- The 48 stores are in `STORES` in `stores.py`. Keep the list at 48, or change `ACROSS` and `DOWN` with it. Invent every name, and start phone numbers with 00.
+- `signs_names` picks the billboards, and `route_signs` takes `"港|Harbour"` for a Japanese name over the Latin one.
+- Add a font only if its licence lets the file itself be passed on, and keep the licence beside it.
+
+## Textures
+
+- The photos are in `tools/levelkit/photos`, all CC0 from ambientCG and Poly Haven. `photos/SOURCES.md` lists them.
+- To add or change one, edit the tables at the top of `photos.py` and run `python3 photos.py NAME`. Both sites must be reachable: `ambientcg.com` and `dl.polyhaven.org`.
+- Only use pictures whose licence allows use and redistribution in a game. Check it at the source, and keep the credit list complete.
+- Good finds for a new place: a building front with its own window grid, a local paving, a bark or leaf, another sky.
+
+## Night
+
+- Use `--night` for a night version of a daytime level. For a level that is only ever dark, set `time="night"` in its file.
+- Get the road and roadsides right by day first. Mistakes are hard to see in the dark.
+- `lamps` is the distance between street lamps in metres, 36 in the country and 30 in a city unless set. A list such as `[(0, 36), (700, 0), (1100, 30)]` leaves a stretch dark, which makes the next lit part feel welcome. Light the slow corners.
+- `night=dict(...)` changes the look: `sky`, `haze`, `cloud`, `clouds`, `fog`, `moon` and `lamp`. Raise `moon` if the unlit road is hard to read.
+- In another scene, add the `CarLights` node under the car's `Body` when `Level.IsNight` is true. The demo does this already.
+
+## Reflections and glints
+
+- The `Level` node does these by itself. At night, tarmac reflects lamps, signs and cars. Shiny cars reflect the sky and the level around the followed car, by day and night.
+- `Wetness`, 0 to 1, makes a night road look just rained on. The grip stays the same, so use the `Wet` surface if it should also be slippery.
+- `GlintStrength` sets the stars on lamps, 1 as built and 0 off.
+- Gravel, dirt and snow stay dull. Keep cars on render layer 1, and leave layers 11 to 13 on in the camera's cull mask.
+- If the game runs slowly, turn off `CarReflections` first, then `RoadReflections`. The speed on a real graphics card has not been measured yet, so ask the user how it runs.
+
+## Check in Godot
+
+The game uses Godot 4.8 with C# (.NET 10). From `godot/`, after the level is in `godot/levels/`:
+
+    dotnet build
+    godot --headless --import
+    godot --headless --fixed-fps 60 --disable-render-loop res://demo/level_demo.tscn -- NAME check
+    xvfb-run -a godot --rendering-driver opengl3 --audio-driver Dummy --resolution 960x540 res://demo/level_demo.tscn -- NAME shots=/tmp/shots count=6
+
+The `check` run must print `ok` with about 0 s off the road and every surface the level has. It takes a few seconds. Pictures take about 20 seconds without a graphics card, and need no `xvfb-run` on a computer with a screen. To play a level by hand, run the demo scene with `-- NAME`, such as `-- lantern_bay_night`. Add `car=NAME` for a car from `godot/cars/`, `wet` for a road after rain, `plain` to compare without the effects, `at=20,640` to choose where pictures are taken and `close` for pictures beside the car.
+
+In a cloud session without Godot: download the mono build from the `godotengine/godot-builds` releases on GitHub. If Microsoft's download site is blocked, the conda-forge packages `dotnet-sdk` and `dotnet-runtime` hold the same SDK. Set `DOTNET_ROOT` to their `lib/dotnet` folder and `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
+
+## When a check fails
+
+- **Two stretches too close, or too different in height:** lengthen the straight between the hairpins, or flatten `heights` there.
+- **Corner too tight:** the inside edge needs about 10 m of radius on a 7.5 m road. Hairpins work well at 16 to 20.
+- **Zone after the end:** the map shows the real length. Move the zones, or add road.
+- **Too few corners or a long straight:** split the straight with a gentle 100 m bend.
+- **Street not at ground level, or tunnel not deep enough:** the message names the first bad distance. `heights` are smoothed over 50 m, so put the flat part 30 to 50 m before the zone that needs it.
+- **The computer driver gets stuck or falls:** read the distance it prints and look at that spot on the map.
+- **The level loads with an error, or its sky is black:** it was built by another version of the tools. Build it again.
+
+## Look for these in the pictures
+
+Put them beside a picture of the style you are after. Differences are easier to see than faults.
+
+- Everything pale and grey: lower `fog`, `ambient` and the tarmac colour.
+- Country: bare ground between road and trees. Raise `plants` and `trees`.
+- Country: trees all one colour. Add a second broadleaf kind to `mix` with autumn or lighter leaves.
+- City: empty ground beside the road. Raise `density`.
+- City: a street that is all in shade. Turn `sun` so that it shines along the street.
+- The same roadside on both sides for long stretches.
+- City: shops that look alike. Check that names, scripts, shapes and colours change from door to door.
+- At night, a road you can't read beyond the headlights. Add lamps at the next corner or raise `moon`.
+- A view with nothing in it. Place a landmark with `props`: a GLB of a hut, bridge, tower or parked car.
+
+## Limits
+
+- One road from start to finish. No loops, forks, junctions or overpasses yet. Tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
+- No water, traffic, trams or people yet.
+- Landmarks are models you make or the user supplies.
+
+## Originality
+
+Use the original courses for measurements only. Never copy their models, textures, signs, road layout or place names into a level or the repository. Textures are CC0 photos or painted by code. Invent names and logos. Use only open-source lettering, from `tools/signkit` for the world and `tools/carkit` for cars.

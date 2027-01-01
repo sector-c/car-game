@@ -9,6 +9,7 @@ import argparse
 import importlib.util
 import json
 import math
+from collections import defaultdict
 import os
 import sys
 
@@ -95,6 +96,49 @@ def make(name, mesh, atlas, spec, mats, smooth=38):
 
 
 # ---------------------------------------------------------------- checks
+def floating(meshes, tolerance=.006):
+    """Centres of the parts of level 0 that touch nothing leading back to the body shell. Mudflaps, stems and lamps belong to it."""
+    names = [n for n in ("body_lod0", "lamps_head_lod0", "lamps_brake_lod0", "glass_lod0", "interior_lod0") if n in meshes]
+    faces = [f[2] for n in names for f in meshes[n].faces]
+    cabin = [n in ("glass_lod0", "interior_lod0") for n in names for _ in meshes[n].faces]       # behind glass, so not reported
+    owner = list(range(len(faces)))
+    def find(i):
+        while owner[i] != i:
+            owner[i] = owner[owner[i]]
+            i = owner[i]
+        return i
+    at = {}
+    for i, q in enumerate(faces):                      # faces that share a corner are one part
+        for p in q:
+            k = tuple(np.round(p, 4))
+            owner[find(i)] = find(at.setdefault(k, i))
+    parts = defaultdict(list)
+    for i in range(len(faces)):
+        parts[find(i)].append(i)
+    trees = []
+    for group in parts.values():
+        v, f = [], []
+        for q in (faces[i] for i in group):
+            f.append(tuple(range(len(v), len(v) + len(q))))
+            v += [tuple(p) for p in q]
+        a = np.array(v)
+        trees.append((BVHTree.FromPolygons(v, f), a, a.min(0) - tolerance, a.max(0) + tolerance, len(group), all(cabin[i] for i in group)))
+    def touch(a, b):
+        if (a[2] > b[3]).any() or (b[2] > a[3]).any():
+            return False
+        if a[0].overlap(b[0]):
+            return True
+        return any(q[0].find_nearest(Vector(p), tolerance)[0] is not None for p_, q in ((a, b), (b, a)) for p in p_[1])
+    left = sorted(trees, key=lambda t: -t[4])
+    queue = [left.pop(0)]
+    while queue:
+        near = queue.pop()
+        hit = [t for t in left if touch(near, t)]
+        left = [t for t in left if not any(t is h for h in hit)]
+        queue += hit
+    return [np.round((t[2] + t[3])/2, 2).tolist() for t in left if not t[5]]
+
+
 def checks(spec, meshes):
     out = []
     def say(ok, text):
@@ -102,7 +146,7 @@ def checks(spec, meshes):
     for k, (lo, hi) in BUDGET.items():
         n = len(meshes[k].faces)
         say(lo <= n <= hi, f"{k}: {n} polygons, range {lo} to {hi}")
-    skin = meshes["body_lod0"].faces + meshes["interior_lod0"].faces + meshes["glass_lod0"].faces
+    skin = [f for n in ("body_lod0", "interior_lod0", "glass_lod0", "lamps_head_lod0", "lamps_brake_lod0") if n in meshes for f in meshes[n].faces]   # without the lamps, rays see into their rims
     P = np.concatenate([np.array(f[2]) for f in meshes["body_lod0"].faces])
     size = P.max(0) - P.min(0)
     say(abs(size[0] - spec["width"]) < .25, f"width {size[0]:.3f} m with mirrors, spec {spec['width']}")
@@ -118,7 +162,7 @@ def checks(spec, meshes):
         v += [tuple(p) for p in pts]
     tree = BVHTree.FromPolygons(v, f)
     rng, bad, hits = np.random.default_rng(1), [], 0
-    for _ in range(12000):
+    for _ in range(60000):                             # fewer make the share swing by a tenth of a percent between builds
         a, e = rng.uniform(0, 2*math.pi), rng.uniform(.03, 1.3)
         d = np.array((math.cos(a)*math.cos(e), math.sin(e), math.sin(a)*math.cos(e)))
         t = P.min(0) + rng.random(3)*size
@@ -145,6 +189,8 @@ def checks(spec, meshes):
     say(gap > .01, f"seated figures clear the cabin by {gap*1000:.0f} mm" + ("" if gap > .01 else f", closest at {where}"))
     thin = [q for part, _, q in meshes["body_lod0"].faces if np.linalg.norm(carkit.newell(q)) < 2e-6]
     say(len(thin) < 12, f"{len(thin)} sliver polygons")
+    loose = floating(meshes)
+    say(not loose, "every part is attached to the car" if not loose else f"{len(loose)} parts float free of the car, near {loose[:12]}")
     return out
 
 
