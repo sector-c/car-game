@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cedar Pass rally race</title>
+<meta name="claude:search" content="A playable 3D rally racing game in the browser. Race a hatchback against three computer rivals, Otis, Ren and Mika, over a wooded mountain pass with tarmac, a gravel crest and hairpins. Arcade sliding, Easy, Medium and Hard, finish times, keyboard, gamepad and touch controls. Similar to 1990s arcade rally games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+<canvas id="view" aria-label="The race"></canvas>
+
+<div id="hud">
+  <div id="place"><b>4</b><span>/ 4</span></div>
+  <ol id="order"></ol>
+  <div id="clock">0:00.00</div>
+  <div id="call"></div>
+  <div id="middle"></div>
+  <div id="speed"><b>0</b> km/h</div>
+</div>
+
+<div id="pad" aria-hidden="true">
+  <div id="wheel"><span>Steer</span><i></i></div>
+  <div id="pedals">
+    <button data-pedal="hand" tabindex="-1">Slide</button>
+    <button data-pedal="brake" tabindex="-1">Brake</button>
+    <button data-pedal="gas" tabindex="-1">Gas</button>
+  </div>
+</div>
+
+<div id="tools">
+  <button id="mute" title="Sound on or off (M)">Sound on</button>
+  <button id="back" title="Back on the road (R)">Back on road</button>
+  <button id="again" title="Start over (Esc)">Restart</button>
+</div>
+
+<main id="menu">
+  <h1>Cedar Pass</h1>
+  <p id="best"></p>
+  <div id="levels" role="group" aria-label="Difficulty">
+    <button data-level="Easy">Easy</button><button data-level="Medium">Medium</button><button data-level="Hard">Hard</button>
+  </div>
+  <button id="go">Race</button>
+  <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to drive, <kbd>Space</kbd> handbrake, <kbd>R</kbd> back on the road</p>
+  <p class="thumbs">Left thumb steers. Right thumb has gas, brake and slide.</p>
+</main>
+
+<section id="results" aria-live="polite">
+  <h2></h2>
+  <table><tbody></tbody></table>
+  <p id="record"></p>
+  <button id="next">Race again</button>
+</section>
+
+<div id="load"><h1>Cedar Pass</h1><div id="bar"><i></i></div><p>Loading the mountain</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
