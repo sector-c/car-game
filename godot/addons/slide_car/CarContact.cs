@@ -30,7 +30,7 @@ public static class CarContact
     {
         if (_tick == Engine.GetPhysicsFrames()) return;
         _tick = Engine.GetPhysicsFrames();
-        foreach (SlideCar car in Cars) car.Contact = null;
+        foreach (SlideCar car in Cars) (car.Contact, car.ContactWith) = (null, null);
         for (int i = 0; i < Cars.Count; i++)
         {
             for (int j = i + 1; j < Cars.Count; j++)
@@ -41,11 +41,21 @@ public static class CarContact
                     || !a.HitBox(out Transform3D placeA, out Vector3 halfA)
                     || !b.HitBox(out Transform3D placeB, out Vector3 halfB)
                     || Overlap(placeA, halfA, placeB, halfB) is not Vector3 push) continue;
-                // A car touching several others only reacts to the first, as in the arcade game.
-                a.Contact ??= push;
-                b.Contact ??= -push;
+                Touch(a, b, push);
+                Touch(b, a, -push);
             }
         }
+    }
+
+    /// <summary>
+    /// A car touching several others only reacts to the first, as in the arcade game. One that pushes it
+    /// counts before one that doesn't.
+    /// </summary>
+    private static void Touch(SlideCar car, SlideCar other, Vector3 push)
+    {
+        bool pushes = car.Yields || !other.Yields;
+        if (car.Contact != null && (car.IsPushed || !pushes)) return;
+        (car.Contact, car.ContactWith, car.IsPushed) = (push, other, pushes);
     }
 
     /// <summary>The vector that pushes a away from b, or null. The boxes may have any rotation.</summary>

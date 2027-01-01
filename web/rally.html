@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cedar Pass time rally</title>
+<meta name="claude:search" content="A playable 3D driving game in the browser for one or two players. Beat the clock over a wooded mountain pass full of slow traffic. Overtakes, jumps, drifts, speed marks, speed traps and giving way to fast cars score points and build a combo that one mistake breaks. Split screen on one keyboard or with gamepads, touch controls for one player. Similar to arcade time attack and score attack rally games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="rally.css">
+</head>
+<body class="loading">
+<canvas id="view" aria-label="The road"></canvas>
+
+<div id="halves"></div>
+<template id="half">
+  <section class="half">
+    <div class="score">0</div>
+    <div class="combo"></div>
+    <ol class="news"></ol>
+    <div class="top"><div class="clock">0.0</div><div class="bar"><i></i></div><div class="next"></div><div class="note"></div><div class="warning"></div></div>
+    <canvas class="mirror" width="420" height="120" aria-label="Mirror"></canvas>
+    <div class="speed"><b>0</b> km/h</div>
+    <div class="middle"></div>
+    <div class="card"></div>
+  </section>
+</template>
+
+<div id="pad" aria-hidden="true">
+  <div id="wheel"><span>Steer</span><i></i></div>
+  <div id="pedals">
+    <button data-pedal="hand" tabindex="-1">Slide</button>
+    <button data-pedal="brake" tabindex="-1">Brake</button>
+    <button data-pedal="gas" tabindex="-1">Gas</button>
+  </div>
+</div>
+
+<div id="tools">
+  <button id="mute" title="Sound on or off (M)">Sound on</button>
+  <button id="back" title="Back on the road (R)">Back on road</button>
+  <button id="again" title="Start over (Esc)">Restart</button>
+</div>
+
+<main id="menu">
+  <h1>Time rally</h1>
+  <p id="best"></p>
+  <div class="pick" role="group" aria-label="Players"><button data-players="1">One player</button><button data-players="2">Two players</button></div>
+  <div class="pick" role="group" aria-label="Difficulty"><button data-level="Easy">Easy</button><button data-level="Medium">Medium</button><button data-level="Hard">Hard</button></div>
+  <button id="go">Start</button>
+  <p class="keys one"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to drive, <kbd>Space</kbd> handbrake, <kbd>R</kbd> back on the road</p>
+  <p class="keys two">Top: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, <kbd>Space</kbd> handbrake, <kbd>R</kbd> back on the road<br>Bottom: arrows, <kbd>/</kbd> handbrake, <kbd>.</kbd> back on the road. Or use a gamepad each.</p>
+  <p class="thumbs one">Left thumb steers. Right thumb has gas, brake and slide.</p>
+  <p class="thumbs two">Two players need a keyboard or two gamepads.</p>
+  <p class="how">Pass traffic, jump, drift and beat the speed signs to build your combo. Leave the road or touch anything and it's gone. When a fast car comes up behind, move aside.</p>
+</main>
+
+<button id="next">Drive again</button>
+
+<div id="load"><h1>Time rally</h1><div id="bar"><i></i></div><p>Loading the mountain</p></div>
+<script type="module" src="js/rally-main.js"></script>
+</body>
+</html>

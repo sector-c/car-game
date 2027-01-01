@@ -105,21 +105,24 @@ export class World {
     this.cell = 8;
     this.ground = new Map();
     this.walls = new Map();
-    for (const part of level.ground) {
-      const surface = Math.max(SURFACES.indexOf(part.surface), 0), at = part.at;
-      for (let k = 0; k < part.tri.length; k += 3) {
-        const [a, b, c] = [0, 1, 2].map(j => at.slice(part.tri[k + j] * 3, part.tri[k + j] * 3 + 3));
-        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        const size = Math.hypot(nx, ny, nz) * (ny < 0 ? -1 : 1);
-        if (Math.abs(ny) < 1e-9) continue;
-        nx /= size; ny /= size; nz /= size;
-        this.put(this.ground, a, b, c, { a, ux, uz, vx, vz, det: ux * vz - uz * vx, nx, ny, nz, surface });
-      }
-    }
+    for (const part of level.ground) this.addGround(part);
     for (const [x, z, x2, z2, low, high] of level.walls) {
       const length = Math.hypot(x2 - x, z2 - z);
       this.put(this.walls, [x, 0, z], [x2, 0, z2], [x, 0, z], { x, z, tx: (x2 - x) / length, tz: (z2 - z) / length, length, low, high });
+    }
+  }
+
+  /** Triangles to drive on: at holds their corners and tri which corners belong together. */
+  addGround(part) {
+    const surface = Math.max(SURFACES.indexOf(part.surface), 0), at = part.at;
+    for (let k = 0; k < part.tri.length; k += 3) {
+      const [a, b, c] = [0, 1, 2].map(j => at.slice(part.tri[k + j] * 3, part.tri[k + j] * 3 + 3));
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const size = Math.hypot(nx, ny, nz) * (ny < 0 ? -1 : 1);
+      if (Math.abs(ny) < 1e-9) continue;
+      nx /= size; ny /= size; nz /= size;
+      this.put(this.ground, a, b, c, { a, ux, uz, vx, vz, det: ux * vz - uz * vx, nx, ny, nz, surface });
     }
   }
 
@@ -189,7 +192,7 @@ export class Car {
   place(at, heading) {
     this.model = new Handling(this.tuning, fromRadians(heading));
     this.at.copy(at);
-    Object.assign(this, { rise: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, wallPush: 0, rails: null, shoveX: 0, shoveZ: 0, contact: null, airborne: false });
+    Object.assign(this, { rise: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, wallPush: 0, rails: null, shoveX: 0, shoveZ: 0, contact: null, contactWith: null, airborne: false });
     this.travel = [REST, REST, REST, REST];
     this.grounded = [false, false, false, false];
     this.surface = [0, 0, 0, 0];
@@ -209,7 +212,7 @@ export class Car {
     const t = this.tuning;
     this.shoveX *= t.HitFade;
     this.shoveZ *= t.HitFade;
-    if (this.contact) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
+    if (this.contact && this.pushed) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
     this.suspension();
     if (this.rails) this.model.follow(this.rails.heading, this.rails.body, this.rails.speed);
     else this.model.step({ steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) });
@@ -262,14 +265,21 @@ const HALF = new Vector3(.9, .45, 2);
 
 /** Finds cars that overlap. Call once per tick, before any car moves. */
 export function findContacts(cars) {
-  for (const c of cars) c.contact = null;
+  for (const c of cars) c.contact = c.contactWith = null;
   for (let i = 0; i < cars.length; i++)
     for (let j = i + 1; j < cars.length; j++) {
       const push = overlap(cars[i].box, HALF, cars[j].box, HALF);
       if (!push) continue;
-      cars[i].contact ??= push;
-      cars[j].contact ??= push.clone().negate();
+      touch(cars[i], cars[j], push);
+      touch(cars[j], cars[i], push.clone().negate());
     }
+}
+
+/** Only the first contact counts, but one that pushes counts before one that doesn't. */
+function touch(car, other, push) {
+  const pushes = car.yields || !other.yields;
+  if (car.contact && (car.pushed || !pushes)) return;
+  Object.assign(car, { contact: push, contactWith: other, pushed: pushes });
 }
 
 /** The vector that pushes box a away from box b, or null. */
