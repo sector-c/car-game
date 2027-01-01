@@ -27,6 +27,22 @@ Get-ChildItem .. -Recurse -File |
 
 The CSV is an inventory only. Request the smallest relevant files, or extract only the required metadata locally if the archive is too large. Keep original proprietary files and raw extracted records outside the public car-game repository.
 
+## Confirmed PS3 intake inventory
+
+The USA disc inventory supplied by the owner confirms these paths relative to PS3_GAME/USRDIR. No loose VO3 files were present in that inventory.
+
+| File | Bytes |
+| --- | ---: |
+| install/dngvehicles.sp.sdat | 479930256 |
+| media/scriptsluascripts.fchunk.sdat | 4986640 |
+| media/inputcontrolset1.txt.sdat | 11504 |
+| media/inputcontrolset2.txt.sdat | 11520 |
+| media/inputcontrolset3.txt.sdat | 11520 |
+| EBOOT.BIN | 7205696 |
+| media/dfengine.sprx | 1166016 |
+
+The SDAT wrapper must be handled before examining the underlying Reflections chunk layout. The native files are requested for default-parameter/implementation research only; test whether the main executable or native module contains relevant code rather than assuming either one does. The combined package fits within the current desktop upload limit. Keep it private and outside the public repository.
+
 ## Existing research
 
 An unusually detailed recent independent study, [driversf-forza research/handling.md](https://github.com/xob0t/driversf-forza/blob/master/research/handling.md), documents analysis of the **PC 1.04** executable and vehicle spool, including per-parameter evidence, native handling experiments and held-out measurements.
