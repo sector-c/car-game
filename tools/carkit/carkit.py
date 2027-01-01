@@ -569,7 +569,7 @@ class Skin:
         m.tube("interior", "trim", (w*.9, floor_y, seat - .4), (w*.72, ry, seat - .42), .02, 5, ends=False)
         m.tube("interior", "trim", (w*.72, ry, seat - .42), (0, ry, seat - .42), .02, 5, ends=False)
         m.tube("interior", "trim", (w*.72, ry, seat - .42), (.0, floor_y + .1, seat - .42), .018, 5, ends=False)
-        if g.get("crew", True):
+        if g.get("crew", False):          # cars ship with empty seats; "crew": True in the cabin adds two plain figures
             m.box("interior", "suit", (.22, by - .18, seat - .08), (.52, by + .1, seat + .16), taper=(.8, .8))
             m.box("interior", "helmet", (.26, by + .1, seat - .08), (.48, by + .34, seat + .16), taper=(.72, .72))
 
