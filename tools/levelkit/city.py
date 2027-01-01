@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 import citytex as ct
+import stores
 import textures as tx
 from levelkit import CELL, ROW, Level, nearest
 from mesh import Bag, box, strip
@@ -183,6 +184,12 @@ class City(Level):
                         self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR + 4*(row == 0), floors=floors, style=str(rng.choice(list(b["styles"]))),
                                                 band=row, shop=row == 0, board=rng.random() < .5, tower=False, tint=TINTS[rng.integers(len(TINTS))], shift=int(rng.integers(8)),
                                                 at=min(k*STEP, r.length - 1), street=False, pick=rng.integers(0, 1000, 4), shape="box"))
+        # Stores follow one another along each side of the road, so that none comes back until all the others have passed
+        next_store = {1: 0, -1: len(stores.STORES)//2}
+        for q in sorted((q for q in self.houses if q["shop"]), key=lambda q: (q["band"], q["at"])):
+            side = 1 if (q["c"] - r.pos[int(q["at"]/STEP)][[0, 2]]) @ r.right[int(q["at"]/STEP)][[0, 2]] > 0 else -1
+            q["store"] = next_store[side]
+            next_store[side] = (next_store[side] + max(1, round(2*q["half"][0]/ct.BAY))) % len(stores.STORES)
         # Roof heights on a fine grid, for the shadows
         self.fx, self.fz = np.arange(self.gx[0], self.gx[-1], FINE), np.arange(self.gz[0], self.gz[-1], FINE)
         self.tops = np.full((len(self.fz), len(self.fx)), GROUND)
@@ -348,9 +355,11 @@ def city_materials(g, spec, seed, m):
     for k, style in enumerate(ct.STYLES):
         day, glow, relief, slick = ct.facade(style, seed + 20 + k, walls[style], night)
         m["facade_" + style] = g.material("facade_" + style, day, glow=glow, normal=None if night else relief, slick=None if night else slick, rough=1)
-    day, glow = ct.shops(seed + 30, night)
+    day, glow = stores.fronts(seed + 30, night)
     m["shops"] = g.material("shops", day, glow=glow, rough=.5)
-    for name, im in (("boards", ct.signs(seed + 31, spec.get("signs_names", ct.NAMES))), ("blades", ct.blades(seed + 32)),
+    day, glow = stores.hung(night)
+    m["hung"] = g.material("sign_hung", day, glow=glow, rough=.6)
+    for name, im in (("boards", ct.signs(spec.get("signs_names", ct.NAMES))), ("blades", ct.blades()),
                      ("routes", ct.route_signs([q[1:] for q in spec.get("route_signs", [])]))):
         m[name] = g.material("sign_" + name, im, glow=ct.washed(im, (1, 1, 1), .8 if name != "routes" else .45) if night else None, rough=.6)
     for name, im in (("kerb", tx.concrete(seed + 33, dict(concrete=(150, 150, 146)))), ("pave", ct.paving(seed + 34)), ("lot", ct.lot(seed + 35)),
@@ -447,11 +456,11 @@ def house(lv, bag, b):
             u = u0 + t*runs[q]*k_u
             v = -(y - base)/(ct.FLOOR*rows)
             shop = b["shop"] and y0 == 0
-            for first, last, mat in ((0, 2, "shops"), (1, len(y), "facade_" + b["style"])) if shop else ((0, len(y), "facade_" + b["style"]),):
-                G = P[first:last]
-                V = 1 - y[first:last]/4.0 if mat == "shops" else v[first:last]
-                bag.add(mat, G, strip(G), np.stack(np.broadcast_arrays(u[None], V[:, None]), -1), C[first:last])
+            G = slice(1 if shop else 0, None)
+            bag.add("facade_" + b["style"], P[G], strip(P[G]), np.stack(np.broadcast_arrays(u[None], v[G, None]), -1), C[G])
             u0 += runs[q]*k_u
+        if b["shop"] and y0 == 0:
+            storefronts(bag, b, W, f, n, paint, shape == "box")
         R = W + up*y1
         shade = lv.tint(R + up*.5 - unit(R - R.mean(0))*1.5).mean(0)
         T = np.array([[0, q, q + 1] for q in range(1, len(R) - 1)])
@@ -499,14 +508,118 @@ def house(lv, bag, b):
     if b["board"]:
         board(lv, bag, b, roof, f, n, k)
     if b["street"] and k[3] % 3 < 2:
-        cell = int(k[3] % 8)/8
-        at = c - n*(hd + .95) + f*hw*(.86 if k[2] % 2 else -.86) + up*(4.9 + 2.6)
-        for s in (-1, 1):
-            x = n*.68*s*flip*-1
-            P = np.array([at - x - up*2.6, at + x - up*2.6, at + x + up*2.6, at - x + up*2.6]) + f*.06*-s*flip*-1
-            out = np.cross(x, up)
-            P += unit(out)*.05
-            quad(bag, "blades", P, [[cell, 1], [cell + .125, 1], [cell + .125, 0], [cell, 0]], np.repeat([paint(at[None], -n)[0]/b["tint"]], 4, 0))
+        for t in range(1 + int(k[1]) % 2):                          # one at either end of the front, or one alone
+            i = (int(k[3]) + t*5) % len(ct.BLADES)
+            tall = min(2.0 + .35*(int(k[0] + t) % 4), (top - .4)/2)
+            u, v, wide = i % ct.BLADES_ACROSS/ct.BLADES_ACROSS, i//ct.BLADES_ACROSS/ct.BLADES_DOWN, tall/4
+            at = c - n*(hd + .30 + wide) + f*hw*(.86 if (k[2] + t) % 2 else -.86) + up*((6.0 if b["shop"] else 4.9) + tall)
+            lit = paint(at[None], -n)[0]/b["tint"]
+            box(bag, "post", at, n*wide*flip, up*tall, f*.09, lit*.5)
+            for y in (-.7, .7):
+                box(bag, "post", at + up*tall*y + n*(wide + .15), n*.16*flip, up*.04, f*.04, lit*.5)
+            for s in (-1, 1):
+                x = n*wide*s*flip*-1
+                P = np.array([at - x - up*tall, at + x - up*tall, at + x + up*tall, at - x + up*tall]) + unit(np.cross(x, up))*.11
+                quad(bag, "blades", P, [[u, v + 1/ct.BLADES_DOWN], [u + 1/ct.BLADES_ACROSS, v + 1/ct.BLADES_DOWN], [u + 1/ct.BLADES_ACROSS, v], [u, v]], np.repeat([lit], 4, 0))
+
+
+def storefronts(bag, b, W, f, n, paint, canopy):
+    """The ground floor: whole stores side by side on every wall, and on the walls toward the road the signs they hang out.
+
+    W holds the corners in order. Walls that bend only a little count as one, so a store can follow a curved front."""
+    step_ = np.roll(W, -1, 0) - W
+    runs = np.linalg.norm(step_, axis=1)
+    way = step_/runs[:, None]
+    first = [q for q in range(len(W)) if way[q] @ way[q - 1] < .85]
+    order = []
+    for g, q in enumerate(first):
+        stop = first[g + 1] if g + 1 < len(first) else first[0] + len(W)
+        order.append([k % len(W) for k in range(q, stop)])
+    order.sort(key=lambda wall: np.cross(way[wall[len(wall)//2]], up) @ n)          # the wall toward the road comes first
+    store = b["store"]
+    for g, wall in enumerate(order):
+        ends = np.concatenate([[0], np.cumsum(runs[wall])])
+        bays = max(1, round(ends[-1]/ct.BAY))
+        cut = np.unique(np.round(np.concatenate([ends, np.linspace(0, ends[-1], bays + 1)]), 6))
+        at = lambda s: (lambda k: (W[wall[k]] + way[wall[k]]*(s - ends[k]), np.cross(way[wall[k]], up)))(min(max(int(np.searchsorted(ends, s, "right")) - 1, 0), len(wall) - 1))
+        for s0, s1 in zip(cut[:-1], cut[1:]):
+            if s1 - s0 < .01:
+                continue
+            bay = int((s0 + s1)/2/ends[-1]*bays)
+            k = (store + bay) % len(stores.STORES)
+            (A, _), out = at(s0), at((s0 + s1)/2)[1]
+            B = A + way[wall[min(int(np.searchsorted(ends, s0 + 1e-6, "right")) - 1, len(wall) - 1)]]*(s1 - s0)
+            u0, u1 = ((k % stores.ACROSS + np.clip(s/ends[-1]*bays - bay, .002, .998))/stores.ACROSS for s in (s0, s1))
+            v0, v1 = (k//stores.ACROSS + .002)/stores.DOWN, (k//stores.ACROSS + .998)/stores.DOWN
+            P = np.array([A, B, B + up*4, A + up*4])
+            quad(bag, "shops", P, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], paint(P, out))
+        signed = b["band"] == 0 and g < (1 if canopy else 3) and np.cross(way[wall[len(wall)//2]], up) @ n < -.3
+        for bay in range(bays):
+            k, (p, out) = (store + bay) % len(stores.STORES), at(ends[-1]*(bay + .5)/bays)
+            x, wide, col = -np.cross(out, up), ends[-1]/bays, paint((p + up*3 + out)[None], out)[0]/b["tint"]
+            if signed:
+                hang(bag, k, p, x, out, wide, canopy, col, -f if b["street"] else None)
+            elif stores.STORES[k].shape != "flat":          # round the corner the same board lies flat on the wall
+                half, mid = x*(wide/2 - .10), p + up*3.36 + out*.03
+                quad(bag, "hung", np.array([mid - half - up*.5, mid + half - up*.5, mid + half + up*.5, mid - half + up*.5]), art(k, stores.BOARD), np.repeat([col], 4, 0))
+        store += bays
+
+
+def art(k, box):
+    """Where one piece of a store's art lies in the picture: the corners from the lower left, against the clock."""
+    c, r, (x0, y0, x1, y1) = k % stores.ACROSS, k//stores.ACROSS, box
+    u = [(c*stores.CELL_W + t)/(stores.ACROSS*stores.CELL_W) for t in (x0 + 1.5, x1 - 1.5)]
+    v = [(r*stores.ART_H + t)/(stores.DOWN*stores.ART_H) for t in (y0 + 1.5, y1 - 1.5)]
+    return [[u[0], v[1]], [u[1], v[1]], [u[1], v[0]], [u[0], v[0]]]
+
+
+def hang(bag, k, p, x, out, wide, canopy, col, traffic):
+    """One store's signs. p is the foot of its wall, x points to the reader's right and out toward the road.
+
+    traffic points at the cars that come along the street, and is None where there is no pavement to stand a board on."""
+    s = stores.STORES[k]
+    def plate(at, x, y, piece, thick):
+        """A box with a piece of the art on its front."""
+        face = unit(np.cross(x, y))
+        quad(bag, "hung", np.array([at - x - y, at + x - y, at + x + y, at - x + y]) + face*(thick + .01), art(k, piece), np.repeat([col], 4, 0))
+        box(bag, "post", at, x, y, face*thick, col*.5)
+    half = x*(wide/2 - .12)
+    if s.shape == "box":
+        plate(p + up*3.26 + out*.16, half, up*.54, stores.BOARD, .14)
+    elif s.shape == "tall":                                 # stands on the canopy, where there is one
+        plate(p + up*(4.74 if canopy else 3.45) + out*(1.02 if canopy else .18), half, up*.64, stores.BOARD, .09)
+    elif s.shape == "awning":
+        P = np.array([p - half + up*2.62 + out*1.05, p + half + up*2.62 + out*1.05, p + half + up*3.72 + out*.05, p - half + up*3.72 + out*.05])
+        quad(bag, "hung", P, art(k, stores.BOARD), np.repeat([col], 4, 0))
+        quad(bag, "post", P[::-1] - up*.02, np.zeros((4, 2)), np.repeat([col*.7], 4, 0))
+        for e, turn in ((0, 1), (1, -1)):                    # the sides of the cloth
+            T = [P[e], P[3 - e], P[3 - e]*[1, 0, 1] + up*2.62]
+            bag.add("post", T, [[0, 1, 2], [0, 2, 1]], np.zeros((3, 2)), np.repeat([col*.8], 3, 0))
+    words = s.extra.split()
+    side = 1 if k % 2 else -1
+    if "disc" in words:                                     # sticks out over the pavement, read from both ways
+        at, a = p + x*side*(wide/2 - .2) + out*(1.55 if canopy else .75) + up*(4.5 if canopy else 3.9), np.linspace(0, 2*math.pi, 17)[:-1]
+        rim = np.array([np.cos(a), np.sin(a)]).T
+        q = art(k, stores.DISC)
+        for turn in (-1, 1):
+            P = at + x*turn*.05 + (out*-turn)*rim[:, :1]*.46 + up*rim[:, 1:]*.46
+            U = np.stack([q[0][0] + (q[1][0] - q[0][0])*(.5 + .46*rim[:, 0]), q[2][1] + (q[0][1] - q[2][1])*(.5 - .46*rim[:, 1])], 1)
+            bag.add("hung", P, [[0, t, t + 1] for t in range(1, 15)], U, np.repeat([col], 16, 0))
+        box(bag, "post", at - out*.60, x*.03, up*.03, out*.16, col*.5)
+    if "stand" in words and traffic is not None:
+        at = p - x*side*(wide/2 - .6) + out*1.45 + up*(.50 - GROUND + .03)
+        turned = unit(out*.6 + traffic*.8)
+        across = np.cross(up, turned)
+        plate(at, across*.32, up*.46, stores.STAND, .05)
+    if "lantern" in words:
+        for t in (-1, 1) if s.shape == "flat" else (side,):
+            at, a = p + x*t*(wide/2 - .32) + out*.62 + up*2.35, np.linspace(0, 2*math.pi, 11)
+            q = art(k, stores.LANTERN)
+            for (y0, r0, v0), (y1, r1, v1) in zip(((-.38, .13, 1), (-.26, .23, .85), (.26, .23, .15)), ((-.26, .23, .85), (.26, .23, .15), (.38, .13, 0))):
+                ring = -x*np.cos(a)[:, None] + out*np.sin(a)[:, None]
+                P = np.stack([at + ring*r0 + up*y0, at + ring*r1 + up*y1])
+                U = np.stack(np.broadcast_arrays(q[0][0] + (q[1][0] - q[0][0])*a[None]/2/math.pi, q[2][1] + (q[0][1] - q[2][1])*np.array([v0, v1])[:, None]), -1)
+                bag.add("hung", P, strip(P), U, np.repeat([col], 22, 0))
 
 
 def footprint(shape, hw, hd):
