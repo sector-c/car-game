@@ -56,7 +56,7 @@ public partial class RaceHud : CanvasLayer
             card.AddChild(choices);
             for (int i = 0; i < labels.Length; i++) labels[i] = Row(choices, 46, Quiet);
         }
-        Row(card, 25, Quiet).Text = "Up and down for the kind of rivals, left and right for how fast, Enter or A to start\nW S gas and brake   A D steer   Space handbrake   R back on the road   Esc start over";
+        Row(card, 25, Quiet).Text = "Up and down for the kind of rivals, left and right for how fast, Enter or A to start\nW S gas and brake   A D steer   Space handbrake   R back on the road\nC driver's seat   M sound   Esc start over";
 
         VBoxContainer board = Card(_results, Control.LayoutPreset.Center, 30);
         _verdict = Row(board, 74, Accent);

@@ -6,6 +6,8 @@ Open this folder in Godot, press Build, then Play. The demo has a strip of each 
 
 Levels from [tools/levelkit](../tools/levelkit/README.md) load with the [level kit](addons/level_kit/README.md). Build one into `levels/` and play `demo/level_demo.tscn`.
 
+In the race and the time rally, C switches between the two cameras and M turns the sound off.
+
 To race three computer rivals, play `demo/race_demo.tscn`. It needs `levels/cedar_pass`, and uses the cars and drivers in `cars/` if they are there. [Racing](addons/racing/README.md) explains the two kinds of rival and how to change them.
 
 For a drive against the clock through traffic, alone or with two players on a split screen, play `demo/time_rally_demo.tscn`. It needs the same files. [Time rally](addons/time_rally/README.md) has the rules.
@@ -21,7 +23,11 @@ For a drive against the clock through traffic, alone or with two players on a sp
    For two players on one computer, give each `PlayerDriver` its own `Prefix`, `Keys` and `Pad`.
 7. Mark the ground: on each ground collider, add metadata named `surface` with a name such as `Gravel`, `Dirt`, `Snow`, `Wet` or `Water`. Without it the ground is tarmac. For terrain with mixed surfaces, override `ReadSurface`.
 
-Put the camera behind the `SlideCar` node, not behind `Body`. The node points where the car is travelling, so slides show up by themselves.
+Three more parts are optional, and follow the arcade game's rules:
+
+- `CarCamera` is a camera to add anywhere. Set its `Car`. `InCar` switches to the driver's seat. [camera.md](../docs/srally2/camera.md) has the numbers.
+- `CarSound`, as a child of the car, makes the engine, tires, exhaust cracks and bumps. It needs no sound files. Set `Ear` to the player's car on all other cars. [sound.md](../docs/srally2/sound.md) has the rules.
+- `PlayerDriver` shakes the gamepad over loose ground, and on gear changes, landings and hits. Turn `Rumble` off if you don't want it.
 
 ## Tune it
 

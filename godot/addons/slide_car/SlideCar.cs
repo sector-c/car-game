@@ -44,6 +44,10 @@ public partial class SlideCar : CharacterBody3D
     public int Gear => Model.Gear;
     /// <summary>In radians. Positive in a right-hand slide.</summary>
     public float SlideAngle => HandlingModel.ToRadians(Model.VisibleSlide);
+    /// <summary>Which way the body points, in radians and positive to the right. 0 is towards -Z.</summary>
+    public float BodyYaw => HandlingModel.ToRadians(Model.Heading + Model.VisibleSlide);
+    /// <summary>In radians. Positive with the nose up.</summary>
+    public float BodyPitch => _pitch;
     /// <summary>In radians. Positive to the right.</summary>
     public float SteerAngle => Steer * Mathf.DegToRad(VisibleSteerDegrees);
     public bool IsBraking => Brake > 0.2f;
@@ -266,8 +270,9 @@ public partial class SlideCar : CharacterBody3D
         GlobalPosition += Vector3.Up * _rise;
     }
 
-    private Transform3D BodyTransform() => new(
-        Basis.FromEuler(new Vector3(_pitch, -HandlingModel.ToRadians(Model.Heading + Model.VisibleSlide), -_roll)),
+    /// <summary>Where the body is and how it leans.</summary>
+    public Transform3D BodyTransform() => new(
+        Basis.FromEuler(new Vector3(_pitch, -BodyYaw, -_roll)),
         GlobalPosition);
 
     /// <summary>Points the node along the travel direction and the body along the slide.</summary>

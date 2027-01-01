@@ -12,11 +12,12 @@ They are `godot/demo/race_demo.tscn` and `time_rally_demo.tscn` as web pages, be
 | File | Ported from |
 |---|---|
 | `js/car.js` | `slide_car`: handling, suspension and hits between cars. Ground and wall lookups replace Godot's physics |
+| `js/camera.js`, `js/rumble.js` | `CarCamera.cs`, and the gamepad's shaking from `PlayerDriver.cs` |
 | `js/road.js` | The road part of `level_kit/Level.cs`, and `RacingLine.cs` |
 | `js/drivers.js` | The two kinds of rival: `RivalDriver.cs` and `ArcadeDriver.cs` |
 | `js/race.js` | `Race.cs`, and the rivals' paces from `RaceDemo.cs` |
 | `js/view.js` | `Level.cs` and `CarVisual.cs`. Its light is matched to pictures of the Godot version |
-| `js/controls.js`, `js/sound.js`, `js/main.js` | New: touch controls, made-up sounds, menu and screens |
+| `js/controls.js`, `js/sound.js`, `js/main.js` | New: touch controls, sounds made by the arcade's rules for pitch and loudness, menu and screens |
 | `js/rally.js`, `js/course.js`, `js/announcer.js` | `time_rally`: the rules and the other cars, the ramps and signs, the voice |
 | `rally.html`, `rally.css`, `js/rally-main.js` | New: the time rally's page, with split screen and a mirror |
 
@@ -31,4 +32,4 @@ When a number changes in the C# code, such as a rival's pace, change it here too
     node tests/rally.mjs OUT2            # whole drives of the time rally, also with players who do odd things in front of a fast car. Add `trace` to see everything that happens
     node tests/rally-play.mjs OUT2 SHOTS # plays it with the keyboard. Add `two` for both players, or `phone` and `tall`
 
-Four automatic races finish within 0.6 s of the Godot version for every car, and most within 0.05 s.
+An automatic Medium race finishes within 0.05 s of the Godot version for the player's car and arcade rivals, and within 1.3 s for racing rivals, whose fights for the road go a little differently.

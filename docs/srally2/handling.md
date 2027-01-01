@@ -185,6 +185,8 @@ The feel comes from five choices:
 4. Delay the effect of the gas more in higher gears.
 5. Keep speed separate from grip, so a slide costs almost nothing. A full slide costs about 1 m/s per second.
 
+The camera and the width of the road matter as much. [camera.md](camera.md) has both.
+
 ## How this was checked
 
 - [check_handling.py](check_handling.py) runs the game's own 0x39AC8 in a PowerPC emulator next to the model, with random cars, courses, surfaces, pedals, gears, jumps and contacts. 40 drives of 1,500 ticks match, with a largest slide difference of 0.02 units and speed difference of 0.00005 m/s. Run it with `python3 check_handling.py /path/to/srally2.zip`.

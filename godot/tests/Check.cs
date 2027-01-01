@@ -121,6 +121,10 @@ public partial class Check : Node
 
         await Start(0, 80);
         Expect(Math.Abs(car.Position.Y) < 0.01f && !car.IsAirborne, $"rests on the road, height {car.Position.Y:0.000}");
+        Camera3D camera = GetViewport().GetCamera3D();
+        Vector3 eye = car.ToLocal(camera.GlobalPosition);
+        Expect(Math.Abs(eye.X) < 0.01f && Math.Abs(eye.Z - 4.94f) < 0.03f && Math.Abs(eye.Y - 2.16f) < 0.03f && Math.Abs(camera.GlobalRotationDegrees.X + 5) < 0.1f,
+            $"the camera sits {eye.Z:0.00} m behind and {eye.Y:0.00} m up, and looks {-camera.GlobalRotationDegrees.X:0.0} degrees down");
         car.Gas = 1;
         int hundred = -1;
         await Ticks(200, i => { if (hundred < 0 && car.SpeedMs * 3.6f >= 100) hundred = i; });

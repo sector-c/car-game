@@ -144,7 +144,7 @@ export class Rival {
     return limit;
   }
 }
-const PUSH = 1.16, STICK = .8, HOME = .3;
+const PUSH = 1.2, STICK = .8, HOME = .3;
 /** Meters per second a car can move across the road, and the meters per second it gains each second, at a speed. */
 const drift = v => Math.min(.5 + v * .25, 4.5), gain = v => Math.max(14 * (1 - v / 74), 2);
 

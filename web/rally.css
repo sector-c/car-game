@@ -34,7 +34,7 @@
 .pick { display: flex; gap: 6px; } .pick button { font-size: 26px; padding: 2px 18px; border-radius: 6px; color: var(--quiet); } .pick [aria-pressed=true] { background: var(--ink); color: var(--night); }
 #menu { gap: 8px; } #menu .how { max-width: 62ch; }
 .duo .one, body:not(.duo) .two { display: none !important; } .touch.duo .keys { display: none; }
-.driving.over #tools, .driving.over #pad { display: none; } .duo #back { display: none; }
+.driving.over #tools, .driving.over #pad { display: none; } .duo #back, .duo #seat { display: none; }
 .touch .speed { bottom: 160px; } .touch .mirror { top: max(12px, env(safe-area-inset-top)); } .touch #tools { top: 34%; }
 @media (max-width: 600px) { .news { top: 150px; } .news li:nth-child(n+3) { display: none; } .mirror { top: 27cqh !important; } .touch .mirror { right: auto; left: 50%; transform: translateX(-50%) scaleX(-1); } .warning { margin-top: 20cqh; } .pick button { font-size: 22px; padding: 2px 12px; } }
 @media (max-height: 480px) { .touch .speed { bottom: 148px; } #menu .how { display: none; } #menu h1 { font-size: 32px; } .touch #tools { flex-direction: row; top: 98px; } }

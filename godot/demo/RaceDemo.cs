@@ -12,7 +12,7 @@ using Racing;
 /// a level name, `car=NAME` for your car, `difficulty=easy`, `medium` or `hard`, and `style=racing` or `arcade` for the rivals.
 /// `auto` lets the computer drive your car and starts by itself. `check` does that unseen and exits 1 on trouble.
 /// `turn=0.8` is how hard it then drives, `parked=N` leaves your car standing on the road after N seconds, `first`
-/// puts you at the front of the grid, and `trace` prints where everyone is.
+/// puts you at the front of the grid, `inside` looks from the driver's seat, and `trace` prints where everyone is.
 /// `shots=DIR` saves pictures of an `auto` race: the grid, every `every=4` seconds after `from=0`, and the results.
 /// </summary>
 public partial class RaceDemo : Node3D
@@ -30,7 +30,7 @@ public partial class RaceDemo : Node3D
     private RaceHud _hud = null!;
     private Race _race = null!;
     private RacingLine? _line;
-    private Camera3D _camera = null!;
+    private CarCamera _camera = null!;
     private bool _check, _auto;
     private float _age, _finished, _nextTrace, _nextShot;
     private int _passes, _shot;
@@ -41,11 +41,11 @@ public partial class RaceDemo : Node3D
     {
         _check = _args.Contains("check");
         _auto = _check || _args.Contains("auto");
-        string name = _args.FirstOrDefault(a => a is not ("check" or "auto" or "first" or "trace") && !a.Contains('=')) ?? "cedar_pass";
+        string name = _args.FirstOrDefault(a => a is not ("check" or "auto" or "first" or "inside" or "trace") && !a.Contains('=')) ?? "cedar_pass";
         _level = new Level { Folder = $"res://levels/{name}" };
         AddChild(_level);
         if (_level.Length == 0) { GetTree().Quit(1); return; }
-        _camera = new Camera3D { Fov = 65, Far = 3000 };
+        _camera = new CarCamera { Far = 3000, InCar = _args.Contains("inside") };
         AddChild(_camera);
         _camera.MakeCurrent();
         GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
@@ -77,8 +77,9 @@ public partial class RaceDemo : Node3D
             Tag(car, r.Name, r.Color);
         }
         if (!_args.Contains("first")) AddYou();
-        _level.Follow = _race.Player!.Car;
+        _level.Follow = _camera.Car = _race.Player!.Car;
         _level.Restart();
+        foreach (Entrant e in _race.Entrants) e.Car.AddChild(new CarSound { Ear = e == _race.Player ? null : _race.Player.Car });
         _race.Counted += _hud.Count;
         _hud.Race = _race;
         _age = _finished = 0;
@@ -149,6 +150,10 @@ public partial class RaceDemo : Node3D
         else if (go && _finished > 1 || @event.IsActionPressed("ui_cancel")) SetUp();
         else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.R } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Y })
             _race.Rescue(_race.Player!);
+        else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.C } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back })
+            _camera.InCar = !_camera.InCar;
+        else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.M })
+            AudioServer.SetBusMute(0, !AudioServer.IsBusMute(0));
     }
 
     public override void _Process(double delta)
@@ -157,9 +162,10 @@ public partial class RaceDemo : Node3D
         _age += (float)delta;
         SlideCar car = _race.Player!.Car;
         Vector3 at = car.GlobalPosition;
-        _camera.Fov = _race.State == RaceState.Grid ? 48 : 65;
+        _camera.Following = _race.State != RaceState.Grid && _race.Player.Time == null;
         if (_race.State == RaceState.Grid)
         {
+            _camera.Fov = 48;
             // Along the grid from the front, so you see who you are up against.
             float sway = Mathf.Sin(_age * 0.35f);
             _camera.GlobalPosition = _level.ToGlobal(_level.At(21.5f, 0.2f + sway * 0.8f).Origin) + Vector3.Up * 2.3f;
@@ -168,13 +174,9 @@ public partial class RaceDemo : Node3D
         else if (_race.Player.Time != null)
         {
             _finished += (float)delta;
+            _camera.Fov = 65;
             _camera.GlobalPosition = at + new Vector3(0, 2.2f, 7).Rotated(Vector3.Up, car.GlobalRotation.Y + _finished * 0.3f);
             _camera.LookAt(at + Vector3.Up * 0.8f);
-        }
-        else
-        {
-            _camera.GlobalPosition = at + car.GlobalBasis * new Vector3(0, 2.4f, 6.2f);
-            _camera.LookAt(at + Vector3.Up * 1.1f);
         }
         if (_auto && Arg("shots") is { } folder) Shoot(folder);
     }

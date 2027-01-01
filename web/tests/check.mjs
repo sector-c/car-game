@@ -7,7 +7,8 @@ import { resolve } from 'node:path';
 const dist = resolve(process.argv[2]), load = f => import(pathToFileURL(`${dist}/${f}`));
 const { Handling, Car, overlap, DEFAULTS } = await load('js/car.js');
 const { Race, RIVALS, makeTrack } = await load('js/race.js');
-const { Vector3, Matrix4, Euler } = await load('lib/three.module.js');
+const { CarCamera } = await load('js/camera.js');
+const { Vector3, Matrix4, Euler, Quaternion, PerspectiveCamera } = await load('lib/three.module.js');
 const data = JSON.parse(readFileSync(`${dist}/data/level.json`, 'utf8')), tests = new URL('../../godot/tests/', import.meta.url);
 const rows = f => readFileSync(new URL(f, tests), 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
 let failed = 0;
@@ -32,6 +33,17 @@ for (const c of pairs) {
   else if (push) far = Math.max(far, push.distanceTo(V(18)));
 }
 expect(!wrong && far < .001, `${pairs.length} overlaps match, largest gap ${far.toPrecision(2)} m`);
+
+// The camera: where it rests, and how far it trails a car that turns evenly.
+{
+  const car = { at: new Vector3(), before: new Vector3(), turned: new Quaternion(), turnedBefore: new Quaternion(), pitch: 0, model: { heading: 0, visibleSlide: 0 } };
+  const view = new CarCamera(car), eye = new PerspectiveCamera();
+  view.place(eye, 1);
+  const rest = eye.position.clone();
+  for (let i = 0; i < 300; i++) { car.model.heading += 100; car.model.visibleSlide += 20; view.step(); }
+  const trails = (car.model.heading + car.model.visibleSlide - view.yaw * 32768 / Math.PI) / 120;
+  expect(Math.abs(rest.z - 4.94) < .03 && Math.abs(rest.y - 2.16) < .03 && Math.abs(trails - 15) < .01, `the camera sits ${rest.z.toFixed(2)} m behind and ${rest.y.toFixed(2)} m up, and trails a turning car by ${trails.toFixed(1)} ticks`);
+}
 
 const track = makeTrack(data);
 for (const [difficulty, commitment, style] of [['Easy', .7], ['Medium', .8], ['Hard', .85], ['Hard', .6], ['Easy', .7, 'arcade'], ['Medium', .8, 'arcade'], ['Hard', .8, 'arcade']]) {
@@ -61,7 +73,7 @@ for (const [difficulty, commitment, style] of [['Easy', .7], ['Medium', .8], ['H
 
 // Full gas and no steering runs along the guardrail without going through it.
 {
-  const race = new Race(track, 'Easy', car => { car.gas = 1; car.steer = race.time % 6 < 3 ? .5 : -.5; });
+  const race = new Race(track, 'Easy', car => { car.gas = 1; car.steer = race.time % 6 < 3 ? -.5 : .5; });
   race.begin();
   let wide = 0;
   while (race.time < 40) { race.step(); wide = Math.max(wide, Math.abs(race.you.side)); }

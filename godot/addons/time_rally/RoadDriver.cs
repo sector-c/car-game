@@ -145,7 +145,8 @@ public partial class FastDriver : RoadDriver
         return Math.Clamp(other.Side + rate * 0.5f, Math.Min(-edge, other.Side), Math.Max(edge, other.Side));
     }
 
-    private float Space(Entrant other) => !other.IsPlayer ? Beside : Impatient ? Tight : Polite;
+    /// <summary>On a wide road it wants a player to leave it half of the road, or nobody would ever have to move over.</summary>
+    private float Space(Entrant other) => !other.IsPlayer ? Beside : Impatient ? Tight : Math.Max(Polite, Line.Room(other.Distance) * 1.2f);
 
     private float Reach(Entrant other) => 14 + Math.Max(Cruise(other.Distance) - other.Car.SpeedMs, 0) * 2;
 }

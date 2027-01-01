@@ -108,7 +108,8 @@ class SlowDriver extends RoadDriver {
  */
 class FastDriver extends RoadDriver {
   reset() { super.reset(); this.impatient = false; this.heldUpBy = null; this.seen = new Map(); }
-  space(other) { return other.player ? this.impatient ? 2.5 : 3.1 : 2.2; }
+  /** On a wide road it wants a player to leave it half of the road, or nobody would ever have to move over. */
+  space(other) { return other.player ? this.impatient ? 2.5 : Math.max(3.1, this.line.room(other.distance) * 1.2) : 2.2; }
   reach(other) { return 14 + Math.max(this.cruise(other.distance) - other.car.speed, 0) * 2; }
 
   /** Where a car will be across the road in half a second. */

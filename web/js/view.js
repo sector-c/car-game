@@ -31,6 +31,7 @@ export class View {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(65, 1, .2, 3000);
     this.crowds = [];
+    this.hidden = null;
     this.cars = new Map();
     this.quality = Math.min(devicePixelRatio || 1, 2);
     this.resize();
@@ -149,6 +150,7 @@ export class View {
   aim(camera, t, delta, focus) {
     const eye = camera.position;
     for (const v of this.cars.values()) v.update(t, delta, eye);
+    if (this.hidden) this.cars.get(this.hidden).root.visible = false;        // the camera sits in it
     for (const c of this.crowds) {
       const far = c.middle.distanceTo(eye), on = far >= c.begin && far < c.end;
       for (const m of c.meshes) m.visible = on;

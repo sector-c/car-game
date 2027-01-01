@@ -26,10 +26,11 @@ public partial class TimeRallyDemo : Node3D
     private static readonly (string Name, string Car, string Color)[] Who = { ("Player 1", "kestrel_rs", "ffc93c"), ("Player 2", "falcata", "35d0ff") };
 
     /// <summary>One player's picture: the whole screen, or half of it.</summary>
-    private sealed record View(RallyPlayer Player, Camera3D Camera, RallyHud Hud);
+    private sealed record View(RallyPlayer Player, CarCamera Camera, RallyHud Hud);
 
     private readonly string[] _args = OS.GetCmdlineUserArgs();
     private readonly List<View> _views = new();
+    private readonly bool[] _inCar = new bool[2];
     private Level _level = null!;
     private TimeRally.TimeRally _rally = null!;
     private RallyCourse? _course;
@@ -108,6 +109,8 @@ public partial class TimeRallyDemo : Node3D
         _rally.Happened += Note;
         _level.Follow = _rally.Players[0].Car;
         _level.Restart();
+        foreach (SlideCar car in _cars.Cast<SlideCar>())
+            car.AddChild(new CarSound { Ear = _rally.Players.Any(p => p.Car == car) ? null : _rally.Players[0].Car });
         (_age, _over, _saved) = (0, 0, false);
         ShowMenu();
         return true;
@@ -118,7 +121,8 @@ public partial class TimeRallyDemo : Node3D
     /// <summary>Camera and display for one player. Two players get one half of the screen each, above each other.</summary>
     private void Look(RallyPlayer player, int index)
     {
-        var camera = new Camera3D { Fov = _players == 2 ? 52 : 65, Far = 3000 };
+        var camera = new CarCamera { Car = player.Car, Far = 3000, InCar = _inCar[index], HidingLayer = 15 + index };
+        if (_players == 2) (camera.ChaseFov, camera.SeatFov) = (52, 42);     // half as high, so less above and below
         var hud = new RallyHud { Rally = _rally, Player = player, Zoom = _players == 2 ? 1.35f : 1, Record = _players == 1 && !_auto ? Record() : null };
         hud.Ticked += () => _announcer.Effect("tick");
         Node place = this;
@@ -177,7 +181,8 @@ public partial class TimeRallyDemo : Node3D
         RallyHud.Label(rows, font, 23, new Color("b9b6ad")).Text =
             "Up and down for players, left and right for difficulty, Enter or A to start, Esc to start over\n"
             + "One player: WASD or arrows, Space handbrake, R back on the road\n"
-            + "Two players: the first has WASD, Space and R, the second has the arrows, / and .   Gamepads: A handbrake, Y back on the road";
+            + "Two players: the first has WASD, Space and R, the second has the arrows, / and .   Gamepads: A handbrake, Y back on the road\n"
+            + "C or the gamepad's view button looks from the driver's seat (, for the second player), and M turns the sound off";
 
         void Choices(Label[] labels)
         {
@@ -218,10 +223,21 @@ public partial class TimeRallyDemo : Node3D
             else if (go) _rally.Begin();
         }
         else if (go && _over > 1.5f || @event.IsActionPressed("ui_cancel")) SetUp();
+        else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.C }) Switch(0);
+        else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.Comma }) Switch(1);
+        else if (@event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back } view) Switch(Holder(view.Device));
+        else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.M }) AudioServer.SetBusMute(0, !AudioServer.IsBusMute(0));
         else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.R }) _rally.Rescue(_rally.Players[0]);
         else if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.Period } && _players == 2) _rally.Rescue(_rally.Players[1]);
         else if (@event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Y } button)
-            _rally.Rescue(_rally.Players[_players == 2 && Input.GetConnectedJoypads().IndexOf(button.Device) == 1 ? 1 : 0]);
+            _rally.Rescue(_rally.Players[Holder(button.Device)]);
+
+        int Holder(int pad) => _players == 2 && Input.GetConnectedJoypads().IndexOf(pad) == 1 ? 1 : 0;
+
+        void Switch(int player)
+        {
+            if (player < _views.Count) _views[player].Camera.InCar = _inCar[player] = !_inCar[player];
+        }
     }
 
     // ------------------------------------------------------------ every tick and frame
@@ -253,10 +269,9 @@ public partial class TimeRallyDemo : Node3D
         {
             SlideCar car = v.Player.Car;
             Vector3 at = car.GlobalPosition;
-            if (v.Player.IsDone)
-                v.Camera.GlobalPosition = at + new Vector3(0, 2.2f, 7).Rotated(Vector3.Up, car.GlobalRotation.Y + _over * 0.3f);
-            else
-                v.Camera.GlobalPosition = at + car.GlobalBasis * new Vector3(0, 2.4f, 6.2f);
+            v.Camera.Following = !v.Player.IsDone;
+            if (v.Camera.Following) continue;
+            v.Camera.GlobalPosition = at + new Vector3(0, 2.2f, 7).Rotated(Vector3.Up, car.GlobalRotation.Y + _over * 0.3f);
             v.Camera.LookAt(at + Vector3.Up * 1.1f);
         }
         if (_auto && Arg("shots") is { } folder) Shoot(folder);

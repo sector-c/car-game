@@ -19,7 +19,7 @@ public partial class RivalDriver : ComputerDriver
     private const float Step = 0.25f;
     private const int Steps = 24, Replan = 6;
     /// <summary>How much harder it tries beside the racing line, or a pass would never pay.</summary>
-    private const float Push = 1.16f;
+    private const float Push = 1.2f;
     /// <summary>Meters another way has to win before it changes its mind, and what the racing line is worth on top.</summary>
     private const float Stick = 0.8f, Home = 0.3f;
 

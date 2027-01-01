@@ -5,6 +5,8 @@ import { Race, RIVALS, makeTrack } from './race.js';
 import { View } from './view.js';
 import { Controls } from './controls.js';
 import { Sound } from './sound.js';
+import { CarCamera } from './camera.js';
+import { Rumble } from './rumble.js';
 
 const $ = s => document.querySelector(s), body = document.body, url = new URLSearchParams(location.search);
 const remember = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; } };
@@ -41,7 +43,8 @@ async function main() {
   try { view = new View($('#view')); } catch { return fail('This browser cannot show 3D graphics (WebGL 2). Try another browser or device.'); }
   await view.load(data, files, sky);
   const track = makeTrack(data), road = track.road, controls = new Controls($('#pad')), sound = new Sound();
-  let race, difficulty = remember('cedar-level') ?? 'Medium', finished = 0, waited = 0, callAge = 9, paused = false;
+  let race, difficulty = remember('cedar-level') ?? 'Medium', finished = 0, waited = 0, callAge = 9, paused = false, chase;
+  const rumble = new Rumble();
   if (!['Easy', 'Medium', 'Hard'].includes(difficulty)) difficulty = 'Medium';
   let style = remember('cedar-style') === 'arcade' ? 'arcade' : 'racing';
   const ABOUT = { racing: 'They start beside you, fight for the line and overtake.', arcade: 'They start down the road and never move over. Catch them all before the finish.' };
@@ -56,6 +59,7 @@ async function main() {
       sound.beep(n ? 520 : 1040, n ? .18 : .5);
     }, call: n => { $('#call').textContent = (n.into ? 'into ' : '') + n.call; callAge = 0; }, finish: e => { if (e === race.you) finish(); } };
     view.lineUp(race.entrants);
+    chase = new CarCamera(race.you.car, remember('cedar-seat') === '1');
     finished = waited = 0;
     callAge = 9;
     sound.rest();
@@ -115,15 +119,19 @@ async function main() {
     const car = race.you.car;
     at.lerpVectors(car.before, car.at, t);
     const narrow = innerWidth < innerHeight;
+    if (race.state !== 'grid' && !finished) {
+      view.hidden = chase.hides ? race.you : null;
+      chase.place(eye, t, narrow ? 82 : undefined, narrow ? 70 : undefined);
+      return;
+    }
+    view.hidden = null;
     if (race.state === 'grid') {
       eye.position.copy(road.at(21.5, .2 + Math.sin(waited * .35) * .8).at).y += 2.3;
       aim.copy(road.at(8).at).y -= narrow ? 1.6 : .6;
     } else {
-      // Behind the way the car travels, not the way it points, so a slide shows.
-      const h = finished ? radians(car.model.heading) - finished * .3 : radians(car.model.heading - car.model.turn * (1 - t));
-      const back = finished ? 7 : 6.2;
-      eye.position.set(at.x - Math.sin(h) * back, at.y + (finished ? 2.2 : 2.4), at.z + Math.cos(h) * back);
-      aim.copy(at).y += finished ? .8 : 1.1;
+      const h = radians(car.model.heading) - finished * .3;
+      eye.position.set(at.x - Math.sin(h) * 7, at.y + 2.2, at.z + Math.cos(h) * 7);
+      aim.copy(at).y += .8;
     }
     eye.fov = narrow ? 82 : race.state === 'grid' ? 48 : 65;
     eye.updateProjectionMatrix();
@@ -135,6 +143,9 @@ async function main() {
   function tick() {
     race.step();
     const car = race.you.car;
+    chase.step();
+    sound.step(car);
+    if (race.state !== 'grid' && !finished) rumble.step(car, controls.gamepad(), document.body.classList.contains('touch'));
     touched += 1 / 60; hitWall += 1 / 60;
     if (car.contact) { if (touched > .5) sound.bump(car.contact.length() * 3 + .25); touched = 0; }
     if (car.wallPush > .02) { if (hitWall > .4) sound.bump(car.wallPush * 4); hitWall = 0; }
@@ -171,11 +182,13 @@ async function main() {
   const choose = d => { difficulty = d; remember('cedar-level', d); setUp(); };
   const chooseStyle = s => { style = s; remember('cedar-style', s); setUp(); };
   const mute = () => { sound.mute(!sound.muted); $('#mute').textContent = sound.muted ? 'Sound off' : 'Sound on'; remember('cedar-muted', sound.muted ? 1 : 0); };
+  const swap = () => { chase.inCar = !chase.inCar; remember('cedar-seat', chase.inCar ? 1 : 0); };
   for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => choose(b.dataset.level);
   for (const b of document.querySelectorAll('[data-style]')) b.onclick = () => chooseStyle(b.dataset.style);
   $('#go').onclick = begin;
   $('#next').onclick = $('#again').onclick = e => { again(); e.currentTarget.blur(); };
   $('#back').onclick = e => { race.rescue(race.you); e.currentTarget.blur(); };
+  $('#seat').onclick = e => { swap(); e.currentTarget.blur(); };
   $('#mute').onclick = e => { mute(); e.currentTarget.blur(); };
   if (remember('cedar-muted') === '1') mute();
   addEventListener('keydown', e => {
@@ -187,7 +200,11 @@ async function main() {
     else if (e.code === 'KeyR') race.rescue(race.you);
     else if (e.code === 'Escape') again();
     else if (e.code === 'KeyM') mute();
+    else if (e.code === 'KeyC') swap();
   });
+  // A gamepad's view button.
+  let held = false;
+  setInterval(() => { const now = !!controls.gamepad()?.buttons[8]?.pressed; if (now && !held) swap(); held = now; }, 50);
   document.addEventListener('visibilitychange', () => { paused = document.hidden; if (paused) sound.rest(); });
 
   setUp();

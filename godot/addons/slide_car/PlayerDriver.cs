@@ -20,7 +20,13 @@ public partial class PlayerDriver : Node
     /// <summary>The gamepad to listen to, or -1 for any.</summary>
     [Export] public int Pad { get; set; } = -1;
 
-    private float _steer;
+    /// <summary>Shakes the gamepad like the arcade steering wheel: loose ground, gear changes, landings and hits.</summary>
+    [Export] public bool Rumble { get; set; } = true;
+
+    private float _steer, _speed, _shake, _pulse;
+    private readonly float[] _travel = new float[4];
+    private int _gear, _inAir, _thump, _tick;
+    private int _inHand = -1;
 
     public override void _Ready()
     {
@@ -40,7 +46,47 @@ public partial class PlayerDriver : Node
         car.Gas = Input.GetActionStrength(Prefix + "gas");
         car.Brake = Input.GetActionStrength(Prefix + "brake");
         car.Handbrake = Input.IsActionPressed(Prefix + "handbrake");
+        Shake(car);
     }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventKey) _inHand = -1;
+        else if (@event is InputEventJoypadButton || @event is InputEventJoypadMotion { AxisValue: > 0.3f or < -0.3f })
+            if (Pad < 0 || @event.Device == Pad) _inHand = @event.Device;
+    }
+
+    /// <summary>The arcade's rules: random, by how the wheels move and what is under them, and a thump when something happens.</summary>
+    private void Shake(SlideCar car)
+    {
+        float move = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            move = Mathf.Max(move, Mathf.Abs(car.WheelTravel(i) - _travel[i]));
+            _travel[i] = car.WheelTravel(i);
+        }
+        int surface = (int)car.WheelSurface(car.Model.Slide > 0 ? 0 : 2);
+        _shake = car.IsAirborne ? 0 : Mathf.Min(move * ShakeGain[surface], 20) / 20;
+        if (car.IsAirborne) _inAir++;
+        else
+        {
+            if (_inAir > 3) _thump = Mathf.Clamp(_inAir, 5, 30);
+            _inAir = 0;
+        }
+        if (car.Gear != _gear && car.Gear > 0 && _gear > 0) _thump = Mathf.Max(_thump, 5);
+        if (_speed - car.SpeedMs > 0.2f || car.Contact != null) _thump = Mathf.Max(_thump, 5);
+        (_gear, _speed) = (car.Gear, car.SpeedMs);
+        if (_thump > 0) _thump--;
+        // A gamepad's motors are slow, so a few ticks go into each message.
+        _pulse = Mathf.Max(_pulse, _thump > 0 ? 0.6f : 0);
+        if (++_tick % 4 != 0) return;
+        if (Rumble && _inHand >= 0)
+            Input.StartJoyVibration(_inHand, _shake * (float)GD.RandRange(0.3, 0.7), _pulse, 0.1f);
+        _pulse = 0;
+    }
+
+    /// <summary>By surface number.</summary>
+    private static readonly float[] ShakeGain = { 500, 500, 10000, 10000, 80, 80, 12000, 12000, 400, 400, 2000, 2000, 3000, 3000 };
 
     private InputEventJoypadMotion Axis(JoyAxis axis, float direction) => new() { Axis = axis, AxisValue = direction, Device = Pad };
 

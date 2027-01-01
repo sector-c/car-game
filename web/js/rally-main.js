@@ -6,6 +6,8 @@ import { Rally, makePlan, ramp } from './rally.js';
 import { buildCourse, dropCourse } from './course.js';
 import { View } from './view.js';
 import { Controls } from './controls.js';
+import { CarCamera } from './camera.js';
+import { Rumble } from './rumble.js';
 import { Sound } from './sound.js';
 import { Announcer, LINES } from './announcer.js';
 
@@ -40,11 +42,13 @@ async function fetchAll() {
 
 /** One player's part of the screen: a camera, and everything written on top of it. */
 class Half {
-  constructor(game, player) {
+  constructor(game, player, seat) {
     this.game = game;
     this.player = player;
     this.camera = new PerspectiveCamera(65, 1, .2, 3000);
     this.focus = new Vector3();
+    this.chase = new CarCamera(player.car, seat);
+    this.rumble = new Rumble();
     this.root = $('#half').content.firstElementChild.cloneNode(true);
     $('#halves').append(this.root);
     this.el = Object.fromEntries(['score', 'combo', 'news', 'clock', 'next', 'note', 'warning', 'mirror', 'middle', 'card'].map(k => [k, $('.' + k, this.root)]));
@@ -76,7 +80,10 @@ class Half {
   look(t, waited) {
     const { player: p, camera, focus } = this, { car } = p, two = this.game.rally.players.length === 2, narrow = camera.aspect < 1;
     focus.lerpVectors(car.before, car.at, t);
-    const over = p.finished || p.timeUp, grid = this.game.rally.state === 'grid';
+    const over = p.finished || p.timeUp, wide = narrow ? 82 : two ? 52 : undefined;
+    this.hides = !over && this.chase.hides;
+    if (!over) { this.chase.place(camera, t, wide, narrow ? 70 : two ? 42 : undefined); return; }
+    const grid = this.game.rally.state === 'grid';
     // Behind the way the car travels, not the way it points, so a slide shows.
     const h = radians(car.model.heading - (over ? 0 : car.model.turn * (1 - t))) - (over ? this.after * .3 : 0) - (grid ? Math.sin(waited * .3) * .25 : 0), back = over ? 7 : 6.2;
     camera.position.set(focus.x - Math.sin(h) * back, focus.y + 2.4, focus.z + Math.cos(h) * back);
@@ -152,7 +159,7 @@ async function main() {
     const plan = makePlan(track, data.checkpoints, difficulty), slow = SLOW.map(model => ({ name: 'Traffic', model, driver: 'driver' })), fast = FAST.map(model => ({ name: 'Fast car', model, driver: 'driver' }));
     const rally = game.rally = new Rally(track, plan, players === 2 ? [0, 1].map(i => car => controls.drive(car, i)) : [car => controls.drive(car)], { players: players === 2 ? WHO : [{ ...WHO[0], name: 'You' }], slow, fast });
     for (const h of halves) h.root.remove();
-    halves = rally.players.map(p => new Half(game, p));
+    halves = rally.players.map((p, i) => new Half(game, p, remember('rally-seat-' + i) === '1'));
     $('#halves').classList.toggle('two', players === 2);
     rally.tell = (who, what) => {
       for (const h of halves) if (!who || h.player === who) h.hear(what);
@@ -199,6 +206,7 @@ async function main() {
     mirror.lookAt(to.x, to.y + .8, to.z);
     r.setViewport(0, 0, w, tall);
     r.setScissor(0, 0, w, tall);
+    view.hidden = null;
     view.aim(mirror, t, 0, h.focus);
     r.shadowMap.autoUpdate = false;
     r.render(view.scene, mirror);
@@ -221,6 +229,7 @@ async function main() {
       const y = H - tall - i * (tall + 4);
       r.setViewport(0, y, W, tall);
       r.setScissor(0, y, W, tall);
+      view.hidden = h.hides ? h.player : null;
       view.aim(h.camera, t, i ? 0 : delta, h.focus);
       r.render(view.scene, h.camera);
     });
@@ -240,6 +249,11 @@ async function main() {
   const touched = new Map();
   function tick() {
     game.rally.step();
+    for (const [i, h] of halves.entries()) {
+      h.chase.step();
+      if (game.rally.state === 'running' && !h.player.finished && !h.player.timeUp) h.rumble.step(h.player.car, controls.gamepad(players === 2 ? i : null), i === 0 && body.classList.contains('touch'));
+    }
+    sound.step(game.rally.players[0].car);
     for (const p of game.rally.players) {
       const hit = Math.max(p.car.contact ? p.car.contact.length() * 3 + .25 : 0, p.car.wallPush > .02 ? p.car.wallPush * 4 : 0), ago = (touched.get(p) ?? 9) + 1 / 60;
       if (hit && ago > .5) sound.bump(hit);
@@ -266,12 +280,14 @@ async function main() {
   const choose = d => { difficulty = d; remember('rally-level', d); setUp(); };
   const invite = n => { players = n; remember('rally-players', n); setUp(); };
   const back = i => game.rally.rescue(game.rally.players[i]);
+  const swap = i => { const c = halves[i].chase; c.inCar = !c.inCar; remember('rally-seat-' + i, c.inCar ? 1 : 0); };
   const mute = () => { sound.mute(!sound.muted); $('#mute').textContent = sound.muted ? 'Sound off' : 'Sound on'; remember('rally-muted', sound.muted ? 1 : 0); };
   for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => choose(b.dataset.level);
   for (const b of document.querySelectorAll('[data-players]')) b.onclick = () => invite(+b.dataset.players);
   $('#go').onclick = begin;
   $('#next').onclick = $('#again').onclick = e => { setUp(); e.currentTarget.blur(); };
   $('#back').onclick = e => { back(0); e.currentTarget.blur(); };
+  $('#seat').onclick = e => { swap(0); e.currentTarget.blur(); };
   $('#mute').onclick = e => { mute(); e.currentTarget.blur(); };
   if (remember('rally-muted') === '1') mute();
   addEventListener('keydown', e => {
@@ -280,17 +296,20 @@ async function main() {
     if (grid && step) { const all = ['Easy', 'Medium', 'Hard']; choose(all[(all.indexOf(difficulty) + step + 3) % 3]); }
     else if (grid && other) invite(3 - players);
     else if (e.code === 'Enter' && !e.target.closest?.('button')) { if (grid) begin(); else if (over > 1.5) setUp(); }
+    else if (e.code === 'KeyC') swap(0);
+    else if (e.code === 'Comma' && players === 2) swap(1);
     else if (e.code === 'KeyR') back(0);
     else if (e.code === 'Period' && players === 2) back(1);
     else if (e.code === 'Escape') setUp();
     else if (e.code === 'KeyM') mute();
   });
-  // On a gamepad, A starts and Y goes back on the road.
+  // On a gamepad, A starts, Y goes back on the road and the view button changes the view.
   const held = [{}, {}];
   function pads() {
     for (const i of [0, 1]) {
-      const b = controls.gamepad(i)?.buttons, now = { a: !!b?.[0]?.pressed, y: !!b?.[3]?.pressed };
+      const b = controls.gamepad(i)?.buttons, now = { a: !!b?.[0]?.pressed, y: !!b?.[3]?.pressed, view: !!b?.[8]?.pressed };
       if (now.a && !held[i].a) { if (game.rally.state === 'grid') begin(); else if (over > 1.5) setUp(); }
+      if (now.view && !held[i].view && i < players) swap(i);
       if (now.y && !held[i].y && i < players) back(i);
       held[i] = now;
     }
