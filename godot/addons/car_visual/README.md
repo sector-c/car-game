@@ -36,3 +36,5 @@ if (visual.TakeOccupant(CarSeat.Driver) is { } driver)      // move the driver t
 - Meshes named `_lod0` to `_lod2` switch with the car. Others show until the car's last level, which has no windows.
 
 Pass `silhouette: true` to show a colored character as a dark outline.
+
+[avatar.py](../../../tools/carkit/README.md#toybox-characters-as-drivers) makes such a figure from a customizable toybox character. Those read better in their own colors than as a silhouette, which mostly disappears against the dark cabin.
