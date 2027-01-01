@@ -44,6 +44,7 @@ Set a maker's name in capitals, except Dredge, which is a script and reads best 
 | Hakuba RS-T | Nishiro | `cars/hakuba.py` | early 1980s turbo coupe | Nissan Skyline R30 |
 | Pronghorn | Confidential | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
 | Dachs | Silberau | `cars/dachs.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
+| Coyote | Confidential | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
 
 The Kestrel RS and Vantir S4 have no maker yet. Only overall size, axle positions and stance come from the reference cars. The bodies, lamps, windows and liveries are our own.
 
