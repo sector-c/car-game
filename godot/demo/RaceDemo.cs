@@ -9,7 +9,7 @@ using Racing;
 /// <summary>
 /// A short race: you against three computer rivals on a levelkit level. Cars and drivers come from res://cars/, and
 /// colored boxes stand in for the ones that are missing. Arguments after -- on the command line:
-/// a level name, `car=NAME` for your car, and `difficulty=easy`, `medium` or `hard`.
+/// a level name, `car=NAME` for your car, `difficulty=easy`, `medium` or `hard`, and `style=racing` or `arcade` for the rivals.
 /// `auto` lets the computer drive your car and starts by itself. `check` does that unseen and exits 1 on trouble.
 /// `turn=0.8` is how hard it then drives, `parked=N` leaves your car standing on the road after N seconds, `first`
 /// puts you at the front of the grid, and `trace` prints where everyone is.
@@ -17,12 +17,12 @@ using Racing;
 /// </summary>
 public partial class RaceDemo : Node3D
 {
-    /// <summary>In grid order, front first. The paces are for Hard, see RivalPace.At.</summary>
-    private static readonly (string Name, string Car, string Driver, string Color, RivalPace Pace)[] Rivals =
+    /// <summary>In grid order, front first. The paces are for Hard, see At in RivalPace and ArcadePace.</summary>
+    private static readonly (string Name, string Car, string Driver, string Color, RivalPace Pace, ArcadePace Arcade)[] Rivals =
     {
-        ("Otis", "bubbi", "otis_driver", "ff6fa8", new RivalPace(158, 0.68f, 14, 0.25f)),
-        ("Ren", "hibari", "ren_driver", "f7bd3b", new RivalPace(180, 0.70f, 17, 0.1f)),
-        ("Mika", "falcata", "mika_driver", "c3a1ff", new RivalPace(170, 0.76f, 18, 0.15f)),
+        ("Otis", "bubbi", "otis_driver", "ff6fa8", new RivalPace(158, 0.68f, 14, 0.25f), new ArcadePace(110, HeadStart: 160)),
+        ("Ren", "hibari", "ren_driver", "f7bd3b", new RivalPace(180, 0.70f, 17, 0.1f), new ArcadePace(115, HeadStart: 180)),
+        ("Mika", "falcata", "mika_driver", "c3a1ff", new RivalPace(170, 0.76f, 18, 0.15f), new ArcadePace(120, HeadStart: 200)),
     };
 
     private readonly string[] _args = OS.GetCmdlineUserArgs();
@@ -51,6 +51,7 @@ public partial class RaceDemo : Node3D
         GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
         AddChild(_hud = new RaceHud { Title = _level.Title });
         if (Enum.TryParse(Arg("difficulty"), true, out Difficulty wanted)) _hud.Difficulty = wanted;
+        if (Enum.TryParse(Arg("style"), true, out RivalStyle style)) _hud.Style = style;
         _nextShot = Number("from", 0);
         _level.PaceNoteDue += i => _hud.Call((_level.PaceNotes[i].Into ? "into " : "") + _level.PaceNotes[i].Call);
         SetUp();
@@ -68,7 +69,13 @@ public partial class RaceDemo : Node3D
         _race = new Race { Level = _level, Line = _line ??= new RacingLine(_level) };
         AddChild(_race);
         if (_args.Contains("first")) AddYou();
-        foreach (var r in Rivals) Tag(_race.AddRival(r.Name, Car(r.Car, r.Driver, r.Color, false), r.Pace.At(_hud.Difficulty)).Car, r.Name, r.Color);
+        foreach (var r in Rivals)
+        {
+            SlideCar car = Car(r.Car, r.Driver, r.Color, false);
+            if (_hud.Style == RivalStyle.Arcade) _race.AddRival(r.Name, car, r.Arcade.At(_hud.Difficulty));
+            else _race.AddRival(r.Name, car, r.Pace.At(_hud.Difficulty));
+            Tag(car, r.Name, r.Color);
+        }
         if (!_args.Contains("first")) AddYou();
         _level.Follow = _race.Player!.Car;
         _level.Restart();
@@ -127,11 +134,13 @@ public partial class RaceDemo : Node3D
     {
         if (_auto || _level.Length == 0 || @event.IsEcho()) return;
         int step = (@event.IsActionPressed("ui_right") ? 1 : 0) - (@event.IsActionPressed("ui_left") ? 1 : 0);
+        bool other = @event.IsActionPressed("ui_up") || @event.IsActionPressed("ui_down");
         bool go = @event.IsActionPressed("ui_accept");
         if (_race.State == RaceState.Grid)
         {
-            if (step != 0)
+            if (step != 0 || other)
             {
+                if (other) _hud.Style = 1 - _hud.Style;
                 _hud.Difficulty = (Difficulty)Mathf.PosMod((int)_hud.Difficulty + step, 3);
                 SetUp();
             }
@@ -223,7 +232,7 @@ public partial class RaceDemo : Node3D
             ok &= fine;
             GD.Print($"{(fine ? "ok  " : "FAIL")} {e.Position} {e.Name,-5} {(e.Time is { } t ? $"{t:0.00} s" : "parked")}, {_off[i]:0.0} s off the road, {_touch[i]:0.0} s touching, put back {e.Rescues} times");
         }
-        GD.Print($"{_hud.Difficulty}: the order changed {_passes} times");
+        GD.Print($"{_hud.Style}, {_hud.Difficulty}: the order changed {_passes} times");
         SetPhysicsProcess(false);
         if (_check) Close(ok ? 0 : 1);
     }

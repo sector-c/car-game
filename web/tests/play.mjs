@@ -1,5 +1,5 @@
 // node tests/play.mjs DIST SHOTS: opens the built page in Chromium, plays a race through the real page with the
-// keyboard, and saves pictures. The page's own clock is off (?test), so a slow computer still sees every moment.
+// keyboard, and saves pictures. Add arcade for the arcade rivals. The page's own clock is off (?test), so a slow computer still sees every moment.
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -40,7 +40,8 @@ const play = until => page.evaluate(async until => {
 
 await shoot('menu');
 if (phone) await page.tap('[data-level=Easy]'); else await page.keyboard.press('ArrowLeft');
-console.log('chosen', await page.getAttribute('[aria-pressed=true]', 'data-level'));
+if (process.argv.includes('arcade')) { if (phone) await page.tap('[data-style=arcade]'); else await page.keyboard.press('ArrowUp'); await shoot('menu-arcade'); }
+console.log('chosen', await page.evaluate(() => [...document.querySelectorAll('[aria-pressed=true]')].map(b => b.textContent).join(', ')));
 if (phone) await page.tap('#go'); else await page.keyboard.press('Enter');
 await page.evaluate(() => { for (let i = 0; i < 65; i++) game.tick(); });
 await shoot('countdown');

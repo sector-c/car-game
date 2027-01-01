@@ -43,9 +43,12 @@ async function main() {
   const track = makeTrack(data), road = track.road, controls = new Controls($('#pad')), sound = new Sound();
   let race, difficulty = remember('cedar-level') ?? 'Medium', finished = 0, waited = 0, callAge = 9, paused = false;
   if (!['Easy', 'Medium', 'Hard'].includes(difficulty)) difficulty = 'Medium';
+  let style = remember('cedar-style') === 'arcade' ? 'arcade' : 'racing';
+  const ABOUT = { racing: 'They start beside you, fight for the line and overtake.', arcade: 'They start down the road and never move over. Catch them all before the finish.' };
+  const bestKey = () => 'cedar-best-' + (style === 'arcade' ? 'arcade-' : '') + difficulty;
 
   function setUp() {
-    race = new Race(track, difficulty, car => controls.drive(car));
+    race = new Race(track, difficulty, car => controls.drive(car), { style });
     race.on = { count: n => {
       const m = $('#middle');
       m.textContent = n || 'GO!';
@@ -58,7 +61,9 @@ async function main() {
     sound.rest();
     body.classList.remove('driving', 'done');
     for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', b.dataset.level === difficulty);
-    const best = +remember('cedar-best-' + difficulty);
+    for (const b of document.querySelectorAll('[data-style]')) b.setAttribute('aria-pressed', b.dataset.style === style);
+    $('#about').textContent = ABOUT[style];
+    const best = +remember(bestKey());
     $('#best').textContent = best ? `Your best on ${difficulty}: ${clock(best)}` : `No best time on ${difficulty} yet`;
   }
 
@@ -73,7 +78,7 @@ async function main() {
 
   function finish() {
     body.classList.replace('driving', 'done');
-    const key = 'cedar-best-' + difficulty, best = +remember(key), { time, position } = race.you;
+    const key = bestKey(), best = +remember(key), { time, position } = race.you;
     if (!best || time < best) remember(key, time);
     $('#results h2').textContent = position === 1 ? 'You win!' : `${ordinal(position)} place`;
     $('#record').textContent = !best ? `First time on ${difficulty}` : time < best ? `New best on ${difficulty}, by ${(best - time).toFixed(2)} s` : `Your best on ${difficulty}: ${clock(best)}`;
@@ -164,8 +169,10 @@ async function main() {
   // ------------------------------------------------------------ buttons and keys
   const again = () => { shown = ''; setUp(); };
   const choose = d => { difficulty = d; remember('cedar-level', d); setUp(); };
+  const chooseStyle = s => { style = s; remember('cedar-style', s); setUp(); };
   const mute = () => { sound.mute(!sound.muted); $('#mute').textContent = sound.muted ? 'Sound off' : 'Sound on'; remember('cedar-muted', sound.muted ? 1 : 0); };
   for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => choose(b.dataset.level);
+  for (const b of document.querySelectorAll('[data-style]')) b.onclick = () => chooseStyle(b.dataset.style);
   $('#go').onclick = begin;
   $('#next').onclick = $('#again').onclick = e => { again(); e.currentTarget.blur(); };
   $('#back').onclick = e => { race.rescue(race.you); e.currentTarget.blur(); };
@@ -175,6 +182,7 @@ async function main() {
     if (e.repeat || e.ctrlKey || e.metaKey) return;
     const grid = race.state === 'grid', step = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code];
     if (grid && step) { const all = ['Easy', 'Medium', 'Hard']; choose(all[(all.indexOf(difficulty) + step + 3) % 3]); }
+    else if (grid && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) chooseStyle(style === 'arcade' ? 'racing' : 'arcade');
     else if (e.code === 'Enter' && !e.target.closest?.('button')) { if (grid) begin(); else if (finished > 1) again(); }
     else if (e.code === 'KeyR') race.rescue(race.you);
     else if (e.code === 'Escape') again();
