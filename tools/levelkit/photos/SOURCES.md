@@ -33,5 +33,9 @@ All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them.
 | paving | [Poly Haven concrete_pavement_02](https://polyhaven.com/a/concrete_pavement_02) |
 | yard | [Poly Haven asphalt_02](https://polyhaven.com/a/asphalt_02) |
 | litter | [Poly Haven forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) |
+| boards | [Poly Haven weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) |
+| shakes | [Poly Haven grey_roof_01](https://polyhaven.com/a/grey_roof_01) |
+| plaster | [Poly Haven white_plaster_02](https://polyhaven.com/a/white_plaster_02) |
+| cliff | [Poly Haven marble_cliff_02](https://polyhaven.com/a/marble_cliff_02) |
 | sky_fair | [Poly Haven kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) |
 | sky_dull | [Poly Haven kloofendal_overcast_puresky](https://polyhaven.com/a/kloofendal_overcast_puresky) |

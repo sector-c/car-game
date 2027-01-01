@@ -8,7 +8,9 @@ using LevelKit;
 /// Drives a levelkit level. Arguments after -- on the command line: a level name, `auto` to let the computer drive,
 /// `check` to drive it unseen and exit 1 on trouble, and `shots=DIR` to save pictures
 /// along the road and quit, six of them unless `count=N` says otherwise, or at the distances in `at=100,250`.
+/// `laps=N` goes round a circuit more than once.
 /// `car=NAME` puts a carkit model from res://cars/NAME.glb on the road in place of the blue box.
+/// `look=40` turns the camera of the pictures 40 degrees to the right.
 /// `close` takes the pictures from beside the car's nose. `wet` makes the road look rained on. `plain` turns reflections and glints off, to compare.
 /// </summary>
 public partial class LevelDemo : Node3D
@@ -37,6 +39,7 @@ public partial class LevelDemo : Node3D
         _level = new Level { Folder = $"res://levels/{name}" };
         if (plain) (_level.RoadReflections, _level.CarReflections, _level.GlintStrength) = (false, false, 0);
         if (args.Contains("wet")) _level.Wetness = 1;
+        if (int.TryParse(args.FirstOrDefault(a => a.StartsWith("laps="))?[5..], out int laps)) _level.Laps = Math.Max(1, laps);
         AddChild(_level);
         if (_level.Length == 0) { GetTree().Quit(1); return; }
         _car = GD.Load<PackedScene>("res://addons/slide_car/slide_car.tscn").Instantiate<SlideCar>();
@@ -54,7 +57,12 @@ public partial class LevelDemo : Node3D
         _level.Follow = _car;
         _level.PaceNoteDue += i => { _call = (_level.PaceNotes[i].Into ? "into " : "") + _level.PaceNotes[i].Call; _callAge = 0; };
         _level.Finished += Finish;
-        _camera = new Camera3D { Fov = 65, Far = 3000 };
+        _level.LapCompleted += (lap, seconds) =>
+        {
+            (_call, _callAge) = ($"Lap {lap}, {seconds:0.0} s", 0);
+            GD.Print($"     lap {lap} in {seconds:0.0} s");
+        };
+        _camera = new Camera3D { Fov = 65, Far = 7000 };
         AddChild(_camera);
         _camera.MakeCurrent();
         GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
@@ -87,7 +95,7 @@ public partial class LevelDemo : Node3D
         float side = (_level.GlobalTransform.AffineInverse() * _car.GlobalPosition - _level.At(_level.Progress).Origin).Dot(_level.At(_level.Progress).Basis.X);
         if (Math.Abs(side) > _level.WidthAt(_level.Progress) / 2) _wall += delta;
         float fall = _level.At(_level.Progress).Origin.Y - _car.GlobalPosition.Y;
-        if (_stuck > 4 || fall > 4 || _time > _level.Length / 5)
+        if (_stuck > 4 || fall > 4 || _time > _level.Length * (_level.IsCircuit ? _level.Laps : 1) / 5)
         {
             GD.Print($"FAIL stopped at {_level.Progress:0} m, {fall:0.0} m below the road, {side:0.0} m right of the middle, {_time:0} s");
             _done = true;
@@ -129,7 +137,7 @@ public partial class LevelDemo : Node3D
         Vector3 at = _car.GlobalPosition;
         _camera.GlobalPosition = at + _car.GlobalBasis * new Vector3(0, 2.4f, 6.2f);
         _camera.LookAt(at + Vector3.Up * 1.1f);
-        _label.Text = $"{_car.SpeedMs * 3.6f:0} km/h   {_level.Progress:0} of {_level.Length:0} m   {_time:0.0} s\n{(_callAge < 2.5 ? _call : "")}";
+        _label.Text = $"{_car.SpeedMs * 3.6f:0} km/h   {(_level.IsCircuit ? $"lap {Math.Min(_level.Lap, _level.Laps)} of {_level.Laps}   " : "")}{_level.Progress:0} of {_level.Length:0} m   {_time:0.0} s\n{(_callAge < 2.5 ? _call : "")}";
         if (Input.IsPhysicalKeyPressed(Key.R) && !_auto)
         {
             _car.Place(_level.Start);
@@ -152,6 +160,8 @@ public partial class LevelDemo : Node3D
             _car.Place(_level.At(s + 9, 1.6f));
             _camera.GlobalPosition = _level.At(s).Origin + Vector3.Up * 2.3f;
             _camera.LookAt(_level.At(s + 16).Origin + Vector3.Up * 1.2f);
+            if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("look=")) is { } look)
+                _camera.RotateY(-Mathf.DegToRad(float.Parse(look[5..], System.Globalization.CultureInfo.InvariantCulture)));
             if (OS.GetCmdlineUserArgs().Contains("close"))
             {
                 _camera.GlobalPosition = _car.GlobalTransform * new Vector3(-3.4f, 1.5f, -3.6f);
