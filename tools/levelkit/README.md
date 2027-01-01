@@ -1,6 +1,6 @@
 # levelkit
 
-Builds original levels the way the Hakone course we studied was built: one road, roadsides and hills that follow it, layers of plants, and sunlight baked into the models. One Python file per level goes in, a folder that Godot can drive comes out. City levels follow what we measured in two city courses. The choices are explained for [the mountain](../../docs/hakone/construction.md) and for [the city](../../docs/city/construction.md).
+Builds original levels the way the Hakone course we studied was built: one road, roadsides and hills that follow it, layers of plants, and sunlight baked into the models. One Python file per level goes in, a folder that Godot can drive comes out. City levels follow what we measured in two city courses, and alpine levels a 7 km circuit. The choices are explained for [the mountain](../../docs/hakone/construction.md), [the city](../../docs/city/construction.md) and [the alpine circuit](../../docs/alpine/construction.md).
 
     pip install numpy pillow
     python3 build.py levels/cedar_pass.py /tmp/out --check            # map and checks, about 5 seconds
@@ -13,9 +13,11 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 |---|---|
 | `levels/cedar_pass.py`, `levels/frost_hollow.py` | Two finished levels to copy from: a wooded mountain pass with a gravel crest, and a snow stage |
 | `levels/lantern_bay.py` | A finished city level: a shopping street, a raised expressway, a cutting and a tunnel |
+| `levels/murmel_ring.py` | A finished alpine circuit of 7.3 km: villages, a climb through the wood, a gallery, gravel over the pass. Takes one to two minutes to build |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
+| `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
 | `stores.py` | The 48 stores of a city: names, fronts, and the signs they hang out. Lettered with the faces in [signkit](../signkit/README.md) |
 | `photos/`, `photos.py` | Free photo textures (CC0, public domain) from ambientCG and Poly Haven, and the script that fetches and prepares them. [SOURCES.md](photos/SOURCES.md) lists every one |
 | `textures.py`, `citytex.py` | Brings the photos to the level's colours, and paints what has no photo: wear, road paint, signs, glow at night |
@@ -31,6 +33,7 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | Key | Meaning |
 |---|---|
 | `line` | The road, in order: `("straight", metres)`, `("left", radius, degrees)`, `("right", radius, degrees)` |
+| `loop` | `True` makes a circuit: the road is bent and stretched until it meets itself, and `--check` prints by how much. Turn about 360 degrees in all. Distances are those after closing, so read them off `map.png`. `run_out` has no effect. Not for cities yet |
 | `heights` | `(distance, height)` points. They are smoothed over `crest` metres, 50 by default |
 | `width` | Road width, 6 to 14 |
 | `surface` | `Tarmac`, `Gravel`, `Dirt`, `Snow`, `Wet`, `Water` or `Tunnel`, or the same with a 2. These are the names `slide_car` reads. Each changes over a 10 m blend |
@@ -66,6 +69,25 @@ Set `place="city"`. The ground is flat at height 0, and the road's `heights` dec
 | `lamps` | 30 by day and night unless set |
 
 Facade styles: `glass`, `ribbon`, `office`, `fins`, `piers`, `slab`, `flats`, `punched`, `stone`, `brick`. `walls` sets the colour of their solid parts. The palette needs no grass, rock, bush or tuft colours, but `road` needs a colour for `Tunnel` if there is one. Keep 50 m or more between stretches of road, so that buildings fit.
+
+## Alpine levels
+
+Set `place="alpine"`. Everything of a country level works, and three more roadsides: `alp` (meadow behind a wooden fence), `drop` (low stone wall over a steep fall) and `street` (kerb and pavement through a village).
+
+| Key | Meaning |
+|---|---|
+| `rim` | Needed. `(bearing, height)` points: how high the country stands at the edge of the map |
+| `peaks` | Needed. `(bearing, distance, height, width)` of each mountain, in metres from the middle of the map. The mesh ends 5 km out |
+| `treeline`, `snowline` | Needed. Heights for the far mountains |
+| `woods`, `lasttrees` | Share of wood beyond the roadside planting, and the height where it stops |
+| `villages` | `(from, to, "left", "right" or "both")`: rows of chalets |
+| `church`, `huts` | `(distance, offset)` of each church, and how many huts to scatter over the meadows |
+| `galleries` | `(from, to, side of the hill)`: a roof against avalanches. Use `wall` on the hill side and `drop` on the other |
+| `cableways` | `dict(start=(distance, offset), end=(distance, offset), cabins=6, gap=210)` |
+| `bales`, `flags`, `boards` | `(distance, offset)`, distances, and `(distance, side)`. Quick corners get boards by themselves |
+| `fast` | `True` allows straights up to 500 m, and only 15% corners |
+
+Keep `fog` near .00013, or the peaks disappear, and give the game's camera a `Far` of about 7000. Tarmac corners under 130 m radius get kerbs. The names on the flags and boards are set in `alpine.py`.
 
 ## More keys
 

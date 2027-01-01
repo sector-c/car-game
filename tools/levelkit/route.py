@@ -6,17 +6,56 @@ import numpy as np
 STEP = 2.0          # metres between samples
 
 
-def smooth(a, metres):
-    """Triangle-weighted average along the road."""
+def smooth(a, metres, loop=False):
+    """Triangle-weighted average along the road. On a loop the last sample is the first one again."""
     k = max(1, int(round(metres/STEP)))
     w = np.convolve(np.ones(k), np.ones(k))
     w /= w.sum()
     pad = len(w)//2
     a = np.asarray(a, float)
-    b = np.concatenate([np.repeat(a[:1], pad, 0), a, np.repeat(a[-1:], pad, 0)])
-    if b.ndim == 1:
-        return np.convolve(b, w, "valid")
-    return np.stack([np.convolve(c, w, "valid") for c in b.T], 1)
+    if loop:
+        a = a[:-1]
+        b = np.concatenate([a[len(a) - pad:], a, a[:pad]])
+    else:
+        b = np.concatenate([np.repeat(a[:1], pad, 0), a, np.repeat(a[-1:], pad, 0)])
+    out = np.convolve(b, w, "valid") if b.ndim == 1 else np.stack([np.convolve(c, w, "valid") for c in b.T], 1)
+    return np.concatenate([out, out[:1]]) if loop else out
+
+
+def closed(line):
+    """Makes a circuit meet itself: the corners share out what is missing to a full turn, then the straights stretch or shrink.
+
+    Returns the new line and what changed, in degrees and metres."""
+    turn = sum({"right": 1, "left": -1}.get(k, 0)*v[1] for k, *v in line if k != "straight")
+    missing = math.copysign(360, turn) - turn
+    total = sum(v[1] for k, *v in line if k != "straight")
+    line = [(k, *v) if k == "straight" else (k, v[0], v[1] + (1 if k == "right" else -1)*missing*v[1]/total) for k, *v in line]
+    def walk(lengths):
+        """End point, and the direction of every straight."""
+        p, h, ways, n = np.zeros(2), 0.0, [], 0
+        for k, *v in line:
+            if k == "straight":
+                way = np.array([math.sin(h), -math.cos(h)])
+                p, n = p + way*lengths[n], n + 1
+                ways.append(way)
+            else:
+                sign, a = (1 if k == "right" else -1), math.radians(v[1])
+                side = np.array([math.cos(h), math.sin(h)])*sign*v[0]
+                h += sign*a
+                p = p + side - np.array([math.cos(h), math.sin(h)])*sign*v[0]
+        return p, np.array(ways)
+    old = np.array([float(v[0]) for k, *v in line if k == "straight"])
+    new, give = old.copy(), old.copy()                    # long straights give or take the most
+    for _ in range(30):
+        end, ways = walk(new)
+        if np.linalg.norm(end) < .01:
+            break
+        A = (ways*give[:, None]).T @ ways
+        new = new - give*(ways @ np.linalg.solve(A, end))
+        give = np.where(new < 12, 0, give)                # this one can give no more
+        new = np.maximum(new, 12)
+    it = iter(new)
+    return [("straight", next(it)) if seg[0] == "straight" else seg for seg in line], abs(missing), new - old
 
 
 class Route:
@@ -24,7 +63,11 @@ class Route:
 
     def __init__(self, spec):
         kap, marks = [], []
-        for seg in spec["line"]:
+        self.loop, line = bool(spec.get("loop")), spec["line"]
+        self.stretched = (0.0, np.zeros(1))
+        if self.loop:
+            line, *self.stretched = closed(line)
+        for seg in line:
             kind, *v = seg
             if kind == "straight":
                 n = v[0]/STEP
@@ -38,11 +81,15 @@ class Route:
                 k = math.copysign(angle/(n*STEP), k)
             marks.append((kind, len(kap)*STEP, (len(kap) + n)*STEP))
             kap += [k]*n
+        if self.loop:
+            kap += [0.0]*(-len(kap) % 2 + 1)              # an even number of steps, and the first sample again at the end
         raw = np.array(kap)
         self.segments = marks
         # Easing into each corner shortens nothing: smoothing keeps the total angle.
-        self.curv = smooth(raw, spec.get("easing", 14))
-        self.n = len(raw) + 1
+        self.curv = smooth(raw, spec.get("easing", 14), self.loop)
+        if self.loop:
+            self.curv = self.curv[:-1]
+        self.n = len(self.curv) + 1
         self.s = np.arange(self.n)*STEP
         head = math.radians(spec.get("heading", 0)) + np.concatenate([[0], np.cumsum(self.curv*STEP)])
         mid = (head[1:] + head[:-1])/2
@@ -51,21 +98,27 @@ class Route:
         x = np.concatenate([[0], np.cumsum(np.sin(mid)*STEP)])
         z = np.concatenate([[0], np.cumsum(-np.cos(mid)*STEP)])
         hs, hy = np.array(spec["heights"], float).T
-        y = smooth(np.interp(self.s, hs, hy), spec.get("crest", 50))
+        if self.loop:                                     # share the last few centimetres out, and come back to the first height
+            x, z = x - x[-1]*self.s/self.s[-1], z - z[-1]*self.s/self.s[-1]
+            hs, hy = np.append(hs[hs < self.s[-1]], self.s[-1]), np.append(hy[hs < self.s[-1]], hy[0])
+        smooth_ = lambda a, metres: smooth(a, metres, self.loop)
+        y = smooth_(np.interp(self.s, hs, hy), spec.get("crest", 50))
         rng = np.random.default_rng(spec.get("seed", 1))
-        bumps = smooth(rng.normal(0, 1, self.n), 10)
+        bumps = smooth_(rng.normal(0, 1, self.n), 10)
         self.pos = np.stack([x, y + bumps*spec.get("bumps", .05), z], 1)
         self.length = float(self.s[-1])
         self.grade = np.gradient(self.pos[:, 1], STEP)
+        if self.loop:
+            self.grade[[0, -1]] = (self.pos[1, 1] - self.pos[-2, 1])/(2*STEP)
         self.right = np.stack([np.cos(head), np.zeros(self.n), np.sin(head)], 1)
         self.forward = np.stack([np.sin(head), np.zeros(self.n), -np.cos(head)], 1)
-        self.width = smooth(zones(spec["width"], self.s), 20)
+        self.width = smooth_(zones(spec["width"], self.s), 20)
         lean = spec.get("camber", .05)
-        self.camber = smooth(np.clip(self.curv*2.2, -lean, lean), 16)        # positive raises the left side
+        self.camber = smooth_(np.clip(self.curv*2.2, -lean, lean), 16)        # positive raises the left side
 
     def at(self, s, offset=0.0):
         """World point at a distance along the road and metres to the right of its centre."""
-        s = np.clip(s, 0, self.length)
+        s = np.where(np.asarray(s) == self.length, s, np.mod(s, self.length)) if self.loop else np.clip(s, 0, self.length)
         p = np.stack([np.interp(s, self.s, self.pos[:, i]) for i in range(3)], -1)
         h = np.interp(s, self.s, self.heading)
         r = np.stack([np.cos(h), np.zeros_like(h), np.sin(h)], -1)

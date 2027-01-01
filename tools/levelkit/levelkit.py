@@ -39,7 +39,10 @@ class Level:
         self.surface = labels(spec["surface"], r.s)
         el, az = math.radians(spec["sun"][0]), math.radians(spec["sun"][1])
         self.sun = np.array([math.cos(el)*math.sin(az), math.sin(el), -math.cos(el)*math.cos(az)])
+        self.smooth = lambda a, metres: smooth(a, metres, r.loop)
         self.kind = {"left": labels(spec["left"], r.s), "right": labels(spec["right"], r.s)}
+        if r.loop:                                        # the last sample is the first one again
+            self.kind["left"][-1], self.kind["right"][-1] = self.kind["left"][0], self.kind["right"][0]
         self.trees = {k: zones(spec.get("trees", .8) if not isinstance(spec.get("trees"), dict) else spec["trees"][k], r.s) for k in ("left", "right")}
         self._clearance()
         self._profiles()
@@ -63,25 +66,29 @@ class Level:
                 near = nearest(p, centre)[0]
                 room = np.where((near < off*.985) & (room == far), max(.9, d - .5), room)
             k = int(8/STEP)
-            room = np.array([room[max(0, i - k):i + k + 1].min() for i in range(r.n)])
-            self.room[side] = smooth(room, 10)
+            if r.loop:
+                room = np.min([np.roll(room[:-1], j) for j in range(-k, k + 1)], 0)
+                room = np.append(room, room[0])
+            else:
+                room = np.array([room[max(0, i - k):i + k + 1].min() for i in range(r.n)])
+            self.room[side] = self.smooth(room, 10)
 
     def _profiles(self):
         """Per sample and side: seven offsets and heights, blended along the road, then squeezed into the room there is."""
         r = self.route
         self.prof, self.slope, self.stop = {}, {}, {}
         for side in ("left", "right"):
-            pts = np.array([SIDES[k]["pts"] for k in self.kind[side]])
-            off, h = smooth(pts[..., 0], 8), smooth(pts[..., 1], 8)
-            rough = smooth(np.array([{"rock": 1.0, "bank": .45}.get(k, .12) for k in self.kind[side]]), 8)
-            n = np.stack([smooth(self.rng.normal(0, 1, r.n), 5)*1.6 for _ in range(7)], 1)
+            pts = np.array([self.sides[k]["pts"] for k in self.kind[side]])
+            off, h = self.smooth(pts[..., 0], 8), self.smooth(pts[..., 1], 8)
+            rough = self.smooth(np.array([{"rock": 1.0, "bank": .45, "drop": .05, "street": 0}.get(k, .12) for k in self.kind[side]]), 8)
+            n = np.stack([self.smooth(self.rng.normal(0, 1, r.n), 5)*1.6 for _ in range(7)], 1)
             off[:, 3:] += (n*rough[:, None]*.20)[:, 3:]
             h[:, 3:] += (np.roll(n, 2, 1)*rough[:, None]*np.array([0, 0, 0, .25, .4, .5, .5]))[:, 3:]
             fit = np.minimum(1, (self.room[side] - .7)/np.maximum(off[:, 6] - .7, .1))[:, None]
             off = np.where(off > .7, .7 + (off - .7)*np.clip(fit, .05, 1), off)
             self.prof[side] = (np.maximum.accumulate(off, 1), h)
-            self.slope[side] = smooth(np.array([SIDES[k]["slope"] for k in self.kind[side]]), 30)*self.spec.get("hills", 1)
-            self.stop[side] = smooth(np.array([SIDES[k]["stop"] for k in self.kind[side]]), 8)
+            self.slope[side] = self.smooth(np.array([self.sides[k]["slope"] for k in self.kind[side]]), 30)*self.spec.get("hills", 1)
+            self.stop[side] = self.smooth(np.array([self.sides[k]["stop"] for k in self.kind[side]]), 8)
 
     def edge(self, side):
         sign = -1 if side == "left" else 1
@@ -130,11 +137,18 @@ class Level:
         return np.sign((d*r).sum(1))
 
     def _height(self, P):
-        """Ground height: every stretch of road asks for its own hillside and the nearest ones win."""
+        """Ground height, and the distance to the road and where along it."""
+        out = self._asked(P)
+        # The exact nearest distance matters beside the road, where samples 6 m apart are too coarse.
+        d, i = nearest(P, self.route.pos[:, [0, 2]])
+        return out + self._rolling(P, d), d, i
+
+    def _asked(self, P):
+        """Every stretch of road asks for its own hillside and the nearest ones win."""
         r = self.route
         pick = np.arange(0, r.n, 3)
         c, right = r.pos[pick], r.right[pick][:, [0, 2]]
-        out, near, near_i = np.zeros(len(P)), np.zeros(len(P)), np.zeros(len(P), int)
+        out = np.zeros(len(P))
         for a in range(0, len(P), 4000):
             q = P[a:a + 4000]
             v = q[:, None] - c[None][:, :, [0, 2]]
@@ -152,11 +166,10 @@ class Level:
                 ask = ask + share*(c[None, :, 1] + inner + sl[None]*55*(1 - np.exp(-x/55)))
             w = 1/np.maximum(d, .5)**5
             out[a:a + 4000] = (w*ask).sum(1)/w.sum(1)
-            j = d.argmin(1)
-            near[a:a + 4000] = d[np.arange(len(q)), j]
-            near_i[a:a + 4000] = pick[j]
-        # The exact nearest distance matters beside the road, where samples 6 m apart are too coarse.
-        d, i = nearest(P, r.pos[:, [0, 2]])
+        return out
+
+    def _rolling(self, P, d):
+        """The waves of the far hills. They fade out toward the road."""
         wave = 0
         for N, span, height in self._waves:
             u, v = (P/span*128).T
@@ -164,8 +177,7 @@ class Level:
             fu, fv = u - i0, v - j0
             at = lambda a, b: N[(j0 + b) % 128, (i0 + a) % 128]
             wave = wave + height*((at(0, 0)*(1 - fu) + at(1, 0)*fu)*(1 - fv) + (at(0, 1)*(1 - fu) + at(1, 1)*fu)*fv)
-        out += wave*np.clip((d - 9)/45, 0, 1)*self.spec.get("rolling", 1)
-        return out, d, i
+        return wave*np.clip((d - 9)/45, 0, 1)*self.spec.get("rolling", 1)
 
     def ground(self, P):
         P = np.atleast_2d(np.asarray(P, float))
@@ -228,8 +240,8 @@ class Level:
                 kind = self.kind[side][i]
                 if self.room[side][i] < 1.5:
                     continue
-                first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3}[kind]
-                n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5}[kind])
+                first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3, "alp": 2.9, "drop": 1.8, "street": 9}[kind]
+                n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5, "alp": 4.0, "drop": 3.5, "street": 0}[kind])
                 for _ in range(n):
                     o = first + (off[i, 6] - first)*rng.random()**1.4
                     if o > off[i, 6]:
@@ -252,7 +264,7 @@ class Level:
         reach = np.where(side < 0, self.prof["left"][0][i, 6], self.prof["right"][0][i, 6])
         clump = .55 + .75*np.sin(P[:, 0]*.071 + 1.3)*np.sin(P[:, 1]*.063 + .4)
         chance = want*np.clip(clump + .25, .12, 1)*np.where(e < 26, .95, np.where(e < 50, .60, .34))
-        ends = (i < 2) | (i > r.n - 3)                       # past the ends, trees close the view
+        ends = ((i < 2) | (i > r.n - 3)) & (not r.loop)                       # past the ends, trees close the view
         chance = np.where(ends, np.maximum(chance, .6*(e < 40)), chance)
         ok = (rng.random(len(P)) < chance) & (e > np.where(ends, 5, np.maximum(3.4, reach*.8)))
         P, e = P[ok], e[ok]
