@@ -17,6 +17,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `crew.py` | The driver and co-driver, built as separate models |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |
+| `avatar.py`, `avatars/` | Turns a customizable toybox character into a driver, with three example recipes |
 | `fonts/` | Open-source faces for livery lettering, each with its licence |
 | `measure.py` | Prints the measurements of the eight original cars from your own `srally2.zip` |
 
@@ -42,6 +43,19 @@ Cars ship with empty seats, a steering wheel, and two nodes, `seat_driver` and `
 Both are near black, so they read by their outline: helmet with a peak, shoulders, arms, and pace notes for the co-driver. Glass at 50% opacity, a grey `cabin` color and seats that stop at the shoulders keep that outline visible.
 
 Seats are set from the roof down, so the same figures fit every car. `SPEC["cabin"]["seats"]` can change them: `drive` is `"left"` (default) or `"right"`, `x` the distance from the centre line, `z` the hip point along the car and `drop` the gap under the roof. `build.py` fails if a seated figure comes within 1 cm of the body or glass above or beside it.
+
+## Toybox characters as drivers
+
+`avatar.py` builds a driver from the customizable characters in [toybox-assets](https://github.com/sector-c/toybox-assets), under `_Modular`. It needs a checkout of that repository, numpy and pillow, but not Blender.
+
+    python3 avatar.py avatars/ren.json ../../../toybox-assets out/
+
+- `ren.glb` is the whole character with its skeleton and its Idle and Walk clips, for menus and results.
+- `ren_driver.glb` is the same character seated with both hands on the wheel: one mesh, one material, about 490 to 840 triangles depending on the hair. Seat it with `CarVisual.SetOccupant`.
+
+A recipe is a small JSON file. `body` is any adult folder in `Character-Bases`. `shape` and `face` are passed to the toybox's own head builder. `hair` takes a `style` from its hair catalog, a `color`, and optionally `sideburns`, `facial` and `flip`. `skin` is a color. `suit` has the colors `main`, `side`, `accent`, `gloves` and `boots`, and a `name` for the back. The suit is painted on, since the toybox bodies come undressed.
+
+Every seated figure is scaled so that its hair ends 0.795 m above the hips, so a tall character is no taller in the car. Arms that fall short of the wheel are lengthened. The lower legs are left out, because they can't be seen and would poke through the nose of a van. The pose is fixed, so the arms do not follow the steering, and there is no co-driver pose yet.
 
 ## Lettering
 
