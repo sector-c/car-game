@@ -11,6 +11,7 @@ for(const key of MODEL_KEYS){
   const g=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
   const nodes=Object.fromEntries(g.nodes.map(n=>[n.name,n]));
   const p=roster[key],hubs=['wheel_fl','wheel_fr','wheel_rl','wheel_rr'].map(k=>nodes[k]);
+  assert.equal(g.nodes[g.scenes[g.scene??0].nodes[0]].name,p.Label.replace(/ \(.*\)$/,''));
   assert.ok(nodes.body_lod0?.mesh!==undefined);assert.ok(g.images.every(i=>i.bufferView!==undefined));
   for(const h of hubs){assert.ok(h.children.some(i=>g.nodes[i].name.endsWith('_lod0')));assert.ok(Math.abs(h.translation[1]-p.WheelRadius)<.005)}
   const [fl,fr,rl,rr]=hubs.map(h=>h.translation);

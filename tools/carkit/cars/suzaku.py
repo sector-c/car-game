@@ -1,7 +1,8 @@
-"""Hayado Suzaku: an original 90s mid-engined coupe. A dark canopy set well forward, a long flat tail and a wing that grows out of the flanks."""
+"""Hontou VXT: an original 90s mid-engined coupe. A dark canopy set well forward, a long flat tail and a wing that grows out of the flanks."""
 
 SPEC = {
-    "name": "Suzaku",
+    "name": "VXT",
+    "maker": "Hontou", "model_key": "suzaku", "asset_stem": "suzaku", "display_name": "Hontou VXT",
     "length": (-2.16, 2.10), "width": 1.84, "height": 1.19,
     "axles": (1.25, -1.28), "track": 1.56, "wheel_radius": .315, "wheel_width": .25, "rim_radius": .23,
     "arch_radius": .38, "flare": .022, "flare_width": .17, "arch_lip": {"width": .05, "out": .020},
@@ -106,16 +107,16 @@ def stickers(p):
         p.poly(s, [(.02, .69), (.44, .69), (.44, .77), (.02, .77)], INK); p.text(s, (.23, .73), .05, "RALLYTIME", GOLD, font="sponsor", width=.37)
         p.poly(s, [(.02, .36), (.44, .36), (.44, .41), (.02, .41)], GOLD); p.text(s, (.23, .385), .035, "MIRREN FUELS", INK, width=.37)
         p.text(s, (.23, .55), .21, "19", VERMILION, font="number")
-    p.text("side", (-.50, .305), .070, "HAYADO", WHITE, font="maker", width=.52)
-    p.text("side", (-1.86, .84), .060, "SUZAKU", WHITE, font="maker", width=.44)
+    p.text("side", (-.50, .305), .070, "HONTOU", WHITE, font="maker", width=.52)
+    p.text("side", (-1.86, .84), .060, "VXT", WHITE, font="maker", width=.44)
     p.badge("side", (.58, .665), .058, "Caldo", WHITE, VERMILION, font="script", fill=.85)
     p.badge("side", (.58, .585), .052, "ORRIN", WHITE, INK); p.badge("side", (.56, .505), .052, "VELMA", INK, GOLD)
     p.badge("side", (1.80, .30), .062, "NORDGRIP", INK, GOLD, font="brand"); p.badge("side", (-1.90, .41), .070, "NORDGRIP", INK, GOLD, font="brand")
     p.badge("side", (1.78, .50), .050, "HALDEN", WHITE, VERMILION, font="sponsor"); p.badge("side", (-1.92, .62), .060, "Brisa", INK, WHITE, font="script", fill=.85)
     p.text("side", (-.44, .965), .034, "R. ASANTE", WHITE); p.text("side", (-.44, .92), .034, "J. LUND", WHITE)
-    p.poly("top", [(-.04, -.7), (.12, -.7), (.12, .7), (-.04, .7)], VERMILION); p.text("top", (.055, 0), .068, "HAYADO", WHITE, angle=90, font="maker")
+    p.poly("top", [(-.04, -.7), (.12, -.7), (.12, .7), (-.04, .7)], VERMILION); p.text("top", (.055, 0), .068, "HONTOU", WHITE, angle=90, font="maker")
     p.text("top", (-.34, .32), .17, "19", WHITE, angle=-90, font="number")
-    p.badge("front", (0, .395), .055, "HAYADO", WHITE, VERMILION, font="maker")
-    p.text("rear", (0, .475), .055, "HAYADO", WHITE, font="maker"); p.badge("rear", (0, .375), .075, "HS 019", INK, GOLD, border=INK)
+    p.badge("front", (0, .395), .055, "HONTOU", WHITE, VERMILION, font="maker")
+    p.text("rear", (0, .475), .055, "HONTOU", WHITE, font="maker"); p.badge("rear", (0, .375), .075, "HS 019", INK, GOLD, border=INK)
     p.badge("rear", (.56, .48), .062, "ORRIN", WHITE, INK); p.badge("rear", (-.56, .48), .062, "NORDGRIP", INK, GOLD, font="brand")
     p.wheel(spokes=7, color=(240, 240, 236), font="brand")

@@ -846,7 +846,7 @@ def report(spec, meshes):
     tri = lambda m: sum(len(f[2]) - 2 for f in m.faces)
     rows = {k: {"polygons": len(m.faces), "triangles": tri(m)} for k, m in sorted(meshes.items()) if k != "openings"}
     return {
-        "name": spec["name"], "length": round(spec["length"][1] - spec["length"][0], 3), "width": spec["width"], "height": spec["height"],
+        "name": spec["name"], **{k: spec[k] for k in ("maker", "model_key", "display_name", "asset_stem") if k in spec}, "length": round(spec["length"][1] - spec["length"][0], 3), "width": spec["width"], "height": spec["height"],
         "wheelbase": round(max(spec["axles"]) - min(spec["axles"]), 3), "track": spec["track"],
         "physics_track": spec.get("physics_track", round(spec["track"] + .2, 3)), "wheel_radius": spec["wheel_radius"],
         "anchors": {k: [round(v, 4) for v in p] for k, p in anchors(spec).items()},

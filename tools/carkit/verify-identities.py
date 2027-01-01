@@ -1,0 +1,25 @@
+"""Verify the published names and stable internal identifiers across car specs and both handling runtimes."""
+import importlib.util, json, re
+from pathlib import Path
+here=Path(__file__).resolve().parent
+root=here.parents[1]
+catalog=json.loads((here/'vehicle-identities.json').read_text())
+roster_path=root/'web/handling-lab/dist/js/roster.js'
+roster=json.loads(roster_path.read_text().removeprefix('export const roster = ').rstrip().removesuffix(';'))
+native=(root/'godot/addons/slide_car/DriverSfRoster.cs').read_text()
+assert set(catalog)==set(roster)
+for key,item in catalog.items():
+    m=importlib.util.spec_from_file_location('car_'+key,here/'cars'/f'{key}.py')
+    car=importlib.util.module_from_spec(m);m.loader.exec_module(car)
+    s=car.SPEC
+    assert s['model_key']==key
+    assert (s['maker'],s['name'],s['display_name'])==(item['manufacturer'],item['model'],item['displayName'])
+    assert s['display_name']==s['maker']+' '+s['name']
+    label=roster[key]['Label']
+    assert label.startswith(item['displayName']+' (')
+    native_match=re.search(r'"'+key+r'"\s*=>\s*new DriverSfSpec\s*\{(.*?)\n\s*\},',native,re.S)
+    assert native_match and re.search(r'Label\s*=\s*'+re.escape(json.dumps(label)),native_match.group(1))
+    assert abs(roster[key]['Wheelbase']-(s['axles'][0]-s['axles'][1])) < 1e-6
+    assert abs(roster[key]['Track']-s['track']) < 1e-6
+    assert abs(roster[key]['WheelRadius']-s['wheel_radius']) < 1e-6
+    print(key,item['displayName'])

@@ -1,0 +1,68 @@
+{
+  "falcata": {
+    "manufacturer": "Fuslio",
+    "model": "Arratio",
+    "displayName": "Fuslio Arratio",
+    "previousName": "Bramonti Falcata"
+  },
+  "coyote": {
+    "manufacturer": "Confidental",
+    "model": "Coyote",
+    "displayName": "Confidental Coyote",
+    "previousName": "Confidential Coyote"
+  },
+  "pronghorn": {
+    "manufacturer": "Confidental",
+    "model": "Bullit",
+    "displayName": "Confidental Bullit",
+    "previousName": "Confidential Pronghorn"
+  },
+  "suzaku": {
+    "manufacturer": "Hontou",
+    "model": "VXT",
+    "displayName": "Hontou VXT",
+    "previousName": "Hayado Suzaku"
+  },
+  "hibari": {
+    "manufacturer": "Motogi",
+    "model": "Shellac",
+    "displayName": "Motogi Shellac",
+    "previousName": "Motogi Hibari"
+  },
+  "tabi": {
+    "manufacturer": "Motogi",
+    "model": "Tabi",
+    "displayName": "Motogi Tabi",
+    "previousName": "Motogi Tabi"
+  },
+  "hakuba": {
+    "manufacturer": "Ichini",
+    "model": "Sorako R33",
+    "displayName": "Ichini Sorako R33",
+    "previousName": "Nishiro Hakuba RS-T"
+  },
+  "dachs": {
+    "manufacturer": "Moorlin-Boyd",
+    "model": "170F Evo. 3",
+    "displayName": "Moorlin-Boyd 170F Evo. 3",
+    "previousName": "Silberau Dachs"
+  },
+  "bubbi": {
+    "manufacturer": "Okombi",
+    "model": "Bubbli",
+    "displayName": "Okombi Bubbli",
+    "previousName": "Sokombi Bubbi"
+  },
+  "kestrel": {
+    "manufacturer": "Oso Motor Co.",
+    "model": "Jammer XT",
+    "displayName": "Oso Motor Co. Jammer XT",
+    "previousName": "Dredge Kestrel RS"
+  },
+  "vantir": {
+    "manufacturer": "Laconica",
+    "model": "Latudis",
+    "displayName": "Laconica Latudis",
+    "previousName": "Astario Vantir S4"
+  }
+}

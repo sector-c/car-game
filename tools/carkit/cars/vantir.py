@@ -1,7 +1,8 @@
-"""Vantir S4: an original mid-engined wedge. Low nose, short cabin, long engine deck."""
+"""Laconica Latudis: an original mid-engined wedge. Low nose, short cabin, long engine deck."""
 
 SPEC = {
-    "name": "Vantir S4",
+    "name": "Latudis",
+    "maker": "Laconica", "model_key": "vantir", "asset_stem": "vantir_s4", "display_name": "Laconica Latudis",
     "length": (-1.86, 1.98), "width": 1.84, "height": 1.16,
     "axles": (1.14, -1.14), "track": 1.56, "wheel_radius": .30, "wheel_width": .26, "rim_radius": .21,
     "arch_radius": .365, "flare": .02, "flare_width": .14, "arch_lip": {"width": .10, "out": .035},
@@ -93,14 +94,14 @@ def stickers(p):
         p.poly(s, [(-.10, .65), (.30, .65), (.30, .74), (-.10, .74)], TEAL); p.text(s, (.10, .695), .052, "RALLYTIME", CREAM, font="sponsor", width=.36)
         p.poly(s, [(-.10, .33), (.30, .33), (.30, .385), (-.10, .385)], ORANGE); p.text(s, (.10, .358), .033, "OSTERO LAMPS", INK, font="sponsor", width=.36)
         p.text(s, (.10, .515), .20, "8", INK, font="number")
-    p.text("side", (-1.50, .80), .07, "VANTIR", CREAM, slant=.2, font="sponsor")
-    p.text("side", (.0, .25), .065, "VANTIR SPORT", TEAL, slant=.2, font="sponsor", width=.80)
+    p.text("side", (-1.50, .80), .07, "LATUDIS", CREAM, slant=.2, font="sponsor")
+    p.text("side", (.0, .25), .065, "LACONICA SPORT", TEAL, slant=.2, font="sponsor", width=.80)
     p.badge("side", (1.02, .672), .058, "OSTERO", CREAM, TEAL, font="sponsor"); p.badge("side", (.50, .60), 0.068, "Caldo", INK, ORANGE, font="script", fill=.85)
     p.badge("side", (.50, .685), 0.061, "Mirren", CREAM, PLUM, font="script", fill=.85); p.badge("side", (1.72, .27), .07, "NORDGRIP", INK, (244, 190, 50))
     p.badge("side", (-1.68, .42), .075, "NORDGRIP", INK, (244, 190, 50)); p.badge("side", (-.62, .28), 0.074, "Brisa", CREAM, PLUM, font="script", fill=.85)
-    p.badge("front", (0, .39), .085, "VANTIR", CREAM, PLUM, "pill", font="sponsor")
+    p.badge("front", (0, .39), .075, "LACONICA", CREAM, PLUM, "pill", font="sponsor")
 
     p.text("top", (-.15, 0), .17, "8", PLUM, angle=-90, font="number"); p.text("top", (1.72, .0), .085, "OSTERO", INK, angle=90, slant=.2, font="sponsor", width=.6)
-    p.poly("top", [(-.03, -.7), (.10, -.7), (.10, .7), (-.03, .7)], TEAL); p.text("top", (.04, 0), .07, "VANTIR SPORT", CREAM, angle=90, slant=.2, font="sponsor")
+    p.poly("top", [(-.03, -.7), (.10, -.7), (.10, .7), (-.03, .7)], TEAL); p.text("top", (.04, 0), .07, "LACONICA SPORT", CREAM, angle=90, slant=.2, font="sponsor", width=1.18)
     p.badge("rear", (0, .43), .09, "VS 408", INK, (244, 190, 50), border=INK, font="number"); p.badge("rear", (.58, .41), 0.081, "Brisa", CREAM, TEAL, font="script", fill=.85); p.badge("rear", (-.58, .41), 0.081, "Mirren", INK, ORANGE, font="script", fill=.85)
     p.wheel(spokes=5, color=(216, 172, 74))

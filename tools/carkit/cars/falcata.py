@@ -1,7 +1,8 @@
-"""Bramonti Falcata: an original wide, flat mid-engined supercar. One slope from nose to roof, ribbed buttresses, a twin-fin tail."""
+"""Fuslio Arratio: an original wide, flat mid-engined supercar. One slope from nose to roof, ribbed buttresses, a twin-fin tail."""
 
 SPEC = {
-    "name": "Falcata",
+    "name": "Arratio",
+    "maker": "Fuslio", "model_key": "falcata", "asset_stem": "falcata", "display_name": "Fuslio Arratio",
     "length": (-2.03, 2.07), "width": 1.90, "height": 1.09,
     "axles": (1.17, -1.25), "track": 1.60, "wheel_radius": .315, "wheel_width": .28, "rim_radius": .215,
     "arch_radius": .375, "flare": .02, "flare_width": .14, "arch_lip": {"width": .045, "out": .028},
@@ -108,17 +109,17 @@ def stickers(p):
         p.poly(s, [(-.06, .675), (.36, .675), (.36, .755), (-.06, .755)], INK); p.text(s, (.15, .715), .05, "RALLYTIME", LIME, font="sponsor", width=.37)
         p.poly(s, [(-.06, .35), (.36, .35), (.36, .40), (-.06, .40)], PINK); p.text(s, (.15, .375), .033, "OSTERO LAMPS", WHITE, font="sponsor", width=.37)
         p.text(s, (.15, .537), .20, "63", INK, font="number")
-    p.text("side", (-1.775, .775), .060, "FALCATA", LIME, slant=.15, font="maker", width=.42)
-    p.text("side", (.10, .275), .060, "BRAMONTI", VIOLET, font="maker", width=.70)
+    p.text("side", (-1.775, .775), .060, "ARRATIO", LIME, slant=.15, font="maker", width=.42)
+    p.text("side", (.10, .275), .060, "FUSLIO", VIOLET, font="maker", width=.70)
     p.badge("side", (.54, .665), .060, "Brisa", WHITE, PINK, font="script", fill=.85); p.badge("side", (-.24, .74), .062, "Caldo", INK, WHITE, font="script", fill=.85)
     p.badge("side", (-.24, .655), .055, "ORRIN", WHITE, INK); p.badge("side", (.50, .46), .055, "VELMA", INK, LIME)
     p.badge("side", (1.76, .245), .060, "NORDGRIP", INK, (244, 190, 50), font="brand"); p.badge("side", (-1.82, .405), .066, "NORDGRIP", INK, (244, 190, 50), font="brand")
     p.badge("side", (1.60, .475), .050, "OSTERO", WHITE, VIOLET, font="sponsor")
     p.text("side", (-.62, .815), .035, "D. SERRA", WHITE); p.text("side", (-.62, .77), .035, "M. ILIC", WHITE)
-    p.badge("front", (0, .365), .060, "BRAMONTI", LIME, INK, font="maker")
+    p.badge("front", (0, .365), .060, "FUSLIO", LIME, INK, font="maker")
     p.text("top", (-.24, 0), .20, "63", INK, angle=-90, font="number")
-    p.poly("top", [(-.02, -.7), (.13, -.7), (.13, .7), (-.02, .7)], INK); p.text("top", (.075, 0), .065, "BRAMONTI", LIME, angle=90, font="maker")
+    p.poly("top", [(-.02, -.7), (.13, -.7), (.13, .7), (-.02, .7)], INK); p.text("top", (.075, 0), .065, "FUSLIO", LIME, angle=90, font="maker")
     p.text("top", (1.22, .255), .060, "OSTERO", WHITE, angle=90, font="sponsor", width=.24); p.text("top", (1.22, -.255), .060, "OSTERO", WHITE, angle=90, font="sponsor", width=.24)
-    p.text("rear", (0, .76), .065, "BRAMONTI", LIME, font="maker"); p.badge("rear", (0, .43), .075, "BF 063", INK, (244, 190, 50), border=INK)
+    p.text("rear", (0, .76), .065, "FUSLIO", LIME, font="maker"); p.badge("rear", (0, .43), .075, "BF 063", INK, (244, 190, 50), border=INK)
     p.badge("rear", (.58, .42), .062, "NORDGRIP", INK, (244, 190, 50), font="brand"); p.badge("rear", (-.58, .42), .062, "Caldo", WHITE, PINK, font="script", fill=.85)
     p.wheel(spokes=5, color=(226, 226, 222), font="brand")

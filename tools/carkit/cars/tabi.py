@@ -2,6 +2,7 @@
 
 SPEC = {
     "name": "Tabi",
+    "maker": "Motogi", "model_key": "tabi", "asset_stem": "tabi", "display_name": "Motogi Tabi",
     "length": (-2.24, 2.18), "width": 1.74, "height": 1.95,
     "axles": (1.27, -1.27), "track": 1.47, "wheel_radius": .335, "wheel_width": .24, "rim_radius": .215,
     "arch_radius": .405, "flare": .012, "flare_width": .14, "arch_lip": {"width": .08, "out": .028},

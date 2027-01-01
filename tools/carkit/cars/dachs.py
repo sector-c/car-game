@@ -1,7 +1,8 @@
-"""Silberau Dachs: an original compact 80s saloon in homologation dress. Upright and square, high boot, boxed arches and a badger's striped face."""
+"""Moorlin-Boyd 170F Evo. 3: an original compact 80s saloon in homologation dress. Upright and square, high boot, boxed arches and a badger's striped face."""
 
 SPEC = {
-    "name": "Dachs",
+    "name": "170F Evo. 3",
+    "maker": "Moorlin-Boyd", "model_key": "dachs", "asset_stem": "dachs", "display_name": "Moorlin-Boyd 170F Evo. 3",
     "length": (-2.37, 2.06), "width": 1.78, "height": 1.40,
     "axles": (1.31, -1.31), "track": 1.51, "wheel_radius": .32, "wheel_width": .25, "rim_radius": .235,
     "arch_radius": .385, "flare": .035, "flare_width": .10, "arch_lip": {"width": .11, "out": .042},
@@ -105,15 +106,15 @@ def stickers(p):
         p.poly(s, [(-.72, .75), (-.27, .75), (-.27, .84), (-.72, .84)], MAGENTA); p.text(s, (-.495, .795), .05, "RALLYTIME", WHITE, font="sponsor", width=.40)
         p.poly(s, [(-.72, .36), (-.27, .36), (-.27, .42), (-.72, .42)], TURQ); p.text(s, (-.495, .39), .042, "OSTERO LAMPS", WHITE, width=.40)
         p.text(s, (-.495, .585), .20, "16", INK, font="number")
-    p.text("side", (-2.02, .865), .085, "Dachs", WHITE, font="maker")
+    p.text("side", (-2.02, .865), .058, "170F EVO. 3", WHITE, font="maker", width=.37)
     p.badge("side", (.66, .80), .062, "HALDEN", WHITE, MAGENTA, font="sponsor", bold=.05); p.badge("side", (.68, .71), .062, "ORRIN", WHITE, INK); p.badge("side", (.68, .62), .062, "VELMA", INK, WHITE)
     p.badge("side", (1.86, .655), .062, "Caldo", WHITE, MAGENTA, font="script", fill=.85); p.badge("side", (1.96, .38), .058, "NORDGRIP", INK, (244, 190, 50), font="brand")
     p.badge("side", (-2.02, .42), .085, "NORDGRIP", INK, (244, 190, 50), font="brand"); p.badge("side", (-2.02, .72), .058, "OSTERO", INK, WHITE, font="sponsor")
     p.badge("side", (1.40, .83), .055, "NORTHPASS", WHITE, INK, font="sponsor")
     p.text("side", (-.60, .915), .040, "T. BRANDT   I. SOLE", WHITE)
-    p.poly("top", [(.10, -.7), (.44, -.7), (.44, .7), (.10, .7)], INK); p.text("top", (.185, 0), .075, "SILBERAU", WHITE, angle=90, font="maker")
+    p.poly("top", [(.10, -.7), (.44, -.7), (.44, .7), (.10, .7)], INK); p.text("top", (.185, 0), .075, "MOORLIN-BOYD", WHITE, angle=90, font="maker")
     p.text("top", (-.68, 0), .24, "16", INK, angle=-90, font="number"); p.text("top", (1.38, 0), .075, "HALDEN", MAGENTA, angle=90, font="sponsor", width=.44)
-    p.badge("front", (0, .675), .070, "SILBERAU", WHITE, INK, font="maker"); p.badge("front", (0, .455), .080, "SD 016", INK, (244, 190, 50), border=INK)
-    p.text("rear", (0, .935), .055, "SILBERAU", INK, font="maker", width=.48); p.badge("rear", (0, .76), .095, "SD 016", INK, (244, 190, 50), border=INK)
-    p.badge("rear", (.54, .46), .075, "NORDGRIP", INK, (244, 190, 50), font="brand"); p.badge("rear", (-.54, .46), .075, "ORRIN", INK, WHITE); p.text("rear", (0, .46), .070, "Dachs 16", WHITE, font="maker")
+    p.badge("front", (0, .675), .055, "MOORLIN-BOYD", WHITE, INK, font="maker"); p.badge("front", (0, .455), .080, "SD 016", INK, (244, 190, 50), border=INK)
+    p.text("rear", (0, .935), .055, "MOORLIN-BOYD", INK, font="maker", width=.48); p.badge("rear", (0, .76), .095, "SD 016", INK, (244, 190, 50), border=INK)
+    p.badge("rear", (.54, .46), .075, "NORDGRIP", INK, (244, 190, 50), font="brand"); p.badge("rear", (-.54, .46), .075, "ORRIN", INK, WHITE); p.text("rear", (0, .46), .056, "170F EVO. 3", WHITE, font="maker", width=.49)
     p.wheel(spokes=10, color=(232, 234, 236), font="brand")

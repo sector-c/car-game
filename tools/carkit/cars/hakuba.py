@@ -1,7 +1,8 @@
-"""Nishiro Hakuba RS-T: an original early 80s turbo coupe. Three straight boxes, four square lamps, blistered arches and a boot-lid spoiler."""
+"""Ichini Sorako R33: an original early 80s turbo coupe. Three straight boxes, four square lamps, blistered arches and a boot-lid spoiler."""
 
 SPEC = {
-    "name": "Hakuba RS-T",
+    "name": "Sorako R33",
+    "maker": "Ichini", "model_key": "hakuba", "asset_stem": "hakuba_rs-t", "display_name": "Ichini Sorako R33",
     "length": (-2.24, 2.18), "width": 1.76, "height": 1.37,
     "axles": (1.28, -1.31), "track": 1.49, "wheel_radius": .315, "wheel_width": .25, "rim_radius": .215,
     "arch_radius": .385, "flare": .03, "flare_width": .12, "arch_lip": {"width": .10, "out": .038},
@@ -102,17 +103,17 @@ def stickers(p):
         p.poly(s, [(.02, .75), (.46, .75), (.46, .84), (.02, .84)], MIDNIGHT); p.text(s, (.24, .795), .055, "RALLYTIME", SNOW, font="sponsor", width=.40)
         p.poly(s, [(.02, .38), (.46, .38), (.46, .44), (.02, .44)], FLARE); p.text(s, (.24, .41), .04, "NORTHPASS TOOLS", INK, width=.40)
         p.text(s, (.24, .595), .20, "30", MIDNIGHT, font="number")
-    p.text("side", (-.14, .305), .065, "NISHIRO", SNOW, font="maker", width=.52)
-    p.text("side", (-1.93, .80), .070, "HAKUBA", SNOW, font="maker", width=.44)
+    p.text("side", (-.14, .305), .065, "ICHINI", SNOW, font="maker", width=.52)
+    p.text("side", (-1.93, .80), .070, "SORAKO R33", SNOW, font="maker", width=.44)
     p.badge("side", (1.02, .815), .060, "RS-T", SNOW, FLARE, font="maker"); p.badge("side", (.60, .74), .055, "ORRIN", SNOW, INK); p.badge("side", (.60, .66), .055, "VELMA", INK, FLARE); p.badge("side", (.60, .50), .055, "TAVO", MIDNIGHT, SNOW)
     p.badge("side", (1.92, .68), .060, "OSTERO", SNOW, MIDNIGHT, font="sponsor", bold=.04); p.badge("side", (1.93, .34), .080, "NORDGRIP", INK, (244, 190, 50), font="brand")
     p.badge("side", (-1.96, .42), .085, "NORDGRIP", INK, (244, 190, 50), font="brand"); p.badge("side", (-.62, .60), .065, "HALDEN", SNOW, FLARE, font="sponsor", bold=.04)
     p.badge("side", (-.64, .40), .060, "NORTHPASS", MIDNIGHT, ICE, font="sponsor", bold=.04)
     p.text("side", (-.05, .885), .042, "E. VARGA   S. TEO", MIDNIGHT)
-    p.poly("top", [(-.02, -.7), (.16, -.7), (.16, .7), (-.02, .7)], MIDNIGHT); p.text("top", (.085, 0), .075, "NISHIRO", SNOW, angle=90, font="maker")
+    p.poly("top", [(-.02, -.7), (.16, -.7), (.16, .7), (-.02, .7)], MIDNIGHT); p.text("top", (.085, 0), .075, "ICHINI", SNOW, angle=90, font="maker")
     p.text("top", (-.46, 0), .28, "30", COBALT, angle=-90, font="number"); p.text("top", (1.24, .42), .065, "HALDEN", SNOW, angle=90, font="sponsor", width=.44)
-    p.text("top", (-1.80, 0), .085, "HAKUBA", SNOW, angle=-90, font="maker")
-    p.badge("front", (0, .64), .070, "NISHIRO", SNOW, COBALT, font="maker"); p.badge("front", (0, .435), .075, "NR 030", INK, (244, 190, 50), border=INK)
-    p.text("rear", (0, .875), .050, "NISHIRO", MIDNIGHT, font="maker"); p.badge("rear", (0, .71), .095, "NR 030", INK, (244, 190, 50), border=INK)
+    p.text("top", (-1.80, 0), .085, "SORAKO R33", SNOW, angle=-90, font="maker", width=1.25)
+    p.badge("front", (0, .64), .070, "ICHINI", SNOW, COBALT, font="maker"); p.badge("front", (0, .435), .075, "NR 030", INK, (244, 190, 50), border=INK)
+    p.text("rear", (0, .875), .050, "ICHINI", MIDNIGHT, font="maker"); p.badge("rear", (0, .71), .095, "NR 030", INK, (244, 190, 50), border=INK)
     p.badge("rear", (.56, .47), .070, "NORDGRIP", INK, (244, 190, 50), font="brand"); p.badge("rear", (-.56, .47), .070, "ORRIN", SNOW, FLARE); p.text("rear", (0, .47), .055, "RS-T TURBO", SNOW, font="maker", width=.50)
     p.wheel(spokes=6, color=(232, 234, 238), font="brand")

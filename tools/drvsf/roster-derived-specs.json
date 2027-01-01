@@ -1,6 +1,6 @@
 {
   "kestrel": {
-    "name": "Kestrel RS (FWD)",
+    "name": "Oso Motor Co. Jammer XT (AWD)",
     "mass_kg": 1230,
     "length_m": 4,
     "width_m": 1.77,
@@ -35,7 +35,7 @@
     "steering_lock_deg": 40
   },
   "dachs": {
-    "name": "Dachs (AWD)",
+    "name": "Moorlin-Boyd 170F Evo. 3 (RWD)",
     "mass_kg": 1340,
     "length_m": 4.43,
     "width_m": 1.78,
@@ -67,7 +67,7 @@
     "shift_time_s": 0.25
   },
   "hakuba": {
-    "name": "Hakuba RS-T (RWD)",
+    "name": "Ichini Sorako R33 (RWD)",
     "mass_kg": 1235,
     "length_m": 4.42,
     "width_m": 1.76,
@@ -98,7 +98,7 @@
     "shift_time_s": 0.25
   },
   "suzaku": {
-    "name": "Suzaku (RWD)",
+    "name": "Hontou VXT (RWD)",
     "mass_kg": 1350,
     "length_m": 4.26,
     "width_m": 1.84,
@@ -130,7 +130,7 @@
     "shift_time_s": 0.22
   },
   "hibari": {
-    "name": "Hibari (RWD)",
+    "name": "Motogi Shellac (RWD)",
     "mass_kg": 940,
     "length_m": 4.04,
     "width_m": 1.72,
@@ -161,7 +161,7 @@
     "shift_time_s": 0.28
   },
   "tabi": {
-    "name": "Tabi (RWD)",
+    "name": "Motogi Tabi (RWD)",
     "mass_kg": 1900,
     "length_m": 4.42,
     "width_m": 1.74,
