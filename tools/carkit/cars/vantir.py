@@ -54,6 +54,9 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# A squared condensed face for numbers and small print, a wide face for the main sponsors, a period script for the smaller brands.
+SPEC["fonts"] = {"text": "squadaone/SquadaOne-Regular.ttf", "number": "squadaone/SquadaOne-Regular.ttf",
+                 "sponsor": "syncopate/Syncopate-Bold.ttf", "script": "yellowtail/Yellowtail-Regular.ttf"}
 TEAL, CREAM, ORANGE, INK, PLUM = (14, 92, 96), (243, 234, 210), (238, 104, 28), (24, 26, 30), (74, 26, 62)
 SWATCHES = {"accent": ORANGE, "accent2": PLUM}
 
@@ -85,17 +88,17 @@ def livery(p):
 def stickers(p):
     for s in ("left", "right"):
         p.poly(s, [(-.10, .33), (.30, .33), (.30, .74), (-.10, .74)], (250, 250, 248))
-        p.poly(s, [(-.10, .65), (.30, .65), (.30, .74), (-.10, .74)], TEAL); p.text(s, (.10, .695), .052, "RALLYTIME", CREAM)
-        p.poly(s, [(-.10, .33), (.30, .33), (.30, .385), (-.10, .385)], ORANGE); p.text(s, (.10, .358), .033, "OSTERO LAMPS", INK)
-        p.text(s, (.10, .515), .20, "8", INK)
-    p.text("side", (-1.50, .80), .07, "VANTIR", CREAM, slant=.2)
-    p.text("side", (.0, .25), .065, "VANTIR SPORT", TEAL, slant=.2)
-    p.badge("side", (1.02, .672), .058, "OSTERO", CREAM, TEAL); p.badge("side", (.50, .60), .05, "CALDO", INK, ORANGE)
-    p.badge("side", (.50, .685), .045, "MIRREN", CREAM, PLUM); p.badge("side", (1.72, .27), .07, "NORDGRIP", INK, (244, 190, 50))
-    p.badge("side", (-1.68, .42), .075, "NORDGRIP", INK, (244, 190, 50)); p.badge("side", (-.62, .28), .055, "BRISA", CREAM, PLUM)
-    p.badge("front", (0, .39), .085, "VANTIR", CREAM, PLUM, "pill")
+        p.poly(s, [(-.10, .65), (.30, .65), (.30, .74), (-.10, .74)], TEAL); p.text(s, (.10, .695), .052, "RALLYTIME", CREAM, font="sponsor", width=.36)
+        p.poly(s, [(-.10, .33), (.30, .33), (.30, .385), (-.10, .385)], ORANGE); p.text(s, (.10, .358), .033, "OSTERO LAMPS", INK, font="sponsor", width=.36)
+        p.text(s, (.10, .515), .20, "8", INK, font="number")
+    p.text("side", (-1.50, .80), .07, "VANTIR", CREAM, slant=.2, font="sponsor")
+    p.text("side", (.0, .25), .065, "VANTIR SPORT", TEAL, slant=.2, font="sponsor", width=.80)
+    p.badge("side", (1.02, .672), .058, "OSTERO", CREAM, TEAL, font="sponsor"); p.badge("side", (.50, .60), 0.068, "Caldo", INK, ORANGE, font="script", fill=.85)
+    p.badge("side", (.50, .685), 0.061, "Mirren", CREAM, PLUM, font="script", fill=.85); p.badge("side", (1.72, .27), .07, "NORDGRIP", INK, (244, 190, 50), bold=.08)
+    p.badge("side", (-1.68, .42), .075, "NORDGRIP", INK, (244, 190, 50), bold=.08); p.badge("side", (-.62, .28), 0.074, "Brisa", CREAM, PLUM, font="script", fill=.85)
+    p.badge("front", (0, .39), .085, "VANTIR", CREAM, PLUM, "pill", font="sponsor")
 
-    p.text("top", (-.15, 0), .17, "8", PLUM, angle=-90); p.text("top", (1.72, .0), .085, "OSTERO", INK, angle=90, slant=.2)
-    p.poly("top", [(-.03, -.7), (.10, -.7), (.10, .7), (-.03, .7)], TEAL); p.text("top", (.04, 0), .07, "VANTIR SPORT", CREAM, angle=90, slant=.2)
-    p.badge("rear", (0, .43), .09, "VS 408", INK, (244, 190, 50), border=INK); p.badge("rear", (.58, .41), .06, "BRISA", CREAM, TEAL); p.badge("rear", (-.58, .41), .06, "MIRREN", INK, ORANGE)
+    p.text("top", (-.15, 0), .17, "8", PLUM, angle=-90, font="number"); p.text("top", (1.72, .0), .085, "OSTERO", INK, angle=90, slant=.2, font="sponsor", width=.6)
+    p.poly("top", [(-.03, -.7), (.10, -.7), (.10, .7), (-.03, .7)], TEAL); p.text("top", (.04, 0), .07, "VANTIR SPORT", CREAM, angle=90, slant=.2, font="sponsor")
+    p.badge("rear", (0, .43), .09, "VS 408", INK, (244, 190, 50), border=INK, font="number", bold=.06); p.badge("rear", (.58, .41), 0.081, "Brisa", CREAM, TEAL, font="script", fill=.85); p.badge("rear", (-.58, .41), 0.081, "Mirren", INK, ORANGE, font="script", fill=.85)
     p.wheel(spokes=5, color=(216, 172, 74))

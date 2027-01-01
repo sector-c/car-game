@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carkit
-from paint import Painter
+from paint import FontError, Painter
 
 # Polygon budgets, a little wider than the range measured on the eight original cars.
 BUDGET = {"body_lod0": (1100, 1900), "body_lod1": (380, 1070), "body_lod2": (150, 460), "body_lod3": (18, 35),
@@ -215,7 +215,7 @@ def render(spec, obs, path, final):
     sheet = Image.new("RGB", (W*3, h*3))
     d = ImageDraw.Draw(sheet)
     from PIL import ImageFont
-    font = ImageFont.load_default(26)
+    font = ImageFont.load_default(26)        # labels on the preview sheet only, never on a livery
     for i, (label, im) in enumerate(tiles):
         at = (i % 3*W, i//3*h)
         sheet.paste(im, at)
@@ -242,14 +242,21 @@ def main():
 
     meshes = carkit.assemble(spec)
     atlas = carkit.Atlas(spec, a.atlas)
-    p = Painter(atlas, swatches=getattr(car, "SWATCHES", None))
-    car.livery(p)
-    p.trim(meshes["openings"])
-    if hasattr(car, "stickers"):
-        car.stickers(p)
+    try:
+        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"))
+        car.livery(p)
+        p.trim(meshes["openings"])
+        if hasattr(car, "stickers"):
+            car.stickers(p)
+    except FontError as e:
+        print("FAIL", e)
+        sys.exit(1)
     p.finish(spec).save(path + "_livery.png")
     carkit.save_report(spec, meshes, path + ".json")
     result = checks(spec, meshes)
+    loose = sorted(set(p.builtin))
+    result.append((not loose, f"lettering uses the car's fonts: {', '.join(spec.get('fonts', {})) or 'none named'}" if not loose
+                   else f"built-in font on {', '.join(loose)}: name a font in SPEC['fonts']"))
     for ok, text in result:
         print("ok  " if ok else "FAIL", text)
 
