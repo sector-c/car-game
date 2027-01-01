@@ -81,11 +81,11 @@ class RoadDriver {
     const ahead = 5 + v * .38, room = this.line.room(s + ahead), to = this.rally.road.at(s + ahead, clamp(this.aim, -room, room)).at.sub(car.at);
     const h = radians(car.model.heading), x = to.x * Math.cos(h) + to.z * Math.sin(h), z = -to.x * Math.sin(h) + to.z * Math.cos(h);
     car.steer = clamp(steerFor(car, 2 * v * x / (x * x + z * z)), -1, 1);
-    car.gas = clamp(.6 + (limit - v) * .5, 0, 1);
-    car.brake = clamp((v - limit - .5) * .5, 0, 1);
+    car.gas = limit < .5 ? 0 : clamp(.6 + (limit - v) * .5, 0, 1);
+    car.brake = limit < .5 ? 1 : clamp((v - limit - .5) * .5, 0, 1);
   }
 }
-const follow = (other, gap, space) => Math.max(other.car.speed + (gap - space) * 1.2, 2);
+const follow = (other, gap, space) => Math.max(other.car.speed + (gap - space) * 1.2, gap > 7 ? 2 : 0);
 
 /** Keeps to its own side, and moves right over for anyone who comes up behind it. */
 class SlowDriver extends RoadDriver {
@@ -102,34 +102,51 @@ class SlowDriver extends RoadDriver {
   }
 }
 
-/** Much faster. It only passes a player who leaves it room, unless it has lost its patience. */
+/**
+ * Much faster. It only passes a player who leaves it room, unless it has lost its patience. It looks where a player is
+ * heading, and drops back from one who moves over on it.
+ */
 class FastDriver extends RoadDriver {
-  reset() { super.reset(); this.impatient = false; this.heldUpBy = null; }
-  space(other) { return other.player && !this.impatient ? 3.1 : 2.2; }
+  reset() { super.reset(); this.impatient = false; this.heldUpBy = null; this.seen = new Map(); }
+  space(other) { return other.player ? this.impatient ? 2.5 : 3.1 : 2.2; }
   reach(other) { return 14 + Math.max(this.cruise(other.distance) - other.car.speed, 0) * 2; }
+
+  /** Where a car will be across the road in half a second. */
+  watch(other) {
+    const was = this.seen.get(other) ?? { side: other.side, rate: 0 }, rate = was.rate + ((other.side - was.side) * 60 - was.rate) * .2;
+    this.seen.set(other, { side: other.side, rate });
+    const edge = this.line.room(other.distance);
+    return clamp(other.side + rate * .5, Math.min(-edge, other.side), Math.max(edge, other.side));
+  }
 
   step() {
     const { self } = this, s = self.distance, v = self.car.speed, room = this.line.room(s), line = read(this.line.offset, s + v * .3);
+    const near = [];
+    for (const other of this.rally.entrants) {
+      const gap = other.distance - s;
+      if (other === self || gap < -5 || gap > this.reach(other)) continue;
+      const soon = this.watch(other), low = Math.min(other.side, soon), high = Math.max(other.side, soon);
+      near.push({ other, gap, away: x => Math.max(low - x, x - high, 0) });      // meters to the strip of road it needs
+    }
     let limit = this.cruise(s + v * .1), best = this.aim, least = Infinity;
     for (let i = -8; i <= 8; i++) {
       const x = room * i / 8;
       let cost = Math.abs(x - line) * .5 + Math.abs(x - this.aim) * .35;
-      for (const other of this.rally.entrants) {
-        const gap = other.distance - s;
-        if (other === self || gap < -5 || gap > this.reach(other)) continue;
-        cost += Math.max(this.space(other) - Math.abs(x - other.side), 0) * 30;
+      for (const { other, gap, away } of near) {
+        cost += Math.max(this.space(other) - away(x), 0) * 30;
         if (Math.abs(gap) < 5 && x > other.side !== self.side > other.side) cost += 200;      // never through a car beside it
+        if (other.player && gap < 12 && away(x) < 2.3) cost += 100;                           // rather behind traffic than into a player
       }
       if (cost < least) { least = cost; best = x; }
     }
     this.heldUpBy = null;
-    for (const other of this.rally.entrants) {
-      const gap = other.distance - s;
-      if (other === self || gap < 3 || gap > this.reach(other)) continue;
-      const closed = Math.abs(best - other.side) < this.space(other) - .25;      // no way past, or not clear of it yet
-      if (!closed && Math.abs(self.side - other.side) >= 2) continue;
-      limit = Math.min(limit, follow(other, gap, closed && other.player ? 9 : 6.5));
-      if (closed && other.player) this.heldUpBy = other;
+    for (const { other, gap, away } of near) {
+      const closed = away(best) < this.space(other) - .25, clear = away(self.side) >= 2.2, speed = other.car.speed;      // closed: no way past
+      if (gap > 4.5) {
+        if (closed || !clear) limit = Math.min(limit, follow(other, gap, closed && other.player ? 9 : 7.5));
+        if (closed && other.player) this.heldUpBy = other;
+      } else if (other.player && gap > -4.5) { if (!clear && gap > 0) limit = Math.min(limit, speed < 3 ? 3 : Math.max(speed - 6, 0)); }      // beside it, and round it if it stands still
+      else if (gap > 1 && !clear) limit = Math.min(limit, follow(other, gap, 7.5));
     }
     this.drive(best, limit);
   }
@@ -166,6 +183,7 @@ export class Rally {
     }
     for (const look of looks.fast.slice(0, drivers.length)) {
       const e = { ...look, plain: true, car: new Car(track.world, quick), parked: true, distance: 0, side: 0, target: null };
+      e.car.yields = true;      // whoever it touches feels nothing
       e.brain = new FastDriver(this, e, fastSpeeds);
       this.fast.push(e);
     }
@@ -277,12 +295,12 @@ export class Rally {
     f.age += TICK;
     f.horn -= TICK;
     const gap = p.distance - f.distance, passed = gap < -4.5, over = this.done(p);
-    if (!over && p.car.contact && this.touching(p) === f) f.spoiled = true;
-    if (passed || over || f.age > 30) {
+    if (!over && this.touching(p) === f) f.spoiled = true;
+    if (passed || over || f.age > 45) {
       if (passed && !over && !f.spoiled && p.clean) this.award(p, 'giveWay', 500, 'Give way bonus', 'give_way_bonus');
       p.behind = null; p.blocking = false;
       const next = this.active.filter(o => o !== p && o.distance > f.distance + 3 && o.distance < f.distance + 150).sort((a, b) => a.distance - b.distance)[0];
-      if (passed && next && f.age < 30) {
+      if (passed && next && f.age < 45) {
         Object.assign(f, { target: next, blocked: 0, age: 0, warned: false, spoiled: false });
         f.brain.impatient = false;
         this.tell(next, { what: 'fastCar', text: 'Fast car approaching', line: 'fast_car' });
@@ -290,7 +308,7 @@ export class Rally {
       }
       const leads = this.active.map(o => f.distance - o.distance);
       if (!leads.length || Math.min(...leads) > 130 || Math.max(...leads) < -40 || f.distance > this.road.length - 14) { f.target = null; this.park(f); }
-      else Object.assign(f, { spoiled: true, age: 31 });       // still in sight, but nothing left to win
+      else Object.assign(f, { spoiled: true, age: 46 });       // still in sight, but nothing left to win
       return;
     }
     p.behind = gap > 0 ? gap : null;
@@ -362,10 +380,10 @@ export class Rally {
     const shock = p.shock;                     // a hit that takes more than 29 km/h in a moment is a crash
     p.shock = Math.max(shock - 12 * TICK, 0) + car.wallPush * car.tuning.WallLoss;
     if (shock < 8 && p.shock >= 8) this.tell(p, { what: 'crash', text: 'Are you okay?', line: 'are_you_okay' });
-    const other = car.contact && this.touching(p);
+    const other = this.touching(p);
     if (other) {
       p.passed.add(other);
-      if (other.player) this.bump(p, other); else this.breakCombo(p, 'Touched a car');
+      if (other.player) this.bump(p, other); else if (other.slow) this.breakCombo(p, 'Touched a car');      // the fast car's touch only costs its bonus
     }
     const was = p.backwards;
     p.backwards = car.speed > 1 && Math.cos(radians(car.model.heading) - place.heading) < -.2 ? was + TICK : 0;
@@ -378,9 +396,7 @@ export class Rally {
     return true;
   }
 
-  touching(p) {
-    return this.entrants.filter(e => e !== p && Math.abs(e.distance - p.distance) < 8).sort((a, b) => a.car.at.distanceToSquared(p.car.at) - b.car.at.distanceToSquared(p.car.at))[0];
-  }
+  touching(p) { return p.car.contactWith && this.entrants.find(e => e.car === p.car.contactWith); }
 
   /** Two players touch. The one who came from behind, or else the faster one, takes the other's combo. */
   bump(a, b) {

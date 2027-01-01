@@ -26,7 +26,7 @@ When a number changes in the C# code, such as a rival's pace, change it here too
 
     node tests/check.mjs OUT             # handling and hits against Godot's recordings, then four races, in a second
     node tests/play.mjs OUT SHOTS        # plays the page in Chromium with the keyboard and saves pictures. Add `phone`, and `tall`, for touch
-    node tests/rally.mjs OUT2            # seven drives of the time rally. Add `trace` to see everything that happens
+    node tests/rally.mjs OUT2            # whole drives of the time rally, also with players who do odd things in front of a fast car. Add `trace` to see everything that happens
     node tests/rally-play.mjs OUT2 SHOTS # plays it with the keyboard. Add `two` for both players, or `phone` and `tall`
 
 Four automatic races finish within 0.6 s of the Godot version for every car, and most within 0.05 s.

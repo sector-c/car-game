@@ -13,8 +13,10 @@ using TimeRally;
 /// and colored boxes stand in for missing ones. Arguments after -- on the command line:
 /// a level name, `players=2`, `difficulty=easy`, `medium` or `hard`, and `car=NAME`.
 /// `auto` lets the computer drive for the players and starts by itself. `check` does that unseen and exits 1 on trouble.
-/// `turn=0.8` is how hard it then drives, `block` makes it stay in the middle when a fast car comes, `trace` prints
-/// everything that happens. `shots=DIR` saves pictures of an `auto` drive every `every=4` seconds after `from=0`, the
+/// `turn=0.8` is how hard it then drives, and `trace` prints everything that happens. It makes room for fast cars, or
+/// with `block` it stays in the middle, and with `manner=` `line`, `weave`, `brake`, `late` or `turn` it keeps its line,
+/// weaves, brakes hard, moves to the fast car's side late, or turns into it. The check fails if that is ever punished.
+/// `shots=DIR` saves pictures of an `auto` drive every `every=4` seconds after `from=0`, the
 /// menu and the results, and `when=FastCar,GiveWay` saves one just after the first of each of those moments instead.
 /// </summary>
 public partial class TimeRallyDemo : Node3D
@@ -43,7 +45,8 @@ public partial class TimeRallyDemo : Node3D
     private float _age, _over, _nextShot, _shootAt = -1;
     private readonly HashSet<Moment> _seen = new();
     private readonly Dictionary<Moment, int> _happened = new();
-    private int _mostSlow;
+    private int _mostSlow, _touched, _unfair;
+    private readonly Dictionary<RallyPlayer, int> _braking = new();
 
     public override void _Ready()
     {
@@ -280,6 +283,8 @@ public partial class TimeRallyDemo : Node3D
     // ------------------------------------------------------------ tests and pictures
     private void Note(RallyPlayer? who, RallyEvent what)
     {
+        // Only traffic, walls, the edge of the road and blocking may cost the combo.
+        if (what is { What: Moment.ComboLost, Text: "TOUCHED A CAR" } && who?.Car.ContactWith is { } by && _rally.Road.Any(e => e.Car == by && e.Driver is FastDriver)) _unfair++;
         _happened[what.What] = _happened.GetValueOrDefault(what.What) + 1;
         if (_args.Contains("trace") && what.What != Moment.PaceNote)
             GD.Print($"{_rally.Time,5:0.0} s {who?.Name,-8} {who?.Entry.Distance,5:0} m  {what.What}: {what.Text}{(what.Points > 0 ? $" +{what.Points}" : "")}  x{who?.Score.Combo}");
@@ -289,21 +294,52 @@ public partial class TimeRallyDemo : Node3D
     private void Watch()
     {
         foreach (RallyPlayer p in _rally.Players)
+        {
+            bool byFast = p.Car.ContactWith is { } other && _rally.Road.Any(e => e.Car == other && e.Driver is FastDriver);
+            if (byFast) _touched++;
+            if (byFast && p.Car.IsPushed) _unfair++;
             if (p.Entry.Driver is RivalDriver { Park: null } driver)
-                driver.Hold = p.FastCarBehind is < 30 ? _args.Contains("block") ? 0 : MathF.CopySign(3, p.Entry.Side == 0 ? 1 : p.Entry.Side) : null;
+                driver.Hold = Hold(p, driver);
+        }
         _mostSlow = Math.Max(_mostSlow, _cars.Cast<SlideCar>().Count(c => c.Visible));
         if (!_check || _rally.State != RallyState.Over) return;
         bool ok = true;
         foreach (RallyPlayer p in _rally.Players)
         {
-            ok &= p.Entry.Rescues == 0;
+            ok &= p.Entry.Rescues == 0 || Arg("manner") != null;
             GD.Print($"{p.Name}: {(p.Finished ? $"finished with {p.Clock:0.0} s left" : $"time up at {p.Entry.Distance:0} m")}, {p.Score.Total} points, best combo x{p.Score.BestCombo}, put back {p.Entry.Rescues} times, "
                 + string.Join(", ", Enum.GetValues<Bonus>().Select(b => $"{b} {p.Score.Count(b)}")));
         }
         GD.Print($"{_rally.Plan.Difficulty}, {_rally.Time:0.0} s, clock {string.Join("+", _rally.Plan.Clock)}, at most {_mostSlow} cars. "
             + string.Join(", ", _happened.Where(h => h.Key is not (Moment.PaceNote or Moment.Count)).Select(h => $"{h.Key} {h.Value}")));
+        ok &= _unfair == 0;
+        GD.Print($"Touched by a fast car for {_touched} ticks, {_unfair} of them pushed the player or cost the combo");
         GD.Print(ok ? "ok" : "FAIL");
         Close(ok ? 0 : 1);
+    }
+
+    /// <summary>Where a stand-in drives when a fast car is near. Null for its own line.</summary>
+    private float? Hold(RallyPlayer p, RivalDriver driver)
+    {
+        float side = p.Entry.Side, near = p.FastCarBehind ?? 999, own = MathF.CopySign(1, side == 0 ? 1 : side);
+        List<Entrant> road = _rally.Road.Where(e => e != p.Entry).ToList();
+        float? Fast(float from, float to) => road.Find(e => e.Driver is FastDriver && e.Distance - p.Entry.Distance > from && e.Distance - p.Entry.Distance < to)?.Side;
+        if (Arg("manner") == "brake")
+        {
+            int left = _braking[p] = near < 12 && _braking.GetValueOrDefault(p) < -300 ? 40 : _braking.GetValueOrDefault(p, -300) - 1;
+            driver.ProcessMode = left > 0 ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+            if (left > 0) (p.Car.Gas, p.Car.Brake) = (0, 1);
+        }
+        bool behindTraffic = road.Any(e => e.Driver is SlowDriver && e.Distance > p.Entry.Distance && e.Distance < p.Entry.Distance + 20 && Math.Abs(e.Side - side) < 2);
+        return _args.Contains("block") ? near < 30 ? 0 : null : Arg("manner") switch
+        {
+            "line" => near < 40 ? driver.Hold ?? side : null,
+            "weave" => near < 40 ? MathF.CopySign(2.4f, MathF.Sin(_rally.Time * 2.5f)) : null,
+            "brake" => near < 30 ? side : null,
+            "late" => near < 9 && Fast(-9, 0) is { } its ? MathF.CopySign(3, its - side) : near < 30 ? 2 * own : null,
+            "turn" => Fast(-5.5f, 5.5f) ?? (near < 30 ? 3 * own : null),
+            _ => near < 30 && !behindTraffic ? 3 * own : null,
+        };
     }
 
     private void Shoot(string folder)

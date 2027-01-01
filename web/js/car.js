@@ -182,7 +182,7 @@ export class Car {
   place(at, heading) {
     this.model = new Handling(this.tuning, fromRadians(heading));
     this.at.copy(at);
-    Object.assign(this, { rise: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, wallPush: 0, shoveX: 0, shoveZ: 0, contact: null, airborne: false });
+    Object.assign(this, { rise: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, wallPush: 0, shoveX: 0, shoveZ: 0, contact: null, contactWith: null, airborne: false });
     this.travel = [REST, REST, REST, REST];
     this.grounded = [false, false, false, false];
     this.surface = [0, 0, 0, 0];
@@ -202,7 +202,7 @@ export class Car {
     const t = this.tuning;
     this.shoveX *= t.HitFade;
     this.shoveZ *= t.HitFade;
-    if (this.contact) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
+    if (this.contact && this.pushed) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
     this.suspension();
     this.model.step({ steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) });
     const h = radians(this.model.heading), x = this.at.x, z = this.at.z;
@@ -254,14 +254,21 @@ const HALF = new Vector3(.9, .45, 2);
 
 /** Finds cars that overlap. Call once per tick, before any car moves. */
 export function findContacts(cars) {
-  for (const c of cars) c.contact = null;
+  for (const c of cars) c.contact = c.contactWith = null;
   for (let i = 0; i < cars.length; i++)
     for (let j = i + 1; j < cars.length; j++) {
       const push = overlap(cars[i].box, HALF, cars[j].box, HALF);
       if (!push) continue;
-      cars[i].contact ??= push;
-      cars[j].contact ??= push.clone().negate();
+      touch(cars[i], cars[j], push);
+      touch(cars[j], cars[i], push.clone().negate());
     }
+}
+
+/** Only the first contact counts, but one that pushes counts before one that doesn't. */
+function touch(car, other, push) {
+  const pushes = car.yields || !other.yields;
+  if (car.contact && (car.pushed || !pushes)) return;
+  Object.assign(car, { contact: push, contactWith: other, pushed: pushes });
 }
 
 /** The vector that pushes box a away from box b, or null. */

@@ -16,7 +16,8 @@ A drive against the clock through slow traffic, for one player or two on a split
 | Give way | 500 | Letting a fast car from behind pass without a touch. Move to one side to give it room |
 
 - Every bonus raises the combo by one, up to x20. Every meter on the road is a point, times the combo.
-- **The combo breaks** when you leave the road, hit a wall, touch a car, hold a fast car up for three seconds, or are put back on the road.
+- **The combo breaks** when you leave the road, hit a wall, touch a slow car, hold a fast car up for three seconds, or are put back on the road.
+- **The fast car** waits behind you until there is room, and drops back if you move over on it. It can still touch you, and a touch costs its bonus. But it takes the whole push (`SlideCar.Yields`): you are not moved or slowed, and you keep your combo.
 - **The clock** runs for each player. Checkpoints add time. At the finish every second left is worth 200 points, without the combo.
 - **Two players** share the same traffic. Bump the other player from behind and you take their combo. The higher score wins, even if that player ran out of time.
 
@@ -56,6 +57,6 @@ The `T(easy, medium, hard)` numbers in `RallyPlan.cs` set the clock, the speeds 
 
     godot --headless --fixed-fps 60 --disable-render-loop res://demo/time_rally_demo.tscn -- check trace      # a whole drive, a few seconds
 
-Add `players=2`, `difficulty=hard`, `turn=0.3` for a driver who runs out of time, or `block` for one who will not give way. `TimeRallyDemo.cs` lists the rest.
+Add `players=2`, `difficulty=hard`, `turn=0.3` for a driver who runs out of time, `block` for one who will not give way, or `manner=line`, `weave`, `brake`, `late` or `turn` for one who does something unexpected in front of a fast car. The check fails if the fast car's touch ever pushes a player or costs the combo. `TimeRallyDemo.cs` lists the rest.
 
 At night, two players get a road without reflections, because the mirror in the road follows only one camera.

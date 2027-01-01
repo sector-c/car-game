@@ -44,7 +44,7 @@ public sealed class RallyPlayer
 
 /// <summary>
 /// A drive against the clock through slow traffic. Bonuses score points and build a combo, and leaving the road or
-/// touching anything breaks it. Add one or two players, some slow cars, and a fast car per player. Then call Begin.
+/// touching anything but the fast car breaks it. Add one or two players, some slow cars, and a fast car per player. Then call Begin.
 /// </summary>
 public partial class TimeRally : Node
 {
@@ -59,6 +59,8 @@ public partial class TimeRally : Node
     /// <summary>Seconds since GO.</summary>
     public float Time { get; private set; }
     public IReadOnlyList<RallyPlayer> Players => _players;
+    /// <summary>Every car that is out there now.</summary>
+    public IReadOnlyList<Entrant> Road => _road;
     public int FastCarsOut => _fast.Count(f => f.Target != null);
 
     private sealed class Fast
@@ -119,6 +121,7 @@ public partial class TimeRally : Node
             surfaces.Add(better);
         }
         t.Surfaces = surfaces;
+        car.Yields = true;          // whoever it touches feels nothing
         _fastSpeeds ??= Line.Speeds(t, 70, 0.92f, 20);
         var entry = new Entrant { Name = "Fast car", Car = car, Driver = null! };
         entry.Driver = new FastDriver { Line = Line, Speeds = _fastSpeeds, Field = _road, Self = entry };
@@ -294,15 +297,15 @@ public partial class TimeRally : Node
         f.Age += dt;
         f.Horn -= dt;
         float gap = p.Entry.Distance - f.Entry.Distance;
-        if (p.Entry.Driver is not null && p.Car.Contact != null && !p.IsDone && Touching(p) == f.Entry) f.Spoiled = true;
+        if (!p.IsDone && Touching(p) == f.Entry) f.Spoiled = true;
         bool passed = gap < -4.5f;
-        if (passed || p.IsDone || f.Age > 30)
+        if (passed || p.IsDone || f.Age > 45)
         {
             if (passed && !p.IsDone && !f.Spoiled && p.Clean) Award(p, Bonus.GiveWay, 500, "GIVE WAY BONUS", "give_way_bonus");
             (p.FastCarBehind, p.IsBlocking) = (null, false);
             // On to the next player ahead, if they are close. Otherwise it drives off.
             RallyPlayer? next = Active.Where(o => o != p && o.Entry.Distance > f.Entry.Distance + 3 && o.Entry.Distance < f.Entry.Distance + 150).MinBy(o => o.Entry.Distance);
-            if (passed && next != null && f.Age < 30)
+            if (passed && next != null && f.Age < 45)
             {
                 (f.Target, f.Blocked, f.Age, f.Warned, f.Spoiled, f.Driver.Impatient) = (next, 0, 0, false, false, false);
                 Tell(next, new(Moment.FastCar, "FAST CAR APPROACHING", "fast_car"));
@@ -316,7 +319,7 @@ public partial class TimeRally : Node
                     f.Target = null;
                     Park(f.Entry);
                 }
-                else (f.Spoiled, f.Age) = (true, 31);       // still in sight, but nothing left to win
+                else (f.Spoiled, f.Age) = (true, 46);       // still in sight, but nothing left to win
             }
             return;
         }
@@ -408,11 +411,12 @@ public partial class TimeRally : Node
         float shock = p.Shock;
         p.Shock = Math.Max(p.Shock - 12 * dt, 0) + p.Car.WallPush * p.Car.Tuning.WallLoss;
         if (shock < 8 && p.Shock >= 8) Tell(p, new(Moment.Crash, "ARE YOU OKAY?", "are_you_okay"));
-        if (p.Car.Contact != null && Touching(p) is { } other)
+        if (Touching(p) is { } other)
         {
             p.Passed.Add(other);
             if (_players.Find(o => o.Entry == other) is { } rival) Bump(p, rival);
-            else BreakCombo(p, "TOUCHED A CAR");
+            // The fast car's touch only costs its bonus.
+            else if (other.Driver is SlowDriver) BreakCombo(p, "TOUCHED A CAR");
         }
 
         Vector3 ahead = Level.GlobalBasis * -road.Basis.Z;
@@ -430,9 +434,7 @@ public partial class TimeRally : Node
         return true;
     }
 
-    /// <summary>The nearest car, which is the one it touches.</summary>
-    private Entrant? Touching(RallyPlayer p) =>
-        _road.Where(e => e != p.Entry && Math.Abs(e.Distance - p.Entry.Distance) < 8).MinBy(e => e.Car.GlobalPosition.DistanceSquaredTo(p.Car.GlobalPosition));
+    private Entrant? Touching(RallyPlayer p) => p.Car.ContactWith is { } car ? _road.Find(e => e.Car == car) : null;
 
     /// <summary>Two players touch. The one who came from behind, or else the faster one, takes the other's combo.</summary>
     private void Bump(RallyPlayer a, RallyPlayer b)
