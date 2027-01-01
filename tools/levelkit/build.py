@@ -23,9 +23,12 @@ from city import SIDES as CITY_SIDES
 from levelkit import CHUNK, ROW, SIDES, TILE, Level, Plant, grid_tris, nearest, normals, prototypes
 import shadow
 from city import marks
+from alpine import SIDES as ALPINE_SIDES
+from alpine import Alpine
+from alpine import materials as alpine_materials
 from photos import load
 from mesh import Bag, box, panel, strip
-from route import STEP, pace_notes
+from route import STEP, Lap, outside, pace_notes, surface_height
 
 SURFACES = ("Tarmac", "Gravel", "Dirt", "Snow", "Wet", "Water", "Tunnel",
             "Tarmac2", "Gravel2", "Dirt2", "Snow2", "Wet2", "Water2", "Tunnel2")       # the names slide_car reads
@@ -41,9 +44,24 @@ def validate(spec):
     wrong = []
     names = lambda v: {v} if isinstance(v, str) else {n for _, n in v}
     city = spec.get("place") == "city"
-    sides = CITY_SIDES if city else SIDES
-    if spec.get("place", "country") not in ("country", "city"):
-        wrong.append(f"place: {spec['place']!r} should be country or city")
+    sides = CITY_SIDES if city else ALPINE_SIDES if spec.get("place") == "alpine" else SIDES
+    if spec.get("place", "country") not in ("country", "city", "alpine"):
+        wrong.append(f"place: {spec['place']!r} should be country, city or alpine")
+    if spec.get("place") == "alpine":
+        wrong += [f"{key}: an alpine level needs it" for key in ("rim", "peaks", "treeline", "snowline") if key not in spec]
+    if spec.get("loop") and city:
+        wrong.append("loop: city levels cannot be circuits yet")
+    for b in spec.get("branches", []):
+        for key, known in (("surface", SURFACES), ("left", sides), ("right", sides)):
+            wrong += [f"{b['name']} {key}: {n!r} is not one of {', '.join(known)}" for n in sorted(names(b.get(key, known[0] if key == "surface" else "verge")) - set(known))]
+        wrong += [f"palette road: no colour for {n!r}, which {b['name']} needs" for n in sorted({n.rstrip("2") for n in names(b.get("surface", "Dirt"))} - set(spec["palette"]["road"]))]
+        if not b["name"].isalnum() or b["name"] == "main":
+            wrong.append(f"branch {b['name']!r}: a name of letters and digits, other than main")
+    if spec.get("branches") and city:
+        wrong.append("branches: city levels cannot have them yet")
+    if spec.get("layouts") and not spec.get("loop"):
+        wrong.append("layouts: only circuits can have them yet")
+    wrong += [f"layout {q['name']!r}: a name of letters and digits, other than full" for q in spec.get("layouts", []) if not q["name"].isalnum() or q["name"] == "full"]
     for key, known in (("surface", SURFACES), ("left", sides), ("right", sides)):
         wrong += [f"{key}: {n!r} is not one of {', '.join(known)}" for n in sorted(names(spec[key]) - set(known))]
     wrong += [f"palette road: no colour for {n!r}" for n in sorted({n.rstrip('2') for n in names(spec["surface"])} - set(spec["palette"]["road"]))]
@@ -63,6 +81,9 @@ def checks(lv):
     out, r = [], lv.route
     def say(ok, text):
         out.append((bool(ok), text))
+    if r.loop:
+        bend, more = r.stretched
+        say(bend <= 25, f"the circuit closes: corners took up {bend:.0f} degrees, limit 25, and straights {-more.min():.0f} m less to {more.max():.0f} m more")
     k = np.abs(r.curv).max()
     say(1/k > r.width.min()*.5 + 6, f"tightest corner {1/k:.0f} m radius, and the inside edge needs {r.width.min()*.5 + 6:.0f} or more")
     say(np.abs(r.grade).max() < .17, f"steepest stretch {np.abs(r.grade).max()*100:.0f}%, limit 17")
@@ -71,7 +92,8 @@ def checks(lv):
     where = (0, 0)
     gap = int(60/STEP)
     for i in range(0, r.n - gap, 2):
-        d = np.linalg.norm(c[i + gap:] - c[i], axis=1)
+        last = r.n - max(0, gap - i) if r.loop else r.n       # on a circuit the end is next to the start
+        d = np.linalg.norm(c[i + gap:last] - c[i], axis=1)
         j = int(d.argmin())
         if d[j] < worst:
             worst, where = d[j], (i*STEP, (i + gap + j)*STEP)
@@ -82,20 +104,47 @@ def checks(lv):
     cs = r.corners()
     share = sum(x["end"] - x["start"] for x in cs)/r.length
     city = isinstance(lv, City)
-    low, far = (15, 500) if city else (30, 320)              # city roads run straighter
+    low, far = (15, 500) if city or lv.spec.get("fast") else (30, 320)              # city roads run straighter
     say(low/100 <= share <= .85, f"{len(cs)} corners on {share*100:.0f}% of the road, range {low} to 85")
-    straight = max([b["start"] - a["end"] for a, b in zip(cs, cs[1:])] + [0])
+    straight = max([b["start"] - a["end"] for a, b in zip(cs, cs[1:])] + ([cs[0]["start"] + r.length - cs[-1]["end"]] if r.loop else []) + [0])
     say(straight <= far, f"longest straight between corners {straight:.0f} m, limit {far}")
     late = [f"{k} at {v[0]}" for k in ("surface", "left", "right", "width") if isinstance(lv.spec[k], list) for v in lv.spec[k] if v[0] >= r.length]
     late += [f"checkpoint at {v}" for v in lv.spec.get("checkpoints", []) if v > r.length - spec_run_out(lv)]
     say(not late, f"every zone starts before the end at {r.length:.0f} m" + (f", except {', '.join(late)}" if late else ""))
     if len(lv.tree_xy):
-        d, i = nearest(lv.tree_xy, c)
-        say((d - r.width[i]/2).min() > 2.5, f"closest tree trunk is {(d - r.width[i]/2).min():.1f} m from the road, 2.5 needed")
+        d, i = nearest(lv.tree_xy, lv.all.pos[:, [0, 2]])
+        w = lv.all.width[i]/2
+        say((d - w).min() > 2.5, f"closest tree trunk is {(d - w).min():.1f} m from the road, 2.5 needed")
+    if len(lv.roads) > 1:
+        out += branch_checks(lv)
     if city:
         out += city_checks(lv)
     step = np.abs(np.diff(r.grade))/STEP
     say(step.max() < .02, f"sharpest crest or dip bends {step.max()*100:.2f}% per metre, limit 2")
+    return out
+
+
+def branch_checks(lv):
+    """What roads that part and meet must respect, on their own and in every layout."""
+    out = []
+    for v in lv.roads[1:]:
+        r = v.route
+        k, steep = np.abs(r.curv).max(), np.abs(r.grade).max()
+        step = (np.abs(np.diff(r.grade))/STEP).max()
+        lip = 0.0
+        for side in ("left", "right"):                    # where this road's edge runs over another road, they should be level
+            for name, other in lv.routes.items():
+                if name == v.name:
+                    break
+                e = v._edge[side]
+                on = outside(e[:, [0, 2]], other) < 0
+                lip = max(lip, np.abs(surface_height(e[on][:, [0, 2]], other) - e[on, 1]).max(initial=0))
+        out.append((lip < .15, f"{v.name}: lies within {lip*100:.0f} cm of the roads it meets, limit 15"))
+        out.append((1/k > r.width.min()*.5 + 6 and steep < .17 and step < .04,
+                    f"{v.name}: {r.length:.0f} m from {r.start[0]} at {r.start[1]:.0f} to {r.end[0]} at {r.end[1]:.0f}, tightest corner {1/k:.0f} m, "
+                    f"{r.width.min()*.5 + 6:.0f} needed, steepest {steep*100:.0f}%, limit 17, crests {step*100:.1f}% per metre, limit 4"))
+    bad = leaks(lv, lv.laps)
+    out.append((not bad, "walls and barriers keep the car on every layout" + ("" if not bad else ", except " + "; ".join(bad))))
     return out
 
 
@@ -133,6 +182,8 @@ def materials(g, spec, seed):
         city_materials(g, spec, seed, m)
     else:
         country_materials(g, spec, seed, m)
+    if spec.get("place") == "alpine":
+        alpine_materials(g, spec, seed, m)
     m["paint"] = g.material("overlay_paint", tx.paint(seed + 6), alpha="BLEND")
     m["wear"] = g.material("overlay_wear", tx.wear(seed + 11), alpha="BLEND")
     m["skid"] = g.material("overlay_skid", tx.skid(seed + 7), alpha="BLEND")
@@ -211,20 +262,23 @@ def build_chunk(lv, a, b, far, bag, road, over):
             over.add("blend_" + lv.surface[s].rstrip("2"), P, strip(P), U, C)
     # roadsides
     for side, sign in (("left", -1), ("right", 1)):
-        pts = np.stack([lv.side_point(side, i, j) for j in range(8)], 1)
+        pts = lv.roadside(side, i, 8)
         mats = np.array([(lv.sides[k]["mats"] + ["grass"])[:7] for k in lv.kind[side][i]])
+        shown = ~(lv.cut[side][i[:-1]] & lv.cut[side][i[1:]])
         across = np.concatenate([np.zeros((len(i), 1)), np.cumsum(np.linalg.norm(np.diff(pts, axis=1), axis=2), 1)], 1)
         T = strip(pts, sign)
         N = normals(pts.reshape(-1, 3), T).reshape(pts.shape)
         tint = lv.tint(pts.reshape(-1, 3)).reshape(pts.shape)
         for j in range(7):
             for name in sorted(set(mats[:-1, j])):
-                on = mats[:-1, j] == name
+                on = (mats[:-1, j] == name) & shown
+                if not on.any():
+                    continue
                 P = pts[:, j:j + 2]
                 k = np.flatnonzero(on)
                 t = np.concatenate([np.stack([k*2, k*2 + 1, k*2 + 2], 1), np.stack([k*2 + 1, k*2 + 3, k*2 + 2], 1)])
                 t = t if sign > 0 else t[:, ::-1]
-                flat, size = name in ("grass", "shoulder", "pave"), lv.tile[name]
+                flat, size = name in ("grass", "shoulder", "pave") and not lv.fine[i].any(), lv.tile[name]      # steep between two roads
                 U = P[..., [0, 2]]/size if flat and j not in (0, 1) else np.stack([np.repeat(r.s[i][:, None], 2, 1)/size, -across[:, j:j + 2]/size], -1)
                 c = tint[:, j:j + 2].copy()
                 if name == "gutter" and j < 2:
@@ -234,7 +288,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
                 new[keep] = np.arange(len(keep))
                 bag.add(name, P.reshape(-1, 3)[keep], new[t], U.reshape(-1, 2)[keep], c.reshape(-1, 3)[keep], N[:, j:j + 2].reshape(-1, 3)[keep])
         # guardrail
-        on = lv.kind[side][i] == "rail"
+        on = (lv.kind[side][i] == "rail") & ~lv.cut[side][i]
         for k in np.flatnonzero(on[:-1] & on[1:]):
             e = lv._edge[side][i[k:k + 2]] + r.right[i[k:k + 2]]*(sign*.72)
             h = r.right[i[k:k + 2]]*sign
@@ -246,9 +300,11 @@ def build_chunk(lv, a, b, far, bag, road, over):
             box(bag, "post", e[0] + h[0]*.10 + up*.32, h[0]*.06, up*.40, f*.06, lv.tint(e[:1])[0]*.9)
         # marker posts where the verge is open
         for k in range(0, len(i) - 1, 5):
-            if lv.kind[side][i[k]] in ("verge", "bank") and lv.room[side][i[k]] > 2:
+            if lv.kind[side][i[k]] in ("verge", "bank") and lv.room[side][i[k]] > 2 and not lv.cut[side][i[k]]:
                 e = lv._edge[side][i[k]] + r.right[i[k]]*sign*.55
                 box(bag, "post", e + up*.42, r.right[i[k]]*.05, up*.44, r.forward[i[k]]*.05, lv.tint(e[None])[0]*1.1)
+    if lv.name != "main" and a == 0:
+        lv.gores(bag)
     # painted lines, on tarmac only
     half = r.width[i]/2
     hard = np.array([lv.surface[k].startswith(("Tarmac", "Wet", "Tunnel")) for k in i])
@@ -295,7 +351,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
             if not a <= s < b:
                 continue
             k = int(s/STEP)
-            if lv.room[side][k] < 1.6:
+            if lv.room[side][k] < 1.6 or lv.cut[side][k]:
                 continue
             e = lv._edge[side][k] + r.right[k]*sign*{"rock": .5, "wall": .5, "bank": .9}.get(lv.kind[side][k], 1.15)
             back = -(r.forward[k]*.80 + r.right[k]*sign*.60)         # faces the cars coming in
@@ -332,7 +388,7 @@ def gantry(lv, s, bag):
 
 def drive(lv, g):
     """The surface the car stands on, one mesh per surface name and chunk, and a wall on each side that it cannot pass."""
-    r, n = lv.route, 0
+    r, n, tag = lv.route, 0, "" if lv.name == "main" else "_" + lv.name
     for a, b in lv.chunks():
         i = np.arange(int(a/STEP), min(int(round(b/STEP)), r.n - 1) + 1)
         cut = [0] + [k for k in range(1, len(i)) if lv.surface[i[k]] != lv.surface[i[k - 1]]] + [len(i) - 1]
@@ -340,24 +396,212 @@ def drive(lv, g):
             if c1 > c0:
                 P, _ = lv.road_strip(i[c0:c1 + 1], across=6)
                 T = strip(P)
-                g.mesh(f"drive_{lv.surface[i[c0]]}_{int(a):05d}_{c0}", [dict(pos=P.reshape(-1, 3), tri=T, material=0)])
+                g.mesh(f"drive_{lv.surface[i[c0]]}_{int(a):05d}_{c0}{tag}", [dict(pos=P.reshape(-1, 3), tri=T, material=0)])
                 n += len(T)
         for side, sign in (("left", -1), ("right", 1)):
-            pts = np.stack([lv.side_point(side, i, j) for j in range(7)], 1)
-            T = strip(pts, sign)
-            g.mesh(f"drive_{lv.spec.get('verge_surface', 'Dirt')}_{side}_{int(a):05d}", [dict(pos=pts.reshape(-1, 3), tri=T, material=0)])
-            n += len(T)
-            off = np.minimum(lv.stop[side][i], lv.room[side][i])
-            foot = lv._edge[side][i] + r.right[i]*(sign*off)[:, None]
-            W = np.stack([foot - [0, 1.5, 0], foot + [0, 3.0, 0]], 1)
-            T = strip(W)
-            g.mesh(f"stop_{side}_{int(a):05d}", [dict(pos=W.reshape(-1, 3), tri=np.concatenate([T, T[:, ::-1]]), material=0)])
-    for name, k in (("start", 1), ("end", r.n - 2)):
+            pts = lv.roadside(side, i, 7)
+            W = wall(lv, side, i)
+            for c0, c1 in runs(~(lv.cut[side][i[:-1]] & lv.cut[side][i[1:]])):
+                part = "" if c0 == 0 else f"_{c0}"
+                T = strip(pts[c0:c1 + 1], sign)
+                g.mesh(f"drive_{lv.spec.get('verge_surface', 'Dirt')}_{side}_{int(a):05d}{part}{tag}", [dict(pos=pts[c0:c1 + 1].reshape(-1, 3), tri=T, material=0)])
+                n += len(T)
+            for c0, c1 in runs(~lv.cut[side][i][:-1] & ~lv.cut[side][i][1:]):
+                part = "" if c0 == 0 else f"_{c0}"
+                T = strip(W[c0:c1 + 1])
+                g.mesh(f"stop_{side}_{int(a):05d}{part}{tag}", [dict(pos=W[c0:c1 + 1].reshape(-1, 3), tri=np.concatenate([T, T[:, ::-1]]), material=0)])
+    wedge = []
+    if tag:
+        lv.gores(wedge)
+    elif len(lv.roads) > 1:
+        for k, (P, T, feet, _) in enumerate(lv.seams()):
+            if P is not None:
+                wedge.append((P.reshape(-1, 3), T))
+            W = np.stack([feet - [0, 1.5, 0], feet + [0, 3.0, 0]], 1)
+            g.mesh(f"stop_seam_{k}", [dict(pos=W.reshape(-1, 3), tri=np.concatenate([strip(W), strip(W)[:, ::-1]]), material=0)])
+    for k, (P, T) in enumerate(wedge):
+        g.mesh(f"drive_{lv.spec.get('verge_surface', 'Dirt')}_gore_{k}{tag}", [dict(pos=P, tri=T, material=0)])
+        n += len(T)
+    for name, k in () if r.loop or tag else (("start", 1), ("end", r.n - 2)):
         h = r.width[k]/2 + 7
         c = r.pos[k]
         P = np.array([c - r.right[k]*h - [0, 2, 0], c + r.right[k]*h - [0, 2, 0], c + r.right[k]*h + [0, 4, 0], c - r.right[k]*h + [0, 4, 0]])
         g.mesh(f"stop_{name}", [dict(pos=P, tri=[[0, 1, 2], [0, 2, 3], [2, 1, 0], [3, 2, 0]], material=0)])
+    for k, (names, P) in enumerate(lv.closings if not tag else []):
+        W = np.stack([P - [0, 1.5, 0], P + [0, 3.0, 0]], 1)
+        T = strip(W)
+        g.mesh(f"only_{'+'.join(names)}_stop_closed_{k}", [dict(pos=W.reshape(-1, 3), tri=np.concatenate([T, T[:, ::-1]]), material=0)])
     return n
+
+
+def wall(lv, side, i):
+    """Foot and top of the wall that stops the car on one side."""
+    sign = -1 if side == "left" else 1
+    off = np.minimum(lv.stop[side][i], lv.room[side][i])
+    foot = lv._edge[side][i] + lv.route.right[i]*(sign*off)[:, None]
+    return np.stack([foot - [0, 1.5, 0], foot + [0, 3.0, 0]], 1)
+
+
+def runs(on):
+    """First and last row of every stretch in which the cells between rows are on."""
+    edge = np.flatnonzero(np.diff(np.r_[0, np.asarray(on, int), 0]))
+    return list(zip(edge[::2], edge[1::2]))
+
+
+# ---------------------------------------------------------------- layouts
+def closings(lv, laps):
+    """Barriers across the roads that a lap leaves out, where they meet the ones it takes: who needs each, where it stands and where the lap goes."""
+    found = {}
+    for lap in [None, *laps]:
+        used = {k: np.zeros(r.n, bool) for k, r in lv.routes.items()}
+        for name, i in [("main", np.arange(lv.route.n))] if lap is None else lap.parts:
+            used[name][i] = True
+        on = np.concatenate([lv.routes[k].pos[u][:, [0, 2]] for k, u in used.items()])
+        for name, r in lv.routes.items():
+            clear = np.ones(r.n, bool)                                 # the whole width is off the roads in use
+            for k, u in used.items():
+                if u.any():
+                    d = nearest(r.pos[:, [0, 2]], lv.routes[k].pos[u][:, [0, 2]])[0]
+                    clear &= d > r.width/2 + lv.routes[k].width[u].max()/2 + 1.2
+            for a, b in runs(~used[name]):
+                b = min(b, r.n) - 1
+                for end, way in ((a, 1), (b, -1)):
+                    if nearest(r.pos[[end]][:, [0, 2]], on)[0][0] > 7:
+                        continue                                       # leads to a road that is closed already
+                    k = end
+                    while a <= k <= b and not clear[k]:
+                        k += way
+                    if a <= k <= b:
+                        route = lap or lv.route                        # a car that comes straight at it gets an arrow
+                        j = int(nearest(r.pos[[k]][:, [0, 2]], route.pos[:, [0, 2]])[1][0])
+                        ahead = route.pos[(j + 14) % (route.n - 1)] - r.pos[k]
+                        arrow = int(np.sign(ahead @ r.right[k]*way)) if route.forward[j] @ r.forward[k]*way > .3 else 0
+                        found.setdefault((name, int(round(k/2))*2, way, arrow), []).append("full" if lap is None else lap.name)
+    return [(names, *where) for where, names in sorted(found.items())]
+
+
+def layout(lv, q):
+    """A layout's road, its gates, and the distances at which it passes the gates it shares with the full lap."""
+    out = Lap(q, lv.routes)
+    out.title, out.gates, out.checkpoints = q.get("title", q["name"]), [], []
+    def passed(name, s):
+        r = lv.routes[name]
+        used = np.concatenate([i for n, i in out.parts if n == name] or [np.zeros(0, int)])
+        if not len(used) or np.abs(used*STEP - s).min() > STEP:
+            return None
+        return float(nearest(r.at(s)[None, [0, 2]], out.pos[:, [0, 2]])[1][0]*STEP)
+    shared = [16.0, *lv.spec.get("checkpoints", [])]
+    go = q.get("start", 0) + 16.0
+    if min(abs(go - s) for s in shared) > 3:
+        out.gates.append(("main", go))
+    for name, s in [("main", s) for s in shared] + list(q.get("gates", [])):
+        at = passed(name, s)
+        if at is not None and 40 < at < out.length - 40:
+            out.checkpoints.append(round(at, 1))
+            if name != "main" or s not in shared:
+                out.gates.append((name, float(s)))
+    out.checkpoints.sort()
+    views = {v.name: v for v in lv.roads}
+    ground = np.concatenate([views[n].surface[i] for n, i in out.parts])
+    out.surface = ground[nearest(out.pos[:, [0, 2]], np.concatenate([views[n].route.pos[i][:, [0, 2]] for n, i in out.parts]))[1]]
+    return out
+
+
+def barrier(lv, g, mats, names, road, k, way, arrow, n):
+    """Red and white boards across a closed road, with an arrow for the way round it. Returns the line that it closes."""
+    r, up, bag = lv.routes[road], np.array([0, 1.0, 0]), Bag()
+    k = min(k, r.n - 1)
+    p, x, f, half = r.pos[k], r.right[k], r.forward[k]*way, r.width[k]/2 + .3
+    count = int(2*half/2.1)
+    at = lambda o: p + x*o - up*(o*r.camber[k])
+    col = lv.tint((p + up)[None])[0]
+    for o in (np.arange(count) + .5)/count*2*half - half:
+        w = half/count*.94
+        box(bag, "kerb", at(o) + up*.80, x*w, up*.17, f*.04, col)
+        box(bag, "kerb", at(o) + up*.36, x*w, up*.12, f*.04, col)
+        for s in (-.8, .8):
+            box(bag, "post", at(o + w*s) + up*.45 + f*.07, x*.05, up*.55, f*.05, col*.8)
+            box(bag, "post", at(o + w*s) + up*.06 + f*.07, x*.06, up*.07, f*.42, col*.6)
+    if arrow:
+        for o in (-half*.45, half*.45):
+            panel(bag, "sign_right" if arrow > 0 else "sign_left", at(o) + up*1.42 - f*.02, x*way*.80, up*.40, col)
+    if g:
+        bag.write(g, f"only_{'+'.join(names)}_side_closed_{n}", mats)
+    view = next(v for v in lv.roads if v.name == road)
+    ends = [wall(view, side, np.array([k]))[0].mean(0) for side in ("left", "right")]       # closes the verges as well
+    return np.array([ends[0] - x*.3, p, ends[1] + x*.3])
+
+
+def flood(wet, shut):
+    """Spreads the wet cells of a grid along rows and columns until they fill every space they can reach."""
+    rooms = [(np.cumsum(s.ravel() | (np.arange(s.size) % s.shape[1] == 0)).reshape(s.shape), s) for s in (shut, shut.T)]
+    while True:
+        before = wet.sum()
+        for n, (k, s) in enumerate(rooms):
+            full = np.zeros(k.max() + 1, bool)
+            w = wet.T if n else wet
+            full[k[w]] = True
+            w = full[k] & ~s
+            wet = w.T if n else w
+        if wet.sum() == before:
+            return wet
+
+
+def leaks(lv, laps):
+    """Floods the road around every place where roads meet, in every layout, and tells where the walls let a car out or block it."""
+    bad, cell, size = [], .4, 280
+    spots = []
+    for v in lv.roads:
+        for side in ("left", "right"):
+            for a, b in runs(v.cut[side]):
+                p = v.route.pos[min((a + b)//2, v.route.n - 1)][[0, 2]]
+                if all(np.hypot(*(p - q)) > 25 for q in spots):
+                    spots.append(p)
+    walls = []
+    for v in lv.roads:
+        for side in ("left", "right"):
+            W = wall(v, side, np.arange(v.route.n)).mean(1)[:, [0, 2]]
+            walls += [W[a:b + 1] for a, b in runs(~v.cut[side][:-1] & ~v.cut[side][1:])]
+    walls += [feet[:, [0, 2]] for _, _, feet, _ in lv.seams()]
+    for spot in spots:
+        lo = spot - size*cell/2
+        px = lambda P: [tuple(q) for q in ((P - lo)/cell).tolist()]
+        at = (np.stack(np.meshgrid(np.arange(size), np.arange(size)), -1).reshape(-1, 2) + .5)*cell + lo
+        far = np.full(size*size, 1e9)                                  # metres from the nearest road's edge
+        for v in lv.roads:
+            c = v.route.pos[:, [0, 2]]
+            near = np.abs(c - spot).max(1) < size*cell
+            if near.any():
+                far = np.minimum(far, nearest(at, c[near])[0] - v.route.width[near].mean()/2)
+        far = far.reshape(size, size)
+        for lap in [None, *laps]:
+            name, route = ("full", lv.route) if lap is None else (lap.name, lap)
+            line = route.pos[:, [0, 2]]
+            here = (np.abs(line - spot) < size*cell/2 - 1).all(1)
+            if not here.any():
+                continue
+            im = Image.new("L", (size, size))
+            d = ImageDraw.Draw(im)
+            for W in walls + [P[:, [0, 2]] for names, P in lv.closings if name in names]:
+                near = np.abs(W - spot).max(1) < size*cell/2 + 10
+                if near.any():
+                    d.line(px(W[near.argmax():len(near) - near[::-1].argmax()]), fill=255, width=3)      # a car is wider than a metre
+            shut, wet = np.asarray(im) > 0, np.zeros((size, size), bool)
+            x, y = np.array(px(line[here]), int).T
+            if shut[y, x].any():
+                k = shut[y, x].argmax()
+                bad.append(f"{name}: a wall stands on the road near {x[k]*cell + lo[0]:.0f}, {y[k]*cell + lo[1]:.0f}")
+            wet[y, x] = ~shut[y, x]
+            wet = flood(wet, shut | (far > 9))
+            if (wet & (far > 7)).any():
+                y, x = np.argwhere(wet & (far > 7))[0]
+                bad.append(f"{name}: a car can leave the road near {x*cell + lo[0]:.0f}, {y*cell + lo[1]:.0f}")
+    return bad
+
+
+def surfaces(names):
+    """Where each surface begins."""
+    return [[0.0, names[0]]] + [[float(k*STEP), names[k]] for k in np.flatnonzero(names[1:] != names[:-1]) + 1]
 
 
 def write_map(lv, notes, path):
@@ -388,6 +632,10 @@ def write_map(lv, notes, path):
     im.paste(Image.fromarray(np.clip(base*light[..., None], 0, 255).astype("u1")).resize((P.shape[1]*4, P.shape[0]*4), Image.BILINEAR), (0, 0))
     d = ImageDraw.Draw(im)
     color = {"Tarmac": (236, 236, 236), "Gravel": (230, 190, 120), "Dirt": (190, 130, 80), "Snow": (200, 225, 250), "Wet": (150, 180, 220), "Tunnel": (240, 150, 60)}
+    for v in lv.roads[:0:-1]:                             # branches first, so that the main road lies over them
+        q = list(zip(*px(v.route.pos[:, [0, 2]])))
+        d.line(q, fill=(20, 20, 20), width=int(v.route.width.mean()*k) + 5, joint="curve")
+        d.line(q, fill=color.get(v.surface[0].rstrip("2"), (236, 236, 236)), width=max(3, int(v.route.width.mean()*k)), joint="curve")
     X, Y = px(r.pos[:, [0, 2]])
     pts = list(zip(X, Y))
     d.line(pts, fill=(20, 20, 20), width=int(r.width.mean()*k) + 6, joint="curve")
@@ -405,7 +653,8 @@ def write_map(lv, notes, path):
         x, y = px(q)
         tag((x - 8, y - 8), str(n["grade"]), small, [(255, 90, 80), (255, 140, 80), (255, 200, 90), (220, 220, 120), (170, 220, 140), (150, 210, 200)][n["grade"] - 1])
     tag((pts[0][0] + 14, pts[0][1] - 10), "START", font, (255, 255, 255))
-    tag((pts[-1][0] + 14, pts[-1][1] - 10), "FINISH", font, (255, 255, 255))
+    if not r.loop:
+        tag((pts[-1][0] + 14, pts[-1][1] - 10), "FINISH", font, (255, 255, 255))
     y0, y1 = H + 210, H + 60
     hy = r.pos[:, 1]
     fy = lambda v: y0 - (v - hy.min())/max(1, np.ptp(hy))*(y0 - y1)
@@ -433,13 +682,18 @@ def main():
     if spec.get("time") == "night":
         spec["_night"] = {**(CITY_NIGHT if spec.get("place") == "city" else NIGHT), **spec.get("night", {})}
         spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
-    lv = City(spec) if spec.get("place") == "city" else Level(spec)
+    lv = {"city": City, "alpine": Alpine}.get(spec.get("place"), Level)(spec)
     lv.corners = lv.route.corners()
     notes = pace_notes(lv.route)
-    spec["_surfaces"] = sorted(set(lv.surface))
+    lv.laps = [layout(lv, q) for q in spec.get("layouts", [])]
+    for v in lv.roads[1:]:
+        v.corners = v.route.corners()
+    spec["_surfaces"] = sorted({n for v in lv.roads for n in v.surface})
     folder = os.path.join(o.out, spec["name"])
     os.makedirs(folder, exist_ok=True)
     write_map(lv, notes, os.path.join(folder, "map.png"))
+    shut = closings(lv, lv.laps) if lv.laps else []
+    lv.closings = [(names, barrier(lv, None, None, names, *where, None)) for names, *where in shut]
     found = checks(lv)
     for ok, text in found:
         print("ok  " if ok else "FAIL", text)
@@ -451,9 +705,16 @@ def main():
     mats = materials(g, spec, seed)
     far, tris = lv.far_strips(), 0
     chunks = lv.chunks()
-    finish = r.length - spec.get("run_out", 60)
-    gates = [16.0] + list(spec.get("checkpoints", [])) + [finish]
+    finish = 16.0 if r.loop else r.length - spec.get("run_out", 60)           # a lap ends where it began
+    gates = [16.0] + list(spec.get("checkpoints", [])) + ([] if r.loop else [finish])
     made = []
+    for n, (names, *where) in enumerate(shut):
+        barrier(lv, g, mats, names, *where, n)
+    for lap in lv.laps:                                   # a gate at the line of a lap, and where its own times are taken
+        for q, at in lap.gates:
+            bag = Bag()
+            gantry(next(v for v in lv.roads if v.name == q), at, bag)
+            tris += bag.write(g, f"only_{lap.name}_side_gate_{q}_{int(at)}", mats)
     for n, (a, b) in enumerate(chunks):
         bag, road, over = Bag(), Bag(), Bag()
         build_chunk(lv, a, b, far, bag, road, over)
@@ -467,7 +728,32 @@ def main():
             marks(lv, a, b, over)
             made.append((town, bag, roof))
             tris += town.write(g, f"town_{n:02d}", mats) + roof.write(g, f"roof_{n:02d}", mats)
+        if isinstance(lv, Alpine):
+            town, roof = Bag(), Bag()
+            lv.dress(a, b, bag, town, roof, seed)
+            if n == 0:
+                lv.cableway(town)
+            tris += town.write(g, f"town_{n:02d}", mats) + roof.write(g, f"roof_{n:02d}", mats)
         tris += road.write(g, f"road_{n:02d}", mats) + bag.write(g, f"side_{n:02d}", mats) + over.write(g, f"overlay_{n:02d}", mats)
+    if len(lv.roads) > 1:
+        bag = Bag()
+        for P, T, _, names in lv.seams():
+            if P is None:
+                continue
+            Q, t = P.reshape(-1, 3), T.reshape(2, 7, 3)
+            col = lv.tint(Q)
+            for j, name in enumerate(names):
+                bag.add(name, Q, t[:, j], Q[:, [0, 2]]/lv.tile[name], col)
+        tris += bag.write(g, "side_seams", mats)
+    for v in lv.roads[1:]:
+        for n, (a, b) in enumerate(v.chunks()):
+            bag, road, over = Bag(), Bag(), Bag()
+            build_chunk(v, a, b, [], bag, road, over)
+            if isinstance(lv, Alpine):
+                town = Bag()
+                v.dress(a, b, bag, town, town, seed)
+                tris += town.write(g, f"town_{v.name}_{n:02d}", mats)
+            tris += road.write(g, f"road_{v.name}_{n:02d}", mats) + bag.write(g, f"side_{v.name}_{n:02d}", mats) + over.write(g, f"overlay_{v.name}_{n:02d}", mats)
     if made and not lv.night:
         tri = shadow.casters([q for x in made for q in x])
         for n, (a, b) in enumerate(chunks):
@@ -482,9 +768,14 @@ def main():
         N = normals(Q, T)
         if N[:, 1].mean() < 0:
             T, N = T[:, ::-1], -N
-        g.mesh(f"land_{n:02d}", [dict(pos=Q, tri=T, uv=Q[:, [0, 2]]/lv.tile[ground], col=lv.tint(Q), nrm=N, material=mats[ground])])
+        col, parts = lv.tint(Q), [(ground, T, Q[:, [0, 2]])]
+        if isinstance(lv, Alpine):
+            col, parts = lv.meadow(Q, col), lv.ground_parts(Q, T, N)
+        g.mesh(f"land_{n:02d}", [dict(pos=Q, tri=t, uv=U/lv.tile[name], col=col, nrm=N, material=mats[name]) for name, t, U in parts if len(t)])
         tris += len(T)
-    solid = drive(lv, g)
+    if isinstance(lv, Alpine):
+        tris += lv.mountains(g, seed + 200)
+    solid = sum(drive(v, g) for v in lv.roads)
     g.save(os.path.join(folder, "level.glb"))
     pg = Glb()
     pm = plant_materials(pg, spec, seed + 40)
@@ -495,7 +786,7 @@ def main():
     for name, p in protos.items():
         pg.mesh(name, p.prims(pm))
     pg.save(os.path.join(folder, "plants.glb"))
-    tx.sky(spec["palette"], seed + 60, lv.sun, night=lv.night, w=4096, city=isinstance(lv, City)).save(os.path.join(folder, "sky.jpg"), quality=92)
+    tx.sky(spec["palette"], seed + 60, lv.sun, night=lv.night, w=4096, city=isinstance(lv, City), ridges=not isinstance(lv, Alpine)).save(os.path.join(folder, "sky.jpg"), quality=92)
     # planting, grouped by the chunk it stands next to
     pos = np.array([i[1:4] for i in lv.items])
     names = np.array([i[0] for i in lv.items])
@@ -506,10 +797,12 @@ def main():
         s = 1 - lv.shade(pos + [0, 1.5, 0])*(.27 if isinstance(lv, City) else .58)
         light = np.column_stack([s**2, s**2, s**1.7])
     light = light*np.array([i[6] if len(i) > 6 else (1, 1, 1) for i in lv.items])           # parked cars bring their own colour
-    near_i = nearest(pos[:, [0, 2]], r.pos[:, [0, 2]])[1]
-    which = np.minimum((near_i*STEP/CHUNK).astype(int), len(chunks) - 1)
+    near_i = nearest(pos[:, [0, 2]], lv.all.pos[:, [0, 2]])[1]
+    parts = [len(v.chunks()) for v in lv.roads]
+    first = np.concatenate([[0], np.cumsum(parts)])
+    which = first[lv.all.road[near_i]] + np.minimum((lv.all.at[near_i]*STEP/CHUNK).astype(int), np.array(parts)[lv.all.road[near_i]] - 1)
     planting = []
-    for n in range(len(chunks)):
+    for n in range(sum(parts)):
         for name in sorted(protos):
             k = np.flatnonzero((which == n) & (names == name))
             if len(k):
@@ -529,10 +822,14 @@ def main():
         name=spec["name"], title=spec["title"], length=round(r.length, 1), sun=[round(float(x), 4) for x in lv.sun], fog=pal["fog"], ambient=pal.get("ambient", .36 if isinstance(lv, City) else .55), sunlight=0.0 if lv.night else pal.get("sunlight", 1.55 if isinstance(lv, City) else 1.15),
         night=lv.night, lamps=np.round(lv.heads, 3).ravel().tolist() if lv.night else [], lamp_reach=getattr(lv, "lamp_reach", 7.0)*2.3,
         tunnel_lamps=np.round(getattr(lv, "tube_heads", np.zeros((0, 3))), 3).ravel().tolist(), lamp_color=(spec["_night"]["lamp"] if lv.night else []),
-        haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0,
+        haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0, loop=r.loop,
         route=np.round(np.column_stack([r.pos, r.heading, r.width])[::2], 3).ravel().tolist(), route_step=STEP*2,
         pace_notes=notes, planting=planting, props=props,
-        surfaces=[[float(r.s[0]), lv.surface[0]]] + [[float(r.s[k]), lv.surface[k]] for k in np.flatnonzero(lv.surface[1:] != lv.surface[:-1]) + 1])
+        surfaces=surfaces(lv.surface))
+    if lv.laps:
+        data["layouts"] = [dict(
+            name=q.name, title=q.title, length=round(q.length, 1), start=12.0, finish=16.0, loop=True, checkpoints=q.checkpoints, surfaces=surfaces(q.surface),
+            route=np.round(np.column_stack([q.pos, q.heading, q.width])[::2], 3).ravel().tolist(), pace_notes=pace_notes(q)) for q in lv.laps]
     with open(os.path.join(folder, "level.json"), "w") as f:
         json.dump(data, f, separators=(",", ":"))
     km = r.length/1000

@@ -342,7 +342,7 @@ def checker(n=256):
     return image(np.repeat(a, 3, 2))
 
 
-def sky(p, seed, sun, w=2048, night=False, city=False):
+def sky(p, seed, sun, w=2048, night=False, city=False, ridges=True):
     """Panorama with a haze band, clouds on a flat layer and two far ridges. sun is a unit vector toward the sun, or the moon."""
     h = w//2
     az = (np.arange(w) + .5)/w*2*math.pi                      # Godot's panorama starts at -Z and turns right
@@ -379,7 +379,7 @@ def sky(p, seed, sun, w=2048, night=False, city=False):
         a = a + np.array([255, 236, 200])*((.35*s**24 + .9*s**900)*(.3 if photo else 1))[..., None]
     if city:
         a = skyline(a, E, p, seed + 7, night)
-    for k, (lift, amp) in enumerate(() if city else ((.075, .05), (.03, .035))):
+    for k, (lift, amp) in enumerate(() if city or not ridges else ((.075, .05), (.03, .035))):
         r = sum(rng.normal()/m**1.1*np.sin(m*az + rng.random()*6.28) for m in range(1, 60))
         r = lift + amp*r/abs(r).max()
         ridge = step(r[None] - E, 0, .0022)
