@@ -18,7 +18,7 @@ speed  = min(speed + accel, top * corner)
 - With the player parked and with the gas held, the five Desert rivals ran at the same 194, 180, 170, 160 and 150 km/h. (live)
 - Rivals skip the standing start. They are created at 250 km/h and clamped to top speed on the first tick after GO. (live)
 - All 16 rivals across the four championship courses reached exactly their table top speed and never exceeded top speed times the corner factor. (live)
-- Two things can still disturb a rival: a collision pushes it sideways or forward, and within 19 road sections ahead of the player a rival directly behind a slower rival drops to 1 km/h below it (0x33380).
+- Two things can still disturb a rival: a collision pushes it sideways or forward while it is ahead of the player ([details](handling.md#hits-between-cars)), and within 19 road sections ahead of the player a rival directly behind a slower rival drops to 1 km/h below it (0x33380).
 - Difficulty changes the time allowance table (0xE58C8 normal length, 0xE5B48 long). No use of it was found in the rival code. (code)
 
 ## First place is not on the road until the last stage

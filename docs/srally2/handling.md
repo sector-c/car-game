@@ -143,7 +143,28 @@ The names come from the leftover tuning menu, which lists the same numbers. Esco
 
 Walls push the car out and take speed. **They never turn it.** 0x2F378 tests four corners, 1 m to each side and 1.45 m ahead and behind. Each tick the push is a tenth of the last push plus four times the new contact, and the speed loss is 1.5 times the push. Hitting the Desert barrier at a fixed heading of 10 degrees took the Escort from 165 to 136 km/h in 2.5 s. At 40 degrees it went from 139 to 62 km/h in 3.6 s.
 
-Contact with another car adds a tenth of the contact vector to a push that fades by 20% per tick (0x3239C). It also leaves the heading alone. How the contact vector itself is computed (0x9D8C) was not traced.
+### Hits between cars
+
+[contact_model.py](contact_model.py) does all of this. 0x34BC runs once per tick and tests every pair of cars.
+
+1. Each car is a box centered on its position: 1 m up and down, 0.875 to 0.91 m to each side and 1.86 to 2.22 m to each end, depending on the body. The box follows the car's pitch, roll and slide (0x9D8C).
+2. The game finds every point where an edge of one box passes through a face of the other, and averages them (0x995C, 0x8874).
+3. From that middle point it draws a line along the direction between the two car centers, and finds where the line leaves each box (0x9458). The stretch between those two points is the overlap. Both cars get it, in opposite directions.
+
+What a car does with the overlap:
+
+| | Player (0x3239C) | Rival (0x3298C) |
+|---|---|---|
+| Push kept each tick | 80% | 40% |
+| Share of the overlap added | 10% | 20% |
+| Speed lost | 0.2 times the push, each tick | none |
+| Exception | none | the push is dropped unless the rival is ahead on the track, by less than 20 path points |
+
+The push moves the position directly. **A hit never turns a car**, there is no mass, and closing speed only matters through how deep the cars get. Steady contact settles at a push of half the overlap per tick for the player. A car touching several others only reacts to the first one.
+
+Nothing blocks the cars, so they sink into each other at speed. In the Godot port a 60 km/h rear-end difference reaches 0.6 m. Head on at 120 km/h each they reach 2.3 m and slide past each other.
+
+Above 0.03 m per tick of added push, and more than a second after the last one, the game plays one of four hit sounds, picked by the direction of the nearest rival.
 
 ## Height, jumps and suspension
 
@@ -169,5 +190,8 @@ The feel comes from five choices:
 - [check_handling.py](check_handling.py) runs the game's own 0x39AC8 in a PowerPC emulator next to the model, with random cars, courses, surfaces, pedals, gears, jumps and contacts. 40 drives of 1,500 ticks match, with a largest slide difference of 0.02 units and speed difference of 0.00005 m/s. Run it with `python3 check_handling.py /path/to/srally2.zip`.
 - In MAME races with the Escort on automatic, every compared tick matched on Desert (472), Mountain (226) and Snowy (300). The Desert run included dirt, wall contact and braking. The model then ran 351 Desert ticks on its own, taking inputs, surfaces and wall pushes from the recording, and ended at 55.65 km/h, the same as the game.
 - The game's full car update (0x2FBFC), run outside MAME from a memory snapshot, reproduced 260 live Desert ticks, walls included.
+
+- [check_contact.py](check_contact.py) runs the game's own hit code (0x9D8C, 0x3239C and 0x322F8) the same way on 20,000 random pairs of cars. It always agreed with the model on whether they touch. Of the 11,756 that touch, all but 21 agree within 2 mm; the largest gap is 0.11 m, where a corner lies right on an edge. Run it with `python3 check_contact.py /path/to/srally2.zip`.
+- In four Desert races in MAME, a rival was placed against the moving player several times, ahead, beside and behind. The model gave the same overlap within 6 mm on all 125 ticks of contact and the same player push on all 1,759 ticks. The rival's push matched too while it was ahead on the track, and stayed at zero otherwise.
 
 **Not seen in a live race:** the other seven cars, manual gears, the handbrake, water, snow, wet and tunnel surfaces, and Riviera. Those rest on the emulator comparison. Two inputs were not exercised: the linked catch-up boost, which raises top speed and is covered in [opponents](opponents-and-linked-play.md), and special game modes that take control away from the player.
