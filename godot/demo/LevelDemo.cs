@@ -161,6 +161,8 @@ public partial class LevelDemo : Node3D
             GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{i:00}_{s:0000}m.png");
             GD.Print($"{s:0} m: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draw calls, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} triangles t={Time.GetTicksMsec()}");
         }
+        // Godot 4.8 can hang on exit if it quits in the first few frames of a scene with a reflection probe.
+        for (int k = 0; k < 12; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GetTree().Quit();
     }
 }
