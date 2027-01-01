@@ -1,42 +1,38 @@
-"""City textures: photographed facades with their windows lit for the night, and shop fronts, signs and walls painted by code.
+"""City textures: photographed facades with their windows lit for the night, and signs and walls painted by code. Shop fronts are in stores.py.
 
 The facades and signs come as two pictures, what you see by day and the light they give off at night. All names are invented.
 """
-import os
-
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from photos import FACADES, load, toned
+from stores import CREAM, GOLD, GREEN, INK, NAVY, ORANGE, PINK, PLUM, RED, SKY, WHITE, dim, missing, phone, upright, write
 from textures import image, mix, noise, step
 
-FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "carkit", "fonts")
-FACES = ("barlowcondensed/BarlowCondensed-ExtraBold.ttf", "kronaone/KronaOne-Regular.ttf", "racingsansone/RacingSansOne-Regular.ttf",
-         "squadaone/SquadaOne-Regular.ttf", "syncopate/Syncopate-Bold.ttf", "yellowtail/Yellowtail-Regular.ttf")
 STYLES = tuple(FACADES)
 BAY, FLOOR = 3.2, 3.4                       # metres per window and per storey
 GRID = {k: v[2:4] for k, v in FACADES.items()}        # windows across and storeys up in each facade picture
 WARM = np.array([(255, 206, 138), (255, 226, 176), (238, 242, 226), (206, 228, 255), (255, 190, 110)], float)
-NAMES = ("Nagi Noodles", "Umbra Coffee", "KESTREL TYRES", "Paper Moon", "ORBITO", "Halfmoon Hotel", "TANUMA RADIO", "Blue Heron", "VOLTRA",
-         "Sugar Tram", "MIRADOR", "Pine & Salt", "NOVA DENKI", "Harbour Gin", "OKTO", "Lantern Films")
-SHOPS = ("Umbra Coffee", "NAGI", "Books", "VOLTRA", "Sugar Tram", "24 MART", "Paper Moon", "OKTO")
-BLADES = ("HOTEL", "RADIO", "BOOKS", "OKTO", "KARAOKE", "TEA", "NOODLES", "CINEMA")
-INKS = (((196, 36, 34), (250, 246, 236)), ((22, 58, 128), (246, 246, 240)), ((244, 196, 44), (28, 26, 30)), ((18, 110, 92), (248, 244, 226)),
-        ((30, 28, 34), (250, 120, 60)), ((240, 238, 230), (190, 30, 60)), ((226, 100, 34), (255, 250, 236)), ((92, 44, 120), (250, 226, 120)))
-
-
-def font(k, size):
-    return ImageFont.truetype(os.path.join(FONTS, FACES[k % len(FACES)]), size)
-
-
-def fitted(d, text, k, box, fill, most=.78):
-    """Text as large as the box allows, in the middle of it."""
-    x0, y0, x1, y1 = box
-    f = font(k, 100)
-    l, t, r, b = d.textbbox((0, 0), text, font=f)
-    f = font(k, max(8, int(100*min((x1 - x0)*.86/(r - l), (y1 - y0)*most/(b - t)))))
-    l, t, r, b = d.textbbox((0, 0), text, font=f)
-    d.text(((x0 + x1 - l - r)/2, (y0 + y1 - t - b)/2), text, font=f, fill=fill)
+# Rooftop billboards: the large words, their face, the second line, the small print, background, ink
+BILLBOARDS = (
+    ("KESTREL TYRES", "action", "雨に強い。", "ケストレルタイヤ株式会社", GOLD, INK), ("星空ビール", "poster", "HOSHIZORA LAGER", "お酒は二十歳になってから", NAVY, GOLD),
+    ("Umbra Coffee", "script", "ほっとする一杯", "自家焙煎 ウンブラ珈琲", (38, 62, 50), CREAM), ("ORBITO", "outline", "カラオケ オルビト 24時間", "駅前・港湾通り・旧市街", PLUM, WHITE),
+    ("半月ホテル", "retro", "HALFMOON HOTEL", "全室オーシャンビュー", (24, 30, 58), (236, 214, 160)), ("タヌマ無線", "gothic_black", "TANUMA RADIO", "音のことなら何でも", WHITE, RED),
+    ("VOLTRA", "gothic_black", "明日の電器。", "ボルトラ電器", RED, WHITE), ("ブルーヘロン", "retro", "LIVE JAZZ NIGHTLY", "毎晩 19時開演", (16, 24, 58), (120, 190, 250)),
+    ("さとうトラム", "candy", "あまい いちにち。", "ケーキと焼き菓子", PINK, WHITE), ("MIRADOR", "deco", "よく見える毎日へ", "メガネのミラドール", CREAM, NAVY),
+    ("Pine & Salt", "script_bold", "港の洋食", "ご予約承ります", (24, 60, 48), CREAM), ("ノヴァ電機", "action", "NOVA DENKI", "冷暖房・工事・修理", SKY, WHITE),
+    ("NORDGRIP", "action", "冬の道に、四本の安心。", "スタッドレス 早期割引", INK, GOLD), ("らーめん灯台", "diner", "RAMEN LIGHTHOUSE", "この先 300m 右側 P有", (226, 40, 24), GOLD),
+    ("港湾大花火", "brush", "8月2日(土) 19:30", "雨天順延 旧市街埠頭", INK, ORANGE), ("LANTERN FILMS", "tall", "近日公開", "写真館ランタン提供", (120, 24, 30), CREAM),
+)
+NAMES = tuple(q[0] for q in BILLBOARDS)
+# Upright signs: the words, their face, what stands across the foot, background, ink
+BLADES = (
+    ("半月ホテル", "gothic_black", "HOTEL", NAVY, WHITE), ("カラオケ", "poster", "24H", PLUM, GOLD), ("居酒屋", "brush", "2F", INK, GOLD), ("KARAOKE", "upright", "3F", RED, WHITE),
+    ("質", "gothic_black", "高価買取", GOLD, RED), ("ラーメン", "diner", "深夜3時", RED, GOLD), ("しおかぜ歯科", "round", "4F", WHITE, SKY), ("HOTEL", "upright", "空室有", SKY, WHITE),
+    ("中古レコード", "gothic_black", "B1F", ORANGE, CREAM), ("焼肉", "poster", "食べ放題", INK, RED), ("囲碁将棋", "retro", "5F", CREAM, INK), ("RADIO", "tall", "部品", WHITE, NAVY),
+    ("サウナ", "pop", "男女", (20, 120, 130), WHITE), ("英会話", "gothic", "6F", GREEN, WHITE), ("麻雀", "brush", "3F", (16, 70, 50), GOLD), ("CINEMA", "deco", "上映中", (120, 24, 30), CREAM),
+)
+BLADES_ACROSS, BLADES_DOWN = 8, 2
 
 
 # ---------------------------------------------------------------- facades
@@ -75,88 +71,73 @@ def facade(style, seed, wall, night):
     return image(a), image(np.array([150, 150, 150])*(.55 if style == "glass" else 1)*np.clip(seen, .15, 1.5)*lamp*pane*fall), relief, slick
 
 
-def shops(seed, night, w=2048, h=320):
-    """Eight shop fronts side by side, 25.6 m long and 4 m high."""
-    rng = np.random.default_rng(seed)
-    im, gl = Image.new("RGB", (w, h), (70, 68, 66)), Image.new("RGB", (w, h))
-    d, g = ImageDraw.Draw(im), ImageDraw.Draw(gl)
-    c = w//len(SHOPS)
-    rooms = load("facade_office")
-    for k, name in enumerate(SHOPS):
-        x, (back, ink) = k*c, INKS[(k*3 + seed) % len(INKS)]
-        d.rectangle([x + 8, 14, x + c - 8, 92], fill=back)
-        fitted(d, name, k + seed, (x + 12, 16, x + c - 12, 90), ink)
-        if night:
-            g.rectangle([x + 8, 14, x + c - 8, 92], fill=tuple(int(v*.50) for v in back))
-            fitted(g, name, k + seed, (x + 12, 16, x + c - 12, 90), ink)
-        # Behind the glass: a storey of the office photo, with its furniture and the people in it
-        for x0, x1 in ((x + 12, int(x + c*.62)), (int(x + c*.66), x + c - 12)):
-            row, col = int(rng.integers(8))*256, int(rng.integers(0, 2048 - 400))
-            view = np.asarray(rooms.crop((col, row + 14, col + int((x1 - x0)*.95), row + 244)).resize((x1 - x0, h - 120), Image.LANCZOS), float)
-            seen = view.mean(2, keepdims=True)/np.median(view)
-            fall = np.linspace(1.15, .6, h - 120)[:, None, None]
-            if night:
-                tone = np.array((250, 214, 160) if k % 3 else (214, 232, 250))
-                im.paste((16, 17, 20), (x0, 104, x1, h - 16))
-                gl.paste(image(tone*.60*np.clip(seen, .12, 1.5)*fall), (x0, 104))
-            else:
-                im.paste(image(view*1.5*fall + np.array([14, 18, 22])), (x0, 104))
-            for bar in np.linspace(x0, x1, 3 if x1 - x0 < 110 else 4)[1:-1]:
-                d.rectangle([bar - 2, 104, bar + 2, h - 16], fill=(52, 54, 58))
-                g.rectangle([bar - 2, 104, bar + 2, h - 16], fill=(0, 0, 0))
-        d.rectangle([x + c*.62, 104, x + c*.66, h], fill=(36, 36, 40))
-        d.rectangle([x, 0, x + 7, h], fill=(104, 100, 94))
-    d.rectangle([0, h - 14, w, h], fill=(64, 62, 60))
-    return im, gl if night else None
-
-
-def signs(seed, names=NAMES):
+def signs(names=NAMES):
     """Rooftop billboards, four across and four down, each twice as wide as high."""
-    im = Image.new("RGB", (2048, 1024))
-    d = ImageDraw.Draw(im)
+    known = {q[0]: q for q in BILLBOARDS}
+    im = Image.new("RGB", (4096, 2048))
     for k, name in enumerate(names[:16]):
-        x, y, (back, ink) = k % 4*512, k//4*256, INKS[(k + seed + k//4*3) % len(INKS)]
-        d.rectangle([x, y, x + 511, y + 255], fill=back)
-        band = tuple(int(v*.8) for v in back)
-        if k % 3 == 0:
-            d.polygon([(x, y + 255), (x + 511, y + 255), (x + 511, y + 150), (x, y + 215)], fill=band)
-        elif k % 3 == 1:
-            d.ellipse([x + 330, y - 60, x + 640, y + 250], fill=band)
+        plain = ("gothic_black", "", phone(k), *BILLBOARDS[k][4:])           # a name of the level's own
+        _, role, line, small, back, ink = known.get(name) or (name, *plain)
+        one = Image.new("RGB", (1024, 512), back)                            # on its own sheet, so that nothing runs over the edge
+        d, band = ImageDraw.Draw(one), dim(back, .78)
+        if k % 4 == 0:
+            d.polygon([(0, 511), (1023, 511), (1023, 300), (0, 430)], fill=band)
+        elif k % 4 == 1:
+            d.ellipse([640, -140, 1280, 500], fill=band)
+        elif k % 4 == 2:
+            d.rectangle([0, 392, 1023, 511], fill=ink)
         else:
-            d.rectangle([x, y + 196, x + 511, y + 255], fill=ink)
-        d.rectangle([x + 512, y, x + 620, y + 255], fill=(0, 0, 0))
-        fitted(d, name, k + seed, (x + 20, y + 24, x + 492, y + 192), ink, .72)
-        d.rectangle([x, y, x + 511, y + 255], outline=(30, 30, 32), width=6)
+            for t in range(-512, 1024, 128):
+                d.polygon([(t, 511), (t + 64, 511), (t + 576, 0), (t + 512, 0)], fill=dim(back, .9))
+        on = back if k % 4 == 2 else ink
+        write(d, name, role, (50, 40, 974, 290 if line else 380), ink, .92)
+        if line:
+            write(d, line, "gothic_black", (60, 300, 964, 384), ink, .8)
+        write(d, small, "gothic", (60, 410, 964, 488), on, .62, align=("start", "middle", "end")[k % 3])
+        d.rectangle([0, 0, 1023, 511], outline=(30, 30, 32), width=10)
+        im.paste(one, (k % 4*1024, k//4*512))
     return im
 
 
-def blades(seed):
-    """Eight upright signs with stacked letters."""
-    im = Image.new("RGB", (1024, 640))
-    d = ImageDraw.Draw(im)
-    for k, name in enumerate(BLADES):
-        x, (back, ink) = k*128, INKS[(k*5 + seed) % len(INKS)]
-        d.rectangle([x, 0, x + 127, 639], fill=back, outline=(34, 34, 36), width=5)
-        each = 600/len(name)
-        for i, ch in enumerate(name):
-            fitted(d, ch, (k*3 + seed) % 4, (x + 16, 20 + i*each + 4, x + 112, 20 + (i + 1)*each - 4), ink, .86)
+def blades():
+    """Sixteen upright signs, eight across and two down, written from top to bottom."""
+    im = Image.new("RGB", (256*BLADES_ACROSS, 1024*BLADES_DOWN))
+    for k, (name, role, foot, back, ink) in enumerate(BLADES):
+        x, y = k % BLADES_ACROSS*256, k//BLADES_ACROSS*1024
+        d = ImageDraw.Draw(im)
+        d.rectangle([x, y, x + 255, y + 1023], fill=back)
+        d.rectangle([x, y + 860, x + 255, y + 1023], fill=ink)
+        upright(im, name, role, (x + 34, y + 30, x + 222, y + 840), ink)
+        write(d, foot, "gothic_black", (x + 24, y + 880, x + 232, y + 1000), back, .7)
+        d.rectangle([x, y, x + 255, y + 1023], outline=(34, 34, 36), width=8)
     return im
+
+
+def place(d, text, box, ink):
+    """A place on a direction sign. "港|Harbour" puts the Japanese name over the Latin one, as Japanese road signs do."""
+    x0, y0, x1, y1 = box
+    top, _, low = text.partition("|")
+    if low:
+        cut = y0 + (y1 - y0)*.66
+        write(d, top, "road_jp", (x0, y0, x1, cut), ink, .88)
+        write(d, low, "highway", (x0, cut, x1, y1), ink, .80)
+    else:
+        write(d, top, "highway" if not missing("highway", top) else "road_jp", (x0, y0 + (y1 - y0)*.15, x1, y1 - (y1 - y0)*.15), ink, .8)
 
 
 def route_signs(rows):
     """Overhead direction signs, one row each: straight on to the first place, turn off to the second."""
-    im = Image.new("RGB", (1024, 256*max(1, len(rows))), (16, 92, 66))
-    d = ImageDraw.Draw(im)
+    im = Image.new("RGB", (2048, 512*max(1, len(rows))), (16, 92, 66))
+    d, white = ImageDraw.Draw(im), (242, 246, 242)
     for k, (ahead, turn) in enumerate(rows):
-        y = k*256
-        d.rectangle([0, y, 1023, y + 255], fill=(16, 92, 66))
-        d.rounded_rectangle([10, y + 10, 1013, y + 245], 22, outline=(238, 242, 238), width=7)
-        d.line([(600, y + 20), (600, y + 236)], fill=(238, 242, 238), width=5)
-        d.polygon([(70, y + 196), (70, y + 110), (44, y + 110), (88, y + 54), (132, y + 110), (106, y + 110), (106, y + 196)], fill=(238, 242, 238))
-        d.line([(650, y + 196), (650, y + 140), (716, y + 84)], fill=(238, 242, 238), width=32, joint="curve")
-        d.polygon([(690, y + 50), (752, y + 52), (746, y + 116)], fill=(238, 242, 238))
-        fitted(d, ahead, 0, (150, y + 40, 590, y + 216), (244, 246, 242), .58)
-        fitted(d, turn, 0, (760, y + 40, 1004, y + 216), (244, 246, 242), .46)
+        y = k*512
+        d.rounded_rectangle([20, y + 20, 2027, y + 491], 44, outline=white, width=12)
+        d.line([(1180, y + 32), (1180, y + 480)], fill=white, width=8)
+        d.polygon([(140, y + 400), (140, y + 220), (88, y + 220), (176, y + 108), (264, y + 220), (212, y + 220), (212, y + 400)], fill=white)
+        d.line([(1300, y + 400), (1300, y + 280), (1432, y + 168)], fill=white, width=64, joint="curve")
+        d.polygon([(1380, y + 100), (1504, y + 104), (1492, y + 232)], fill=white)
+        place(d, ahead, (320, y + 80, 1140, y + 432), white)
+        place(d, turn, (1540, y + 80, 1990, y + 432), white)
     return im
 
 
@@ -215,7 +196,7 @@ def marks(seed, n=512):
     im = Image.new("L", (n*4, n*2))
     d = ImageDraw.Draw(im)
     word = Image.new("L", (n, n//2))
-    fitted(ImageDraw.Draw(word), "SLOW", 0, (4, 4, n - 4, n//2 - 4), 255, .95)
+    write(ImageDraw.Draw(word), "SLOW", "highway", (34, 4, n - 34, n//2 - 4), 255, .95)
     im.paste(word.resize((n, n*2)), (0, 0))
     for k in (1, 2):
         x = k*n + n//2
