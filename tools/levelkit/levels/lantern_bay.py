@@ -16,7 +16,7 @@ SPEC = dict(
     sun=(46, 200),
     checkpoints=[640, 1240],
     crossings=[150, 1690],
-    route_signs=[(290, "HARBOUR", "MARKET ST"), (900, "TUNNEL", "EAST QUAY"), (1540, "OLD TOWN", "STATION")],
+    route_signs=[(290, "港|Harbour", "市場通り|Market St"), (900, "海底トンネル|Undersea Tunnel", "東埠頭|East Quay"), (1540, "旧市街|Old Town", "駅|Station")],
     lamps=30,
     buildings=dict(height=22, towers=.07, density=[(0, .95), (330, .86), (1560, .95)]),
     palette=dict(
