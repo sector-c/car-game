@@ -18,6 +18,16 @@ SPEC = dict(
     crossings=[150, 1690],
     route_signs=[(290, "港|Harbour", "市場通り|Market St"), (900, "海底トンネル|Undersea Tunnel", "東埠頭|East Quay"), (1540, "旧市街|Old Town", "駅|Station")],
     lamps=30,
+    # Streets, a car park, a driveway and a ramp open off the road, each closed a little way in.
+    spurs=[
+        dict(kind="side_street", at=62, side="left", barrier="forcefield"),
+        dict(kind="parking", at=84, side="right"),
+        dict(kind="crossroads", at=228),
+        dict(kind="off_ramp", at=600, side="right", angle=10, length=150, rise=-6, block=62),
+        dict(kind="side_street", at=1642, side="right", barrier="forcefield", angle=80),
+        dict(kind="driveway", at=1664, side="left"),
+        dict(kind="side_street", at=1824, side="left", barrier="fence", width=6),
+    ],
     buildings=dict(height=22, towers=.07, density=[(0, .95), (330, .86), (1560, .95)]),
     palette=dict(
         road=dict(Tarmac=(58, 58, 61), Tunnel=(84, 82, 80)), shoulder=(120, 118, 112), concrete=(160, 158, 152), bark=(98, 82, 66), rail=(186, 190, 192),

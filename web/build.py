@@ -91,7 +91,7 @@ def physics(g, blob):
     ground, walls = [], {}
     for node in g["nodes"]:
         name = node.get("name", "")
-        if not name.startswith(("drive_", "stop_")):
+        if not name.startswith(("drive_", "stop_", "stopfield_")):      # a wall of light stops the racer like any wall
             continue
         for p in g["meshes"][node["mesh"]]["primitives"]:
             at, tri = numbers(g, blob, p["attributes"]["POSITION"]), numbers(g, blob, p["indices"])
@@ -160,7 +160,7 @@ def main():
     for group in data["planting"]:
         group["at"] = [round(x, 3) for x in group["at"]]
     json.dump(data, open(out("data/level.json"), "w"), separators=(",", ":"))
-    write_glb(g, blob, out("data/level.glb"), lambda n: not n.startswith(("drive_", "stop_")))
+    write_glb(g, blob, out("data/level.glb"), lambda n: not n.startswith(("drive_", "stop_", "stopfield_")))
     write_glb(*read_glb(os.path.join(level, "plants.glb")), out("data/plants.glb"))
     shutil.copy(os.path.join(level, "sky.jpg"), out("data/sky.jpg"))
     for name in CARS + PEOPLE:

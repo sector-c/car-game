@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 import citytex as ct
+import spurs
 import stores
 import textures as tx
 from levelkit import CELL, ROW, Level, nearest
@@ -21,6 +22,7 @@ FINE = 2.5              # grid for building shadows
 # Same seven points and six strips as the country roadsides. None stands for a height that follows the road's own.
 SIDES = {
     "street": dict(mats=["kerb", "pave", "pave", "pave", "pave", "pave", "pave"], stop=.45),
+    "mouth": dict(mats=["kerb", "pave", "pave", "pave", "pave", "pave", "pave"], stop=.45),     # where a spur opens: hidden, the spur brings its own
     "parapet": dict(mats=["kerb", "parapet", "parapet", "parapet", "parapet", "parapet", "parapet"], stop=.5),
     "panel": dict(mats=["kerb", "parapet", "panel", "panel", "parapet", "parapet", "parapet"], stop=.5),
     "railing": dict(mats=["kerb", "parapet", "parapet", "parapet", "parapet", "parapet", "parapet"], stop=.5),
@@ -46,6 +48,7 @@ def unit(v):
 
 class City(Level):
     sides, tile, skirt = SIDES, TILE, None
+    open_kind, open_reach = "mouth", 0
     lamp_reach = 7.5
 
     def _clearance(self):
@@ -76,7 +79,7 @@ class City(Level):
     def _section(kind, y):
         foot = -y - .5 if y < PIER_FROM else -DECK              # low ramps stand on solid walls
         face = max(foot, -DECK + .1)
-        if kind == "street":
+        if kind in ("street", "mouth"):
             return [(0, 0), (.14, .14), (.4, .15), (1.4, .17), (2.8, .17), (4.2, .17), (5.5, .15)]
         if kind == "panel":
             return [(0, 0), (.5, .02), (.62, 1.0), (.68, 3.5), (.96, 4.4), (1.0, face), (1.01, foot)]
@@ -136,6 +139,10 @@ class City(Level):
             if on.any():
                 c = r.pos[on] + r.right[on]*sign*((r.width[on] + TWIN)/2)[:, None]
                 open_road = np.concatenate([open_road[0], c[:, [0, 2]]]), np.concatenate([open_road[1], np.full(on.sum(), TWIN/2)])
+        if self.spurs:                              # side streets and ramps need their room too
+            # a street's buildings stand 5.4 m back from the road, and a side street's 3.6 m from its edge, behind the pavement
+            c, rad = spurs.footprint(self, lambda sp: -1.8 if sp.sides == "street" else 1.5)
+            open_road = np.concatenate([open_road[0], c]), np.concatenate([open_road[1], rad])
         self.houses, self.lots = [], []
         boxes = []                                  # centre, axis along the road, half sizes, for the overlap test
         for band, back in enumerate((0, 24, 50, 82, 122, 170)):
@@ -172,6 +179,38 @@ class City(Level):
                     self.houses.append(dict(c=c, f=f, n=n, half=half, high=high, floors=floors, style=style, band=band, shop=shop, board=board, tower=tower,
                                             tint=TINTS[rng.integers(len(TINTS))]*rng.uniform(.86, 1.0), shift=int(rng.integers(8)), at=m*STEP, street=street and band == 0,
                                             pick=rng.integers(0, 1000, 4), shape=self._shape(rng, tower, w, deep, tall)))
+        # buildings line the side streets too, facing them, so that each reads as a street and not a gap
+        for sp in self.spurs:
+            if sp.sides != "street" or sp.kind == "driveway":
+                continue
+            for side, sgn in (("left", -1), ("right", 1)):
+                t = sp.clear_t + 2 + float(rng.uniform(0, 3))
+                while t < sp.L - 6:
+                    j = int(np.argmin(np.abs(sp.t - t)))
+                    f, n = sp.forward[j], sp.rs[j]*sgn
+                    w, deep = ct.BAY*round(16*rng.uniform(.75, 1.4)/ct.BAY), ct.BAY*round(rng.uniform(12, 18)/ct.BAY)
+                    w = min(w, ct.BAY*max(2, round((sp.L - t)/ct.BAY)))
+                    c = sp.centre_at(t) + f*(w/2) + n*(sp.w/2 + 3.6 + deep/2)
+                    t += w + rng.uniform(.6, 2.0)
+                    half = (w/2, deep/2)
+                    if rng.random() > .92 or not self._clear(c, f, n, half, open_road, 5.3) or any(overlap(c, f, n, half, q) for q in boxes if abs(c - q[0]).max() < 48):
+                        continue
+                    floors = max(2, int(round(b["height"]*math.exp(rng.normal(0, b["spread"]))/ct.FLOOR)))
+                    boxes.append((c, f, n, half))
+                    self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR + 4.0, floors=floors, style=str(rng.choice(list(b["styles"]))), band=0,
+                                            shop=bool(b["shops"]), board=rng.random() < b["signs"], tower=False, tint=TINTS[rng.integers(len(TINTS))]*rng.uniform(.86, 1.0),
+                                            shift=int(rng.integers(8)), at=sp.at, street=True, pick=rng.integers(0, 1000, 4), shape=self._shape(rng, False, w, deep, 20)))
+            # and one across its end, where it would go on out of sight
+            f, n = sp.rs[-1], sp.forward[-1]
+            w, deep = ct.BAY*round((sp.w + 10)/ct.BAY), ct.BAY*4
+            c = sp.centre_at(sp.L) + n*(sp.w/2 + 2.6 + deep/2)
+            half = (w/2, deep/2)
+            if self._clear(c, f, n, half, open_road, 5.3) and not any(overlap(c, f, n, half, q) for q in boxes if abs(c - q[0]).max() < 48):
+                floors = max(3, int(round(b["height"]/ct.FLOOR)))
+                boxes.append((c, f, n, half))
+                self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR + 4.0, floors=floors, style=str(rng.choice(list(b["styles"]))), band=0,
+                                        shop=bool(b["shops"]), board=False, tower=False, tint=TINTS[rng.integers(len(TINTS))], shift=int(rng.integers(8)),
+                                        at=sp.at, street=True, pick=rng.integers(0, 1000, 4), shape="box"))
         # a row across each end closes the view
         for k, way in ((0, -1), (r.n - 1, 1)):
             f, n = r.right[k][[0, 2]], r.forward[k][[0, 2]]*way
