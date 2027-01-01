@@ -39,9 +39,12 @@ public partial class SlideCar : CharacterBody3D
     public int ManualGear { get; set; }
 
     // Applied on Place. Null keeps the original model.
+    public SimulationVehicleSpec SimulationVehicle { get; set; } = SimulationVehicleSpec.Beetle20;
     public float? SimulationFrontDrive { get; set; }
     private TyreSimulation? _tyres;
     public HandlingModel Model { get; private set; } = null!;
+    public float? SimulationLongitudinalG => _tyres?.LongitudinalG;
+    public float? SimulationLateralG => _tyres?.LateralG;
     public float SpeedMs => Model.Speed;
     public float Rpm => Model.Rpm;
     public int Gear => Model.Gear;
@@ -119,7 +122,7 @@ public partial class SlideCar : CharacterBody3D
     /// <summary>Puts the car somewhere, standing still. Its -Z axis becomes the travel direction.</summary>
     public void Place(Transform3D where)
     {
-        _tyres = SimulationFrontDrive is float split ? new TyreSimulation { FrontDrive = split } : null;
+        _tyres = SimulationFrontDrive is float split ? new TyreSimulation(SimulationVehicle, split) : null;
         Vector3 forward = -where.Basis.Z;
         Model = new HandlingModel(Tuning)
         {
@@ -164,7 +167,7 @@ public partial class SlideCar : CharacterBody3D
             CarPush = Math.Abs(_shove.X) + Math.Abs(_shove.Z),
         };
         if (_tyres == null) Model.Step(input);
-        else _tyres.Step(Model, input, _grounded, _surface, 2 * WheelOffset.Y, 2 * WheelOffset.X);
+        else _tyres.Step(Model, input, _grounded, _surface);
         float heading = HandlingModel.ToRadians(Model.Heading);
         var forward = new Vector3(Mathf.Sin(heading), 0, -Mathf.Cos(heading));
         Pose();

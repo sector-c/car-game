@@ -6,7 +6,7 @@ public partial class Demo : Node3D
     public SlideCar Car { get; private set; } = null!;
     private Camera3D _camera = null!;
     private bool _simulation;
-    private string _preset = "awd";
+    private string _preset = "fwd";
     private Label _label = null!;
 
     public override void _Ready()
@@ -51,6 +51,11 @@ public partial class Demo : Node3D
         Dress(parked, "e0b23a");
         AddChild(parked);
         Car = scene.Instantiate<SlideCar>();
+        Car.Tuning = GD.Load<CarTuning>("res://addons/slide_car/tuning/fwd.tres");
+        var spec = Car.SimulationVehicle;
+        // Same wheel geometry for both models in the experiment.
+        Car.WheelOffset = new Vector2((spec.FrontTrack + spec.RearTrack) * .25f, spec.Wheelbase * .5f);
+        Car.WheelRadius = spec.WheelRadius;
         Dress(Car, "2f5fb3");
         Car.AddChild(new PlayerDriver { Name = "Player" });
         AddChild(Car);
@@ -73,9 +78,13 @@ public partial class Demo : Node3D
         Vector3 target = Car.GlobalPosition;
         _camera.GlobalPosition = target + Car.GlobalBasis * new Vector3(0, 2.6f, 6.5f);
         _camera.LookAt(target + Vector3.Up * 1.1f);
-        _label.Text = $"{(_simulation ? "Tyre simulation (test car, estimated gears/RPM)" : "Original")} / {_preset}    T switch and restart\n"
+        string model = _simulation
+            ? $"Simulation / {Car.SimulationVehicle.Name}" + (_preset == "fwd" ? "" : " (hypothetical drive layout)")
+            : "Original";
+        _label.Text = $"{model} / {_preset}    T switch and restart\n"
             + $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
+            + (_simulation ? $"accel {Car.SimulationLongitudinalG.GetValueOrDefault():+0.00;-0.00;0.00} g   lateral {Car.SimulationLateralG.GetValueOrDefault():+0.00;-0.00;0.00} g\n" : "")
             + "W/S gas and brake, A/D steer, Space handbrake, R restart, 1/2/3 all, rear or front-wheel drive";
     }
 
