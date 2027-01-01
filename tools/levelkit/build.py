@@ -169,7 +169,7 @@ def materials(g, spec, seed):
     p, m, tex = spec["palette"], {}, {}
     for name in sorted({s.rstrip("2") for s in spec["_surfaces"]}):
         hard = name in tx.HARD
-        tex[name] = tx.asphalt(seed, {k.rstrip("2"): v for k, v in p["road"].items()}[name]) if hard else tx.road(name, seed, p)
+        tex[name] = tx.asphalt(seed, {k.rstrip("2"): v for k, v in p["road"].items()}[name]) if hard else (tx.track if spec.get("place") == "alpine" else tx.road)(name, seed, p)
         if name == "Tarmac":
             m["deck"] = g.material("deck", tex[name], rough=.92)
         m["road_" + name] = g.material("road_" + name, tex[name], rough=.92)
@@ -247,7 +247,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
         P, U = lv.road_strip(seg)
         Q = P.reshape(-1, 3)
         if name in tx.HARD:
-            over.add("wear", P + up*.008, strip(P), U*[1, .25], road_tint(lv, Q))
+            over.add("wear", P + up*.008, strip(P), U*[1, lv.along/32], road_tint(lv, Q))
             U = road_uv(lv, seg)
         road.add("road_" + name, Q, strip(P), U, road_tint(lv, Q))
     # the next surface fades in over the last 10 m of this one
@@ -264,6 +264,10 @@ def build_chunk(lv, a, b, far, bag, road, over):
     for side, sign in (("left", -1), ("right", 1)):
         pts = lv.roadside(side, i, 8)
         mats = np.array([(lv.sides[k]["mats"] + ["grass"])[:7] for k in lv.kind[side][i]])
+        if isinstance(lv, Alpine):                          # a loose road carries its own ragged edge in its picture
+            loose = np.array([lv.surface[k].rstrip("2") not in tx.HARD for k in i])[:, None]
+            mats = np.where(mats == "gutter", "shoulder", mats)
+            mats = np.where(loose & (mats == "shoulder"), "grass", mats)
         shown = ~(lv.cut[side][i[:-1]] & lv.cut[side][i[1:]])
         across = np.concatenate([np.zeros((len(i), 1)), np.cumsum(np.linalg.norm(np.diff(pts, axis=1), axis=2), 1)], 1)
         T = strip(pts, sign)
