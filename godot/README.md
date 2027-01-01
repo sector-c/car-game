@@ -6,6 +6,8 @@ Open this folder in Godot, press Build, then Play. The demo has a strip of each 
 
 Levels from [tools/levelkit](../tools/levelkit/README.md) load with the [level kit](addons/level_kit/README.md). Build one into `levels/` and play `demo/level_demo.tscn`.
 
+To race three computer rivals, play `demo/race_demo.tscn`. It needs `levels/cedar_pass`, and uses the cars and drivers in `cars/` if they are there. [Racing](addons/racing/README.md) explains the rivals and how to change them.
+
 ## Put it in your game
 
 1. Copy `addons/slide_car` into your project and build.
