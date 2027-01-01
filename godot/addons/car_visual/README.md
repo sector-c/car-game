@@ -33,6 +33,7 @@ if (visual.TakeOccupant(CarSeat.Driver) is { } driver)      // move the driver t
 - Its origin is at the hips, and it faces +Z, as imported characters do in Godot.
 - It is already in a sitting pose. Hands that hold the wheel go around a point 0.40 m above and 0.42 m ahead of the hips, 0.165 m out.
 - It is at most `CarVisual.SeatHeight` (0.80 m) from hips to the top of the head or helmet, and about 0.5 m wide. Scale it if not.
+- It reaches at most 0.03 m below the hips, legs included. In a low car the floor is right there, and anything lower shows underneath.
 - Meshes named `_lod0` to `_lod2` switch with the car. Others show until the car's last level, which has no windows.
 
 Pass `silhouette: true` to show a colored character as a dark outline.
