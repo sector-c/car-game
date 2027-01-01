@@ -10,6 +10,7 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 |---|---|
 | `Start`, `At(distance, right)` | Places on the road, facing along it |
 | `Progress`, `Length`, `FinishAt`, `DistanceAlong(place)` | How far along the road something is |
+| `WidthAt(distance)`, `SurfaceAt(distance)` | The road's width, and what it is made of |
 | `CheckpointReached`, `Finished`, `PaceNoteDue` | Signals for the followed car. A call is due `CallSeconds` before its corner, so faster cars hear it from farther away |
 | `IsCircuit`, `Laps`, `Lap`, `LapCompleted` | A circuit goes round: `Progress` starts again at 0, `At` accepts any distance, and checkpoints and calls repeat. Set `Laps` for how many laps until `Finished` |
 | `Layout`, `Layouts`, `Barriers` | Some levels have several ways round. Set `Layout` to one of `Layouts` before the level enters the tree, and everything above is about that road. Barriers close the other roads unless `Barriers` is off |
