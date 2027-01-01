@@ -71,6 +71,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# Solid gloss paint, as a 60s sports car would wear.
+SPEC["paint"] = "solid"
 SPEC["fonts"] = {"text": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", "number": "lilitaone/LilitaOne-Regular.ttf", "maker": "daysone/DaysOne-Regular.ttf",
                  "sponsor": "kronaone/KronaOne-Regular.ttf", "script": "yellowtail/Yellowtail-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}
 TEAL, DEEP, CREAM, CORAL, SUN, INK = (10, 104, 112), (8, 52, 66), (246, 236, 212), (236, 84, 52), (240, 180, 50), (22, 21, 22)
