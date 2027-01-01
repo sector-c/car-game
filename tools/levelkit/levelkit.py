@@ -30,6 +30,8 @@ TILE = {"shoulder": 3.0, "gutter": 1.2, "grass": 4.0, "rock": 7.0, "wall": 4.5} 
 
 
 class Level:
+    sides, tile = SIDES, TILE
+
     def __init__(self, spec):
         self.spec, self.seed = spec, spec.get("seed", 1)
         self.rng = np.random.default_rng(self.seed)
@@ -119,6 +121,7 @@ class Level:
         reach = np.where(side.reshape(X.shape) < 0, self.prof["left"][0][self.near_i, 6], self.prof["right"][0][self.near_i, 6])
         under = self.near < half + reach - .2
         low = np.minimum(self.prof["left"][1].min(1), self.prof["right"][1].min(1))[self.near_i]
+        self.hole = np.zeros_like(under)
         self.shown = np.where(under, r.pos[self.near_i, 1] + np.minimum(low, 0) - 1.6, self.H)
 
     def _side_of(self, P, i):
@@ -330,7 +333,7 @@ class Level:
                 z, x = np.arange(a, min(a + size, len(self.gz) - 1) + 1), np.arange(b, min(b + size, len(self.gx) - 1) + 1)
                 X, Z = np.meshgrid(self.gx[x], self.gz[z])
                 P = np.stack([X, self.shown[np.ix_(z, x)], Z], -1)
-                yield P, self.near[np.ix_(z, x)].min()
+                yield P, self.hole[np.ix_(z, x)]
 
     def far_strips(self):
         """Rows of painted forest across the hillsides, 30 to 110 m out, each following the ground."""

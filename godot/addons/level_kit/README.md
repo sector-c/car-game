@@ -16,7 +16,7 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 | `IsNight` | True for a level built after dark. Add `CarLights` under the car's `Body` for headlights |
 | `AddLight` | Turn off to use your own sun and sky |
 
-At night the level's light is baked and glows by itself, so it needs no light in the scene. Three real lights follow the lamps nearest the car and light only the car, and headlights fall on everything. The night level is on render layer 11.
+At night the level's light is baked and glows by itself, so it needs no light in the scene. Three real lights follow the lamps nearest the car and light only the car, and headlights fall on everything. The night level is on render layer 11. In tunnels the same three lights turn orange and also work by day, where the tunnel's roof keeps the sun off the car.
 
 The ground colliders carry the `surface` metadata that `slide_car` reads. Turn on MSAA for smooth leaf edges. When you export the game, add `*.json` to the files to include, or the level data stays behind.
 
