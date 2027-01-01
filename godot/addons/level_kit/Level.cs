@@ -25,6 +25,10 @@ public partial class Level : Node3D
     [Signal] public delegate void PaceNoteDueEventHandler(int index);
 
     [Export(PropertyHint.Dir)] public string Folder { get; set; } = "res://levels/cedar_pass";
+    /// <summary>Which way round, on a level with several. Empty or "full" is the whole road. Set it before the level enters the tree.</summary>
+    [Export] public string Layout { get; set; } = "";
+    /// <summary>Barriers close the roads that the layout leaves out. Turn off to roam over all of them.</summary>
+    [Export] public bool Barriers { get; set; } = true;
     /// <summary>The car. Checkpoints, the finish and pace notes follow it.</summary>
     [Export] public Node3D? Follow { get; set; }
     /// <summary>Laps until Finished, on a circuit. Other levels ignore it.</summary>
@@ -55,6 +59,8 @@ public partial class Level : Node3D
     /// <summary>The lap the followed node is on, from 1.</summary>
     public int Lap { get; private set; } = 1;
     public string Title { get; private set; } = "";
+    /// <summary>The names of all layouts, "full" first.</summary>
+    public IReadOnlyList<string> Layouts { get; private set; } = new[] { Whole };
     public float Length { get; private set; }
     public float FinishAt { get; private set; }
     public IReadOnlyList<float> Checkpoints { get; private set; } = Array.Empty<float>();
@@ -63,6 +69,7 @@ public partial class Level : Node3D
     public float Progress { get; private set; }
     public Transform3D Start => At(_startAt);
 
+    private const string Whole = "full";
     private Vector3[] _road = Array.Empty<Vector3>();
     private float[] _heading = Array.Empty<float>(), _width = Array.Empty<float>();
     private float _step = 4, _startAt;
@@ -98,7 +105,7 @@ public partial class Level : Node3D
         Node world = scene.Instantiate();
         AddChild(world);
         var seen = new HashSet<Material>();
-        foreach (MeshInstance3D m in Meshes(world)) Dress(m, seen);
+        foreach (MeshInstance3D m in Meshes(world).ToArray()) Dress(m, seen);
         Plant(d, plants, seen);
         foreach (JsonElement p in d.GetProperty("props").EnumerateArray()) Prop(p);
         Lamps(d);
@@ -214,13 +221,23 @@ public partial class Level : Node3D
     private void ReadRoute(JsonElement d)
     {
         IsNight = d.GetProperty("night").GetBoolean();
+        _step = d.GetProperty("route_step").GetSingle();
+        if (Layout.Length == 0) Layout = Whole;
+        if (d.TryGetProperty("layouts", out JsonElement layouts))
+            Layouts = layouts.EnumerateArray().Select(l => l.GetProperty("name").GetString()!).Prepend(Whole).ToArray();
+        if (!Layouts.Contains(Layout))
+        {
+            GD.PushError($"{Name}: {Folder} has no layout {Layout}, only {string.Join(", ", Layouts)}.");
+            Layout = Whole;
+        }
+        // A layout brings its own title, road, gates and notes. The rest of the file is about the place.
+        if (Layout != Whole) d = layouts.EnumerateArray().First(l => l.GetProperty("name").GetString() == Layout);
         Title = d.GetProperty("title").GetString() ?? "";
         Length = d.GetProperty("length").GetSingle();
         FinishAt = d.GetProperty("finish").GetSingle();
         _startAt = Progress = d.GetProperty("start").GetSingle();
         IsCircuit = d.TryGetProperty("loop", out JsonElement loop) && loop.GetBoolean();
         _driven = _startAt - FinishAt;
-        _step = d.GetProperty("route_step").GetSingle();
         float[] r = Floats(d.GetProperty("route"));
         int n = r.Length / 5;
         (_road, _heading, _width) = (new Vector3[n], new float[n], new float[n]);
@@ -236,10 +253,21 @@ public partial class Level : Node3D
             p.GetProperty("into").GetBoolean())).ToArray();
     }
 
-    /// <summary>Names carry the meaning: drive_Gravel_... is ground, stop_... a wall, overlay_... lies on the road, roof_... covers a tunnel.</summary>
+    /// <summary>Names carry the meaning: drive_Gravel_... is ground, stop_... a wall, overlay_... lies on the road, roof_... covers a tunnel.
+    /// only_A+B_ in front of such a name keeps it to the layouts A and B.</summary>
     private void Dress(MeshInstance3D m, HashSet<Material> seen)
     {
         string name = m.Name;
+        if (name.StartsWith("only_"))
+        {
+            string[] parts = name.Split('_', 3);
+            if (!parts[1].Split('+').Contains(Layout) || !Barriers && parts[2].Contains("closed"))
+            {
+                m.Free();
+                return;
+            }
+            name = parts[2];
+        }
         if (name.StartsWith("drive_") || name.StartsWith("stop_"))
         {
             var body = new StaticBody3D { Name = name + "_body", CollisionLayer = GroundLayer, CollisionMask = 0 };

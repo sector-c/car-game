@@ -9,6 +9,7 @@ using LevelKit;
 /// `check` to drive it unseen and exit 1 on trouble, and `shots=DIR` to save pictures
 /// along the road and quit, six of them unless `count=N` says otherwise, or at the distances in `at=100,250`.
 /// `laps=N` goes round a circuit more than once.
+/// `layout=NAME` takes another way round, where a level has several, and `open` leaves out the barriers.
 /// `car=NAME` puts a carkit model from res://cars/NAME.glb on the road in place of the blue box.
 /// `look=40` turns the camera of the pictures 40 degrees to the right.
 /// `close` takes the pictures from beside the car's nose. `wet` makes the road look rained on. `plain` turns reflections and glints off, to compare.
@@ -34,9 +35,11 @@ public partial class LevelDemo : Node3D
         _check = args.Contains("check");
         _auto = _check || args.Contains("auto");
         _shots = args.FirstOrDefault(a => a.StartsWith("shots="))?[6..];
-        string name = args.FirstOrDefault(a => a is not ("check" or "auto" or "plain" or "wet" or "close") && !a.Contains('=')) ?? "cedar_pass";
+        string name = args.FirstOrDefault(a => a is not ("check" or "auto" or "plain" or "wet" or "close" or "open") && !a.Contains('=')) ?? "cedar_pass";
         bool plain = args.Contains("plain");
         _level = new Level { Folder = $"res://levels/{name}" };
+        _level.Layout = args.FirstOrDefault(a => a.StartsWith("layout="))?[7..] ?? "";
+        _level.Barriers = !args.Contains("open");
         if (plain) (_level.RoadReflections, _level.CarReflections, _level.GlintStrength) = (false, false, 0);
         if (args.Contains("wet")) _level.Wetness = 1;
         if (int.TryParse(args.FirstOrDefault(a => a.StartsWith("laps="))?[5..], out int laps)) _level.Laps = Math.Max(1, laps);

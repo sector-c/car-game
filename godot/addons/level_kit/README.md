@@ -12,6 +12,7 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 | `Progress`, `Length`, `FinishAt`, `DistanceAlong(place)` | How far along the road something is |
 | `CheckpointReached`, `Finished`, `PaceNoteDue` | Signals for the followed car. A call is due `CallSeconds` before its corner, so faster cars hear it from farther away |
 | `IsCircuit`, `Laps`, `Lap`, `LapCompleted` | A circuit goes round: `Progress` starts again at 0, `At` accepts any distance, and checkpoints and calls repeat. Set `Laps` for how many laps until `Finished` |
+| `Layout`, `Layouts`, `Barriers` | Some levels have several ways round. Set `Layout` to one of `Layouts` before the level enters the tree, and everything above is about that road. Barriers close the other roads unless `Barriers` is off |
 | `PaceNotes` | Every corner's call, grade 1 (slowest) to 6, radius and gap from the one before |
 | `TreeDistance`, `PlantDistance` | Where modeled trees give way to flat ones, and where grass disappears |
 | `IsNight` | True for a level built after dark. Add `CarLights` under the car's `Body` for headlights |
@@ -39,4 +40,4 @@ The ground colliders carry the `surface` metadata that `slide_car` reads. Turn o
     godot res://demo/level_demo.tscn -- cedar_pass shots=/tmp/shots count=6                                 # pictures along the road
     godot res://demo/level_demo.tscn -- lantern_bay_night car=vantir_s4                                     # with a carkit model from res://cars/
 
-Add `laps=3` to go round a circuit more than once, `look=40` to turn the camera of the pictures to the right, `wet` for roads just after rain, `plain` to turn reflections and glints off, `at=20,640` to choose where the pictures are taken, and `close` to take them from beside the car.
+Add `laps=3` to go round a circuit more than once, `layout=short` to take another way round, `open` to leave out the barriers, `look=40` to turn the camera of the pictures to the right, `wet` for roads just after rain, `plain` to turn reflections and glints off, `at=20,640` to choose where the pictures are taken, and `close` to take them from beside the car.
