@@ -9,6 +9,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | File | Purpose |
 |---|---|
 | `cars/kestrel.py`, `cars/vantir.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
+| `cars/falcata.py`, `cars/tabi.py`, `cars/suzaku.py`, `cars/hakuba.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |

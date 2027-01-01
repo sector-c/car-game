@@ -1,6 +1,6 @@
 # Car makers
 
-The game's cars come from six invented makers. Each one stands in for a real maker whose car ran in Sega Rally 2, and its wordmark is set in an open-source font chosen to match the lettering style of that maker's late 1990s wordmark. Only the style is borrowed: never draw a real maker's name, logo or emblem on a car, and don't copy its badge.
+The game's cars come from nine invented makers. Each one stands in for a real maker: the first six for those whose cars ran in Sega Rally 2, the last three for makers of road cars we wanted to cover. Each wordmark is set in an open-source font chosen to match the lettering style of that maker's wordmark from the car's era. Only the style is borrowed: never draw a real maker's name, logo or emblem on a car, and don't copy its badge.
 
 | Maker | Stands in for | Wordmark font | Font file |
 |---|---|---|---|
@@ -10,8 +10,11 @@ The game's cars come from six invented makers. Each one stands in for a real mak
 | Dredge | Ford | Damion | `damion/Damion-Regular.ttf` |
 | Sankei | Mitsubishi | Rubik Bold | `rubik/Rubik-Bold.ttf` |
 | Raymac | Peugeot | Oxanium Bold | `oxanium/Oxanium-Bold.ttf` |
+| Bramonti | Lamborghini | Goldman Bold | `goldman/Goldman-Bold.ttf` |
+| Hayado | Honda | Hepta Slab ExtraBold | `heptaslab/HeptaSlab-ExtraBold.ttf` |
+| Nishiro | Nissan | Encode Sans Expanded ExtraBold | `encodesansexpanded/EncodeSansExpanded-ExtraBold.ttf` |
 
-All six are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
+All nine are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
 
 ## Why each font
 
@@ -21,8 +24,22 @@ All six are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
 - **Dredge:** Ford's oval script is hand-drawn Spencerian lettering, not a font. Damion is a bold, nearly upright script that stays readable small on a car body, though it is more casual.
 - **Sankei:** Mitsubishi's wordmark is a bold uppercase sans. Rubik Bold has the weight, with rounder corners.
 - **Raymac:** Peugeot's 1998 wordmark is a bold sans with angled details. Oxanium Bold has clipped corners, and it reads squarer and more sci-fi.
+- **Bramonti:** Lamborghini's wordmark is wide, plain capitals. Goldman Bold is as wide, with squarer corners that suit a wedge.
+- **Hayado:** Honda's wordmark is a heavy, wide slab serif. Hepta Slab ExtraBold has the same slabs at a slightly narrower width.
+- **Nishiro:** Nissan's 1980s and 1990s wordmark is a heavy, wide sans. Encode Sans Expanded ExtraBold matches the weight and width.
 
 Set a maker's name in capitals, except Dredge, which is a script and reads best as written.
+
+## Who builds what
+
+| Car | Maker | Spec | Kind of car | Size reference |
+|---|---|---|---|---|
+| Falcata | Bramonti | `cars/falcata.py` | 1970s mid-engined wedge | Lamborghini Countach LP400 |
+| Tabi | Motogi | `cars/tabi.py` | flat-nosed service van | Toyota HiAce KDH201V |
+| Suzaku | Hayado | `cars/suzaku.py` | 1990s mid-engined coupe | Honda NSX NA1 |
+| Hakuba RS-T | Nishiro | `cars/hakuba.py` | early 1980s turbo coupe | Nissan Skyline R30 |
+
+The Kestrel RS and Vantir S4 have no maker yet. Only overall size, axle positions and stance come from the reference cars. The bodies, lamps, windows and liveries are our own.
 
 ## Using a maker font on a car
 
@@ -34,4 +51,4 @@ then pass `font="maker"` to `Painter.badge` or `Painter.text`. For Dredge's scri
 
 ## Before release
 
-The maker names have not had a trademark check. Sankei is also the name of the Sankei Shimbun newspaper group in Japan, and any of the six may belong to a company in the car, parts or games trade somewhere. Check all six before the names go into a release.
+The maker names have not had a trademark check. Sankei is also the name of the Sankei Shimbun newspaper group in Japan, and any of the nine may belong to a company in the car, parts or games trade somewhere. Check all nine before the names go into a release.
