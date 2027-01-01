@@ -19,6 +19,7 @@ public partial class Check : Node
         try
         {
             CompareDrives();
+            CompareContacts();
             await DriveScene();
         }
         catch (Exception error)
@@ -70,6 +71,24 @@ public partial class Check : Node
         }
         string gaps = string.Join(", ", names.Select((n, i) => $"{n} {worst[i]:g2}"));
         Expect(worst.All(x => x < 0.5f) && worst[0] < 0.001f, $"{lines.Length - 1} ticks match. Largest gaps: {gaps}");
+    }
+
+    private void CompareContacts()
+    {
+        string[] lines = FileAccess.GetFileAsString("res://tests/contacts.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        float worst = 0;
+        int wrong = 0;
+        foreach (string line in lines.Skip(1))
+        {
+            float[] v = line.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+            Vector3 V(int i) => new(v[i], v[i + 1], v[i + 2]);
+            // The arcade game's yaw, pitch and roll turn the other way from Godot's.
+            Transform3D Box(int i) => new(Basis.FromEuler(new Vector3(-v[i + 4], -v[i + 3], -v[i + 5])), V(i));
+            Vector3? push = CarContact.Overlap(Box(0), V(6), Box(9), V(15));
+            if (push.HasValue != v.Length > 18) wrong++;
+            else if (push is Vector3 got) worst = Math.Max(worst, got.DistanceTo(V(18)));
+        }
+        Expect(wrong == 0 && worst < 0.001f, $"{lines.Length - 1} car overlaps match. Largest gap: {worst:g2} m");
     }
 
     private async Task Ticks(int count, Action<int>? each = null)
@@ -163,11 +182,36 @@ public partial class Check : Node
                 $"wall at {degrees} degrees: {before * 3.6f:0} down to {car.SpeedMs * 3.6f:0} km/h, heading unchanged");
         }
 
-        await Start(-12, 40);
-        car.Gas = 1;
-        SlideCar parked = demo.GetChildren().OfType<SlideCar>().First(c => c != car);
-        Vector3 where = parked.Position;
-        await Ticks(240);
-        Expect(parked.Position.DistanceTo(where) > 0.5f, $"pushes a parked car {parked.Position.DistanceTo(where):0.0} m");
+        SlideCar other = demo.GetChildren().OfType<SlideCar>().First(c => c != car);
+        async Task<float> Hit(string what, float x, float z, float degrees, float speed, float otherSpeed, int ticks = 180, float limit = 1)
+        {
+            other.Place(new Transform3D(Basis.Identity, new Vector3(-12, 0, 0)));
+            await Start(-12 + x, z, degrees);
+            car.Gas = other.Gas = 0;
+            car.Model.Speed = speed / 3.6f;
+            other.Model.Speed = otherSpeed / 3.6f;
+            float heading = car.Model.Heading, otherHeading = other.Model.Heading, deepest = 0;
+            int touching = 0;
+            await Ticks(ticks, _ =>
+            {
+                if (car.Contact is not Vector3 push) return;
+                touching++;
+                deepest = Math.Max(deepest, push.Length());
+            });
+            GD.Print($"     {what}: touched {touching} ticks, {deepest:0.00} m deep, {speed:0} to {car.SpeedMs * 3.6f:0} km/h,"
+                + $" other car {otherSpeed:0} to {other.SpeedMs * 3.6f:0} km/h and now {other.Position - new Vector3(-12, 0, 0)}");
+            Expect(touching > 0 && car.Model.Heading == heading && other.Model.Heading == otherHeading,
+                $"{what}: hits, and neither car turns");
+            Expect(deepest < limit && Math.Abs(other.Position.Y) < 0.05f, $"{what}: the cars never sink far into each other");
+            return other.Position.X + 12;
+        }
+        await Hit("rear end", 0, 8, 0, 120, 60, 60);
+        Expect(car.Position.Z > other.Position.Z, "the car behind stays behind");
+        await Hit("parked car", 0.3f, 20, 0, 60, 0);
+        Expect(other.Position.Z < -0.5f, $"pushes a parked car {-other.Position.Z:0.0} m");
+        await Hit("head on", 0.2f, -25, 180, 120, 120, limit: 2.5f);
+        Expect(car.Position.X + 12 > 1 && other.Position.X + 12 < -1, "a fast head-on hit throws both cars sideways");
+        float moved = await Hit("side swipe", -3, 0, 8, 100, 100);
+        Expect(moved > 0.2f, $"a side swipe moves the other car {moved:0.0} m sideways");
     }
 }
