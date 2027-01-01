@@ -61,6 +61,9 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# A condensed grotesque for numbers and small print, a wide face for the main sponsors, a racing italic for the maker and the tyres.
+SPEC["fonts"] = {"text": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", "number": "barlowcondensed/BarlowCondensed-ExtraBold.ttf",
+                 "sponsor": "kronaone/KronaOne-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}
 RED, NAVY, WHITE, INK, GOLD, SKY = (206, 38, 32), (18, 32, 84), (240, 239, 234), (24, 26, 30), (244, 178, 36), (64, 140, 205)
 SWATCHES = {"accent": RED, "accent2": NAVY}
 
@@ -94,30 +97,30 @@ def livery(p):
     for s in (1, -1):
         p.lens("rear", [(s*x, y) for x, y in TAIL], "tail", 4)
         p.poly("rear", [(s*.62, .685), (s*.755, .685), (s*.75, .745), (s*.62, .745)], (238, 144, 40))
-        p.badge("front", (s*.60, .32), .07, "HALDEN", WHITE, NAVY)
-        p.badge("rear", (s*.60, .41), .075, "NORDGRIP", INK, GOLD)
+        p.badge("front", (s*.60, .32), .058, "HALDEN", WHITE, NAVY, font="sponsor", bold=.06)
+        p.badge("rear", (s*.60, .41), .075, "NORDGRIP", INK, GOLD, font="brand")
 
 
 def stickers(p):
     """Lettering goes on last, over the window trim."""
     for s in ("left", "right"):
         p.poly(s, [(.02, .40), (.44, .40), (.44, .84), (.02, .84)], WHITE)
-        p.poly(s, [(.02, .745), (.44, .745), (.44, .84), (.02, .84)], RED); p.text(s, (.23, .792), .055, "RALLYTIME", WHITE)
-        p.poly(s, [(.02, .40), (.44, .40), (.44, .46), (.02, .46)], GOLD); p.text(s, (.23, .43), .035, "HALDEN OILS", INK)
-        p.text(s, (.23, .60), .22, "27", INK)
+        p.poly(s, [(.02, .745), (.44, .745), (.44, .84), (.02, .84)], RED); p.text(s, (.23, .792), .055, "RALLYTIME", WHITE, font="sponsor", bold=.08, width=.38)
+        p.poly(s, [(.02, .40), (.44, .40), (.44, .46), (.02, .46)], GOLD); p.text(s, (.23, .43), .04, "HALDEN OILS", INK, width=.38)
+        p.text(s, (.23, .60), .22, "27", INK, font="number")
     p.disc("side", (-.58, .63), .20, WHITE); p.disc("side", (-.58, .63), .183, RED); p.disc("side", (-.58, .63), .14, WHITE)
-    p.text("side", (-.58, .63), .13, "K", NAVY, slant=.2)
-    p.text("side", (-.50, .315), .07, "KESTREL", WHITE, slant=.2)
-    p.text("side", (-1.60, .80), .085, "RS", GOLD, slant=.2)
-    p.badge("side", (1.02, .775), .062, "NORTHPASS", WHITE, NAVY); p.badge("side", (1.72, .69), .055, "HALDEN", WHITE, RED)
-    p.badge("side", (1.80, .32), .085, "NORDGRIP", INK, GOLD); p.badge("side", (-1.80, .38), .085, "NORDGRIP", INK, GOLD)
-    p.text("side", (.585, .60), .04, "ORRIN", NAVY); p.text("side", (.575, .53), .035, "TAVO", RED); p.text("side", (.56, .465), .035, "VELMA", NAVY)
-    p.badge("side", (.48, .215), .05, "ORRIN BRAKES", WHITE, INK)
+    p.text("side", (-.58, .63), .13, "K", NAVY, font="brand")
+    p.text("side", (-.50, .315), .07, "KESTREL", WHITE, font="brand")
+    p.text("side", (-1.60, .80), .085, "RS", GOLD, font="brand")
+    p.badge("side", (1.02, .775), .062, "NORTHPASS", WHITE, NAVY, font="sponsor", bold=.06); p.badge("side", (1.72, .69), .055, "HALDEN", WHITE, RED, font="sponsor", bold=.06)
+    p.badge("side", (1.80, .32), .085, "NORDGRIP", INK, GOLD, font="brand"); p.badge("side", (-1.80, .38), .085, "NORDGRIP", INK, GOLD, font="brand")
+    p.text("side", (.585, .60), .05, "ORRIN", NAVY); p.text("side", (.575, .53), .045, "TAVO", RED); p.text("side", (.56, .465), .045, "VELMA", NAVY)
+    p.badge("side", (.48, .215), .055, "ORRIN BRAKES", WHITE, INK)
     p.text("side", (-.62, 1.10), .05, "L. MARSH", WHITE); p.text("side", (-.62, 1.03), .05, "A. OKORO", WHITE)
-    p.poly("top", [(.17, -.7), (.34, -.7), (.34, .7), (.17, .7)], NAVY); p.text("top", (.262, 0), .085, "KESTREL", WHITE, angle=90, slant=.2)
-    p.text("top", (1.62, 0), .085, "HALDEN", RED, angle=90, slant=.2)
-    p.text("top", (-1.02, 0), .26, "27", WHITE, angle=-90)
-    p.disc("front", (0, .60), .052, RED, WHITE); p.text("front", (0, .60), .05, "K", WHITE)
-    p.text("rear", (0, .82), .085, "KESTREL", WHITE, slant=.2); p.badge("rear", (.24, .72), .05, "HALDEN", WHITE, RED)
-    p.badge("rear", (0, .41), .10, "RT 027", INK, GOLD, border=INK)
-    p.wheel(spokes=12, color=(236, 236, 232))
+    p.poly("top", [(.17, -.7), (.34, -.7), (.34, .7), (.17, .7)], NAVY); p.text("top", (.262, 0), .085, "KESTREL", WHITE, angle=90, font="brand")
+    p.text("top", (1.62, 0), .07, "HALDEN", RED, angle=90, font="sponsor", bold=.06, width=1.1)
+    p.text("top", (-1.02, 0), .26, "27", WHITE, angle=-90, font="number")
+    p.disc("front", (0, .60), .052, RED, WHITE); p.text("front", (0, .60), .05, "K", WHITE, font="brand")
+    p.text("rear", (0, .82), .085, "KESTREL", WHITE, font="brand"); p.badge("rear", (.24, .72), .05, "HALDEN", WHITE, RED, font="sponsor", bold=.06)
+    p.badge("rear", (0, .41), .10, "RT 027", INK, GOLD, border=INK, font="number")
+    p.wheel(spokes=12, color=(236, 236, 232), font="brand")

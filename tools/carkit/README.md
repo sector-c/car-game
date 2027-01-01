@@ -12,11 +12,25 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |
+| `fonts/` | Open-source faces for livery lettering, each with its licence |
 | `measure.py` | Prints the measurements of the eight original cars from your own `srally2.zip` |
 
 ## What keeps a car from looking soft
 
 `crease` on a feature line, `bumper` and `arch_lip` in the spec give crisp edges. `Mesh.patch` lays shaped lamps on the skin. `Painter.lens`, `badge`, `grille` and the automatic window trim carry the small detail. An optional `stickers(p)` in the car file paints after the trim.
+
+## Lettering
+
+Every word on a livery is set in a font file that the car names. The default faces people and agents reach for (Inter, Roboto, Open Sans, Montserrat, Poppins, Arial, Helvetica) make a car look generated, so pick faces for the car instead.
+
+- Use open-source fonts whose licence allows use in a game: SIL Open Font License or Apache 2.0. The [google/fonts](https://github.com/google/fonts) repository has both, each family with its licence file.
+- Fit the faces to the car's era and its invented sponsors: a condensed grotesque for race numbers, a wide or extended face for the main sponsor, a stencil, script or slab for a period brand.
+- Use two or three faces per car, and vary them between sponsors so the stickers don't all read as one hand.
+- Keep each font file with its licence text in `fonts/<family>/`, and name the files by role in `SPEC["fonts"]`, for example `{"text": "squadaone/SquadaOne-Regular.ttf", "sponsor": "syncopate/Syncopate-Bold.ttf"}`. `text` is the role used when a call names none.
+- `Painter.text`, `badge` and `wheel` take `font=` as a role or a path. `text` also takes `bold=` to thicken a light face and `width=` to shrink a wide face onto a narrow panel. `badge` takes `fill=`, the share of the sticker's height a capital takes; a script wants about .85.
+- A named file that is missing or won't load stops the build with its path. Lettering drawn with no font falls back to Pillow's built-in face, and `build.py` reports it as a failed check. The built-in face is only for the labels on the preview sheet.
+
+`fonts/README.md` lists the faces in the folder, where they came from and which car uses them.
 
 ## What the GLB holds
 
