@@ -53,6 +53,9 @@ public partial class SlideCar : CharacterBody3D
     /// <summary>How far another car reaches into this one, pointing away from it. Null if none does.</summary>
     public Vector3? Contact { get; internal set; }
 
+    /// <summary>How far a wall held the car back this tick, in meters. 0 when it touches none.</summary>
+    public float WallPush => _wallPush;
+
     private readonly float[] _travel = new float[4];
     private readonly float[] _compression = new float[4];
     private readonly bool[] _grounded = new bool[4];

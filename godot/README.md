@@ -8,6 +8,8 @@ Levels from [tools/levelkit](../tools/levelkit/README.md) load with the [level k
 
 To race three computer rivals, play `demo/race_demo.tscn`. It needs `levels/cedar_pass`, and uses the cars and drivers in `cars/` if they are there. [Racing](addons/racing/README.md) explains the rivals and how to change them.
 
+For a drive against the clock through traffic, alone or with two players on a split screen, play `demo/time_rally_demo.tscn`. It needs the same files. [Time rally](addons/time_rally/README.md) has the rules.
+
 ## Put it in your game
 
 1. Copy `addons/slide_car` into your project and build.
@@ -16,6 +18,7 @@ To race three computer rivals, play `demo/race_demo.tscn`. It needs `levels/ceda
 4. Put your car model under its `Body` node. Adjust the collision box, `WheelOffset` and `WheelRadius` to fit.
 5. Keep the collision shape a `BoxShape3D`. Hits between cars use that box.
 6. Add a `PlayerDriver` node as a child, or set `Steer`, `Gas`, `Brake`, `Handbrake` and `ManualGear` from your own script.
+   For two players on one computer, give each `PlayerDriver` its own `Prefix`, `Keys` and `Pad`.
 7. Mark the ground: on each ground collider, add metadata named `surface` with a name such as `Gravel`, `Dirt`, `Snow`, `Wet` or `Water`. Without it the ground is tarmac. For terrain with mixed surfaces, override `ReadSurface`.
 
 Put the camera behind the `SlideCar` node, not behind `Body`. The node points where the car is travelling, so slides show up by themselves.
