@@ -42,6 +42,8 @@ class Level:
         self._clearance()
         self._profiles()
         self._terrain()
+        self.night = spec.get("time", "day") == "night"
+        self._lamps()
         self._plant()
         self._canopy()
 
@@ -174,6 +176,39 @@ class Level:
         u, v = u - i, v - j
         return (A[j, i]*(1 - u) + A[j, i + 1]*u)*(1 - v) + (A[j + 1, i]*(1 - u) + A[j + 1, i + 1]*u)*v
 
+    # ------------------------------------------------------------ lamps
+    def _lamps(self):
+        """Street lamps, one every `lamps` metres, on the side with the most open roadside or else taking turns."""
+        r, gap = self.route, zones(self.spec.get("lamps", 36 if self.night else 0), self.route.s)
+        self.lamps, s, turn = [], 24.0, 1
+        while s < r.length - 8:
+            k = int(s/STEP)
+            if gap[k] <= 0:
+                s += STEP
+                continue
+            open_ = [q for q in ("left", "right") if self.kind[q][k] in ("rail", "verge") and self.room[q][k] > 1.8]
+            side = open_[0] if len(open_) == 1 else ("left", "right")[turn > 0]
+            turn = -turn
+            sign = -1 if side == "left" else 1
+            off = {"rock": .5, "wall": .5, "bank": .95}.get(self.kind[side][k], 1.25)
+            foot = self._edge[side][k] + r.right[k]*sign*min(off, self.room[side][k])
+            head = foot + np.array([0, 4.3, 0]) - r.right[k]*sign*1.1
+            self.lamps.append((foot, head, r.right[k]*sign, r.forward[k]))
+            s += max(8.0, gap[k])
+        self.heads = np.array([q[1] for q in self.lamps]).reshape(-1, 3)
+
+    def glow(self, P):
+        """Baked night light: faint moonlight, and a warm pool under every lamp."""
+        n = self.spec["_night"]
+        P = np.asarray(P, float)
+        out = np.array(n["moon"])*(1 - .55*self.shade(P))[:, None]
+        if len(self.heads):
+            for a in range(0, len(P), 20000):
+                d = np.sqrt(((P[a:a + 20000, None] - self.heads[None])**2).sum(2))
+                pool = (1.5/(1 + (d/7)**2)**1.4*np.clip((30 - d)/12, 0, 1)).sum(1)
+                out[a:a + 20000] += np.minimum(pool, 1)[:, None]*np.array(n["lamp"])
+        return np.clip(out, 0, 1)
+
     # ------------------------------------------------------------ planting
     def _plant(self):
         """Bands, nearest first: low plants and bushes, modeled trees, crossed cards. The far strips are built with the terrain."""
@@ -274,6 +309,8 @@ class Level:
 
     def tint(self, P, light=(1, 1, 1), dark=(.24, .29, .34), jitter=.06):
         """Vertex colour: sun or bluish shade, with slight blotches so that tiles do not show."""
+        if self.night:
+            return np.sqrt(self.glow(P))             # stored as a square root, or dark tones would show steps
         s = self.shade(P)[:, None]
         j = 1 + jitter*np.sin(P[:, :1]*.37 + P[:, 2:]*.23)*np.sin(P[:, :1]*.11 - P[:, 2:]*.17)
         return (np.array(light)*(1 - s) + np.array(dark)*s)*j

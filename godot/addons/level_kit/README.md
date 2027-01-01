@@ -13,7 +13,10 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 | `CheckpointReached`, `Finished`, `PaceNoteDue` | Signals for the followed car. A call is due `CallSeconds` before its corner, so faster cars hear it from farther away |
 | `PaceNotes` | Every corner's call, grade 1 (slowest) to 6, radius and gap from the one before |
 | `TreeDistance`, `PlantDistance` | Where modeled trees give way to flat ones, and where grass disappears |
+| `IsNight` | True for a level built after dark. Add `CarLights` under the car's `Body` for headlights |
 | `AddLight` | Turn off to use your own sun and sky |
+
+At night the level's light is baked and glows by itself, so it needs no light in the scene. Three real lights follow the lamps nearest the car and light only the car, and headlights fall on everything. The night level is on render layer 11.
 
 The ground colliders carry the `surface` metadata that `slide_car` reads. Turn on MSAA for smooth leaf edges. When you export the game, add `*.json` to the files to include, or the level data stays behind.
 

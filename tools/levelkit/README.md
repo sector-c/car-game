@@ -5,6 +5,7 @@ Builds original levels the way the Hakone course we studied was built: one road,
     pip install numpy pillow
     python3 build.py levels/cedar_pass.py /tmp/out --check            # map and checks, about 3 seconds
     python3 build.py levels/cedar_pass.py ../../godot/levels          # the whole level, about 15 seconds
+    python3 build.py levels/cedar_pass.py ../../godot/levels --night  # the same level after dark, as cedar_pass_night
 
 Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_demo.tscn`. `godot/levels/` is not committed, because the spec rebuilds it exactly.
 
@@ -33,6 +34,9 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | `mix` | Share of each tree: `conifer`, and any other name for a broadleaf tree with its own leaf colours |
 | `plants` | Amount of grass and low bushes, 1 is normal |
 | `sun` | Height and compass bearing in degrees |
+| `time` | `day` or `night`. Night takes away the sun and leaf shadows, darkens the fog, adds stars and a moon where `sun` points, and lights the lamps |
+| `lamps` | Metres between street lamps, or a list such as `[(0, 36), (700, 0)]` to leave a stretch dark. 36 at night and none by day unless set |
+| `night` | Overrides for the night look: `sky`, `haze`, `cloud`, `clouds`, `fog`, and the baked `moon` and `lamp` light |
 | `checkpoints` | Distances. Start, checkpoints and finish get a gantry |
 | `props` | `dict(scene="res://...", at=, offset=, turn=, scale=)` for your own models. `offset` is metres right of the centre |
 | `palette` | All colours, plus `clouds`, `fog`, `sunlight` and `shadow` (strength of the leaf shadows) |
