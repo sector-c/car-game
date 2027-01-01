@@ -19,7 +19,7 @@ public partial class LevelDemo : Node3D
     private Level _level = null!;
     private SlideCar _car = null!;
     private CarVisual? _visual;
-    private Camera3D _camera = null!;
+    private CarCamera _camera = null!;
     private Label _label = null!;
     private bool _auto, _check;
     private string? _shots;
@@ -65,7 +65,7 @@ public partial class LevelDemo : Node3D
             (_call, _callAge) = ($"Lap {lap}, {seconds:0.0} s", 0);
             GD.Print($"     lap {lap} in {seconds:0.0} s");
         };
-        _camera = new Camera3D { Fov = 65, Far = 7000 };
+        _camera = new CarCamera { Car = _car, Fov = 65, Far = 7000, Following = _shots == null };
         AddChild(_camera);
         _camera.MakeCurrent();
         GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
@@ -137,9 +137,6 @@ public partial class LevelDemo : Node3D
     public override void _Process(double delta)
     {
         if (_level.Length == 0 || _shots != null) return;
-        Vector3 at = _car.GlobalPosition;
-        _camera.GlobalPosition = at + _car.GlobalBasis * new Vector3(0, 2.4f, 6.2f);
-        _camera.LookAt(at + Vector3.Up * 1.1f);
         _label.Text = $"{_car.SpeedMs * 3.6f:0} km/h   {(_level.IsCircuit ? $"lap {Math.Min(_level.Lap, _level.Laps)} of {_level.Laps}   " : "")}{_level.Progress:0} of {_level.Length:0} m   {_time:0.0} s\n{(_callAge < 2.5 ? _call : "")}";
         if (Input.IsPhysicalKeyPressed(Key.R) && !_auto)
         {

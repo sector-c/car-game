@@ -4,7 +4,7 @@ using Godot;
 public partial class Demo : Node3D
 {
     public SlideCar Car { get; private set; } = null!;
-    private Camera3D _camera = null!;
+    private CarCamera _camera = null!;
     private Label _label = null!;
 
     public override void _Ready()
@@ -51,9 +51,10 @@ public partial class Demo : Node3D
         Car = scene.Instantiate<SlideCar>();
         Dress(Car, "2f5fb3");
         Car.AddChild(new PlayerDriver { Name = "Player" });
+        Car.AddChild(new CarSound());
         AddChild(Car);
 
-        _camera = new Camera3D { Fov = 65, Far = 2000 };
+        _camera = new CarCamera { Car = Car, Far = 2000 };
         AddChild(_camera);
         _camera.MakeCurrent();
         var layer = new CanvasLayer();
@@ -67,10 +68,6 @@ public partial class Demo : Node3D
 
     public override void _Process(double delta)
     {
-        // The car node points along the travel direction, so the camera shows the slide by itself.
-        Vector3 target = Car.GlobalPosition;
-        _camera.GlobalPosition = target + Car.GlobalBasis * new Vector3(0, 2.6f, 6.5f);
-        _camera.LookAt(target + Vector3.Up * 1.1f);
         _label.Text = $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
             + "W/S gas and brake, A/D steer, Space handbrake, R restart, 1/2/3 all, rear or front-wheel drive";

@@ -1,7 +1,7 @@
 """Cedar Pass: a climb through cedars on old tarmac, a gravel crest along the ridge, and a hairpin descent."""
 SPEC = dict(
     name="cedar_pass", title="Cedar Pass", seed=7,
-    width=[(0, 8.0), (760, 7.2), (1180, 7.6)],
+    width=[(0, 12.5), (760, 11.5), (1180, 12.0)],       # about what the mountain course of Sega Rally 2 has
     line=[
         ("straight", 90), ("right", 75, 38), ("straight", 50), ("left", 48, 72), ("straight", 34), ("right", 34, 96),
         ("straight", 70), ("left", 90, 46), ("left", 36, 50), ("straight", 46), ("right", 55, 84), ("straight", 110),

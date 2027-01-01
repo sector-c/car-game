@@ -16,10 +16,11 @@ public partial class RaceHud : CanvasLayer
     public Race? Race { get; set; }
     public string Title { get; set; } = "";
     public Difficulty Difficulty { get; set; } = Difficulty.Medium;
+    public RivalStyle Style { get; set; } = RivalStyle.Racing;
 
     private readonly Control _driving = new(), _menu = new(), _results = new();
     private readonly List<(Label Name, Label Gap)> _rows = new();
-    private readonly Label[] _choices = new Label[3];
+    private readonly Label[] _choices = new Label[3], _styles = new Label[2];
     private FontVariation _font = null!;
     private Label _place = null!, _of = null!, _time = null!, _speed = null!, _middle = null!, _call = null!, _title = null!;
     private GridContainer _table = null!;
@@ -48,11 +49,14 @@ public partial class RaceHud : CanvasLayer
 
         VBoxContainer card = Card(_menu, Control.LayoutPreset.BottomWide, 26);
         _title = Row(card, 62, Ink);
-        var choices = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        choices.AddThemeConstantOverride("separation", 54);
-        card.AddChild(choices);
-        for (int i = 0; i < 3; i++) _choices[i] = Row(choices, 46, Quiet);
-        Row(card, 25, Quiet).Text = "Left and right to choose, Enter or A to start\nW S gas and brake   A D steer   Space handbrake   R back on the road   Esc start over";
+        foreach (Label[] labels in new[] { _styles, _choices })
+        {
+            var choices = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            choices.AddThemeConstantOverride("separation", 54);
+            card.AddChild(choices);
+            for (int i = 0; i < labels.Length; i++) labels[i] = Row(choices, 46, Quiet);
+        }
+        Row(card, 25, Quiet).Text = "Up and down for the kind of rivals, left and right for how fast, Enter or A to start\nW S gas and brake   A D steer   Space handbrake   R back on the road\nC driver's seat   M sound   Esc start over";
 
         VBoxContainer board = Card(_results, Control.LayoutPreset.Center, 30);
         _verdict = Row(board, 74, Accent);
@@ -78,14 +82,16 @@ public partial class RaceHud : CanvasLayer
         _driving.Visible = !_menu.Visible && !finished;
         _results.Visible = finished;
         _title.Text = Title;
-        for (int i = 0; i < 3; i++)
-        {
-            bool on = (int)Difficulty == i;
-            _choices[i].Text = on ? $"[ {(Difficulty)i} ]" : $"{(Difficulty)i}";
-            _choices[i].AddThemeColorOverride("font_color", on ? Accent : Quiet);
-        }
+        for (int i = 0; i < 3; i++) Choice(_choices[i], $"{(Difficulty)i}", (int)Difficulty == i);
+        for (int i = 0; i < 2; i++) Choice(_styles[i], $"{(RivalStyle)i} rivals", (int)Style == i);
         if (_driving.Visible) Driving(you);
         if (finished) Results(you);
+    }
+
+    private static void Choice(Label label, string text, bool on)
+    {
+        label.Text = on ? $"[ {text} ]" : text;
+        label.AddThemeColorOverride("font_color", on ? Accent : Quiet);
     }
 
     private void Driving(Entrant you)

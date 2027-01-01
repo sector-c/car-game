@@ -31,6 +31,7 @@ export class View {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(65, 1, .2, 3000);
     this.crowds = [];
+    this.hidden = null;
     this.cars = new Map();
     this.quality = Math.min(devicePixelRatio || 1, 2);
     this.resize();
@@ -141,8 +142,15 @@ export class View {
 
   /** t is how far the picture is between the last two ticks, 0 to 1. */
   draw(t, delta, focus) {
-    const eye = this.camera.position;
+    this.aim(this.camera, t, delta, focus);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Gets everything ready to be seen by one camera. With several, only the first gets a delta. */
+  aim(camera, t, delta, focus) {
+    const eye = camera.position;
     for (const v of this.cars.values()) v.update(t, delta, eye);
+    if (this.hidden) this.cars.get(this.hidden).root.visible = false;        // the camera sits in it
     for (const c of this.crowds) {
       const far = c.middle.distanceTo(eye), on = far >= c.begin && far < c.end;
       for (const m of c.meshes) m.visible = on;
@@ -150,7 +158,6 @@ export class View {
     this.dome.position.copy(eye);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).add(this.toSun);
-    this.renderer.render(this.scene, this.camera);
   }
 }
 
@@ -182,11 +189,13 @@ class CarView {
       const hub = car.getObjectByName(name);
       return { hub, rest: hub.position.clone(), wheels: hub.children.map(w => ({ w, was: w.quaternion.clone() })), angle: 0 };
     });
-    if (entrant.name !== 'You') this.root.add(this.tag = nameTag(entrant.name, entrant.color));
+    if (entrant.name !== 'You' && !entrant.plain) this.root.add(this.tag = nameTag(entrant.name, entrant.color));
   }
 
   update(t, delta, eye) {
     const { car } = this.entrant;
+    this.root.visible = !this.entrant.parked;         // off the road until it is needed
+    if (!this.root.visible) return;
     this.root.position.lerpVectors(car.before, car.at, t);
     this.root.quaternion.slerpQuaternions(car.turnedBefore, car.turned, t);
     const far = this.root.position.distanceTo(eye), level = SHOW.filter(d => far >= d).length;

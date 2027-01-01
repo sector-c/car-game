@@ -44,14 +44,33 @@ public partial class SlideCar : CharacterBody3D
     public int Gear => Model.Gear;
     /// <summary>In radians. Positive in a right-hand slide.</summary>
     public float SlideAngle => HandlingModel.ToRadians(Model.VisibleSlide);
+    /// <summary>Which way the body points, in radians and positive to the right. 0 is towards -Z.</summary>
+    public float BodyYaw => HandlingModel.ToRadians(Model.Heading + Model.VisibleSlide);
+    /// <summary>In radians. Positive with the nose up.</summary>
+    public float BodyPitch => _pitch;
     /// <summary>In radians. Positive to the right.</summary>
     public float SteerAngle => Steer * Mathf.DegToRad(VisibleSteerDegrees);
     public bool IsBraking => Brake > 0.2f;
     public bool IsHandbrakeOn => Handbrake;
     public bool IsAirborne { get; private set; }
 
+    /// <summary>
+    /// Set this every tick to move the car without the handling model, as if on rails: the direction of travel and the
+    /// direction the body points, in radians and positive to the right, and the speed in m/s. Springs, walls and hits still work.
+    /// </summary>
+    public (float Heading, float Body, float Speed)? Rails { get; set; }
+
     /// <summary>How far another car reaches into this one, pointing away from it. Null if none does.</summary>
     public Vector3? Contact { get; internal set; }
+    /// <summary>The car that Contact is about.</summary>
+    public SlideCar? ContactWith { get; internal set; }
+    /// <summary>Whether that car pushes this one. A car that yields does not.</summary>
+    public bool IsPushed { get; internal set; }
+    /// <summary>Takes the whole push when it touches a car. The other one is not moved or slowed.</summary>
+    public bool Yields { get; set; }
+
+    /// <summary>How far a wall held the car back this tick, in meters. 0 when it touches none.</summary>
+    public float WallPush => _wallPush;
 
     private readonly float[] _travel = new float[4];
     private readonly float[] _compression = new float[4];
@@ -123,7 +142,8 @@ public partial class SlideCar : CharacterBody3D
         };
         _rise = _pitch = _roll = _pitchRate = _rollRate = _wallPush = 0;
         _shove = Vector3.Zero;
-        Contact = null;
+        Rails = null;
+        (Contact, ContactWith) = (null, null);
         IsAirborne = false;
         Array.Fill(_travel, RestTravel);
         GlobalPosition = where.Origin;
@@ -149,9 +169,10 @@ public partial class SlideCar : CharacterBody3D
     {
         CarContact.Update();
         _shove *= Tuning.HitFade;
-        if (Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
+        if (IsPushed && Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
         UpdateBody();
-        Model.Step(new HandlingInput
+        if (Rails is { } rails) Model.Follow(rails.Heading, rails.Body, rails.Speed);
+        else Model.Step(new HandlingInput
         {
             Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, ManualGear = ManualGear,
             FrontLeft = _surface[0], FrontRight = _surface[1],
@@ -249,8 +270,9 @@ public partial class SlideCar : CharacterBody3D
         GlobalPosition += Vector3.Up * _rise;
     }
 
-    private Transform3D BodyTransform() => new(
-        Basis.FromEuler(new Vector3(_pitch, -HandlingModel.ToRadians(Model.Heading + Model.VisibleSlide), -_roll)),
+    /// <summary>Where the body is and how it leans.</summary>
+    public Transform3D BodyTransform() => new(
+        Basis.FromEuler(new Vector3(_pitch, -BodyYaw, -_roll)),
         GlobalPosition);
 
     /// <summary>Points the node along the travel direction and the body along the slide.</summary>

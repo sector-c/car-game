@@ -28,9 +28,10 @@ button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 #menu { left: 0; right: 0; bottom: 0; padding: 22px 20px max(20px, env(safe-area-inset-bottom)); background: #0d1116d0; display: grid; justify-items: center; gap: 10px; text-align: center; }
 #menu h1, #load h1 { font-size: clamp(38px, 8vmin, 64px); line-height: 1; font-style: oblique 8deg; }
 #menu p { color: var(--quiet); font-size: 17px; }
-#levels { display: flex; gap: 6px; }
-#levels button { font-size: 28px; padding: 4px 20px; border-radius: 6px; color: var(--quiet); }
-#levels [aria-pressed=true] { background: var(--ink); color: var(--night); }
+#levels, #styles { display: flex; gap: 6px; }
+#levels button, #styles button { font-size: 28px; padding: 4px 20px; border-radius: 6px; color: var(--quiet); }
+#styles button { font-size: 24px; }
+#levels [aria-pressed=true], #styles [aria-pressed=true] { background: var(--ink); color: var(--night); }
 #go, #next { background: var(--sun); color: #17130a; font-size: 30px; padding: 6px 54px; border-radius: 6px; }
 #go:hover, #next:hover { background: #ffd970; }
 kbd { font: inherit; display: inline-block; min-width: 1.6em; padding: 1px 6px; margin: 0 2px; border-radius: 4px; background: #ffffff1f; color: var(--ink); text-align: center; }
@@ -65,6 +66,7 @@ kbd { font: inherit; display: inline-block; min-width: 1.6em; padding: 1px 6px; 
 .driving.touch #pad { display: flex; }
 .touch #tools { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 54px); left: auto; right: max(16px, env(safe-area-inset-right)); flex-direction: column; align-items: flex-end; }
 .touch #tools button { font-size: 14px; padding: 0 10px; }
+@media (max-height: 480px) { .touch #tools { flex-direction: row; } }
 .touch #speed { bottom: 160px; }
 @media (max-height: 480px) { .touch #speed { bottom: auto; top: 0; right: 150px; } #order { font-size: 15px; } #menu { padding: 12px; gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { #middle.pop { animation: none; opacity: 1; } }
