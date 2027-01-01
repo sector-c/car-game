@@ -201,7 +201,7 @@ export class Car {
     this.shoveZ *= t.HitFade;
     if (this.contact) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
     if(this.ride) this.advancedSuspension(); else this.suspension();
-    const input = { steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) };
+    const input = { steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, boost: Boolean(this.boost), surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) };
     if (this.dsf) this.dsf.step(this.model,input,this.grounded,this.surface,1/60,this.ride?.load); else this.model.step(input);
     const h = radians(this.model.heading), x = this.at.x, z = this.at.z;
     this.at.x += Math.sin(h) * this.model.speed / 60 + this.shoveX;

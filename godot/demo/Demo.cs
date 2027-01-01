@@ -6,6 +6,7 @@ public partial class Demo : Node3D
     public SlideCar Car { get; private set; } = null!;
     private Camera3D _camera = null!;
     private Label _label = null!;
+    private int _boostSize,_boostRecharge;
     private DriverSfSpec _profile = DriverSfSpec.Muscle;
     [Export] public bool DriverSfDefault { get; set; } = true;
     private bool _driverMode;
@@ -93,6 +94,7 @@ public partial class Demo : Node3D
             + $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
             + $"Assist: {(Car.DriverSfAssist ? "on" : "off")}; gear -1 = reverse\n"
+            + (Car.DriverSfModel is { } dsf ? $"Boost: {dsf.Boost.Points:0}/{dsf.Boost.Capacity:0} {(dsf.Boost.Active ? "ACTIVE" : "")} | hold E or R1; U size, I recharge\n" : "")
             + "W/S gas/brake, A/D steer, Space handbrake, R reset; 1 AWD / 2 RWD / 3 FWD\n"
             + "T cycle V2 / V1 / SR2, F assists, V reverse (stopped); N/B car roster.";
     }
@@ -127,6 +129,8 @@ public partial class Demo : Node3D
             else if (_driverMode) _driverMode=false;
             else { _driverMode=true; _advanced=true; }
         }
+        if (key.PhysicalKeycode == Key.U && _driverMode) { _boostSize=(_boostSize+1)%4; Car.DriverSfModel?.Boost.Configure(_boostSize,_boostRecharge); }
+        if (key.PhysicalKeycode == Key.I && _driverMode) { _boostRecharge=(_boostRecharge+1)%4; Car.DriverSfModel?.Boost.Configure(_boostSize,_boostRecharge); }
         if (key.PhysicalKeycode == Key.F) Car.DriverSfAssist = !Car.DriverSfAssist;
         if (key.PhysicalKeycode == Key.V && _driverMode && Car.SpeedMs < .3f)
             Car.DriverSfReverse = !Car.DriverSfReverse;
@@ -137,6 +141,7 @@ public partial class Demo : Node3D
             Car.WheelRadius = _profile.WheelRadius;
             Car.WheelOffset = new Vector2(_profile.Track*.5f, _profile.Wheelbase*.5f);
             Car.Place(Transform3D.Identity);
+            Car.DriverSfModel?.Boost.Configure(_boostSize,_boostRecharge);
         }
     }
 

@@ -18,6 +18,11 @@ public partial class PlayerDriver : Node
         Add("steer_right", JoyAxis.LeftX, 1, Key.D, Key.Right);
         Add("gas", JoyAxis.TriggerRight, 1, Key.W, Key.Up);
         Add("brake", JoyAxis.TriggerLeft, 1, Key.S, Key.Down);
+        if (!InputMap.HasAction("boost")) {
+            InputMap.AddAction("boost");
+            InputMap.ActionAddEvent("boost", new InputEventKey { PhysicalKeycode = Key.E });
+            InputMap.ActionAddEvent("boost", new InputEventJoypadButton { ButtonIndex = JoyButton.RightShoulder, Device = -1 });
+        }
         if (InputMap.HasAction("handbrake")) return;
         InputMap.AddAction("handbrake");
         InputMap.ActionAddEvent("handbrake", new InputEventKey { PhysicalKeycode = Key.Space });
@@ -33,6 +38,7 @@ public partial class PlayerDriver : Node
         car.Gas = Input.GetActionStrength("gas");
         car.Brake = Input.GetActionStrength("brake");
         car.Handbrake = Input.IsActionPressed("handbrake");
+        car.Boost = Input.IsActionPressed("boost");
     }
 
     private static void Add(string action, JoyAxis axis, float direction, params Key[] keys)

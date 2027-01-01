@@ -1,17 +1,20 @@
 // Independent candidate, translated from godot/addons/slide_car/DriverSfSimulation.cs.
 import {radians,fromRadians} from './car.js';
+import {BoostMeter,BOOST_THRUST,BOOST_SPEED_INCREMENT} from './boost.js';
 const sat=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 const tau=2*Math.PI;
 const remainder=(x,y)=>x-Math.round(x/y)*y;
 const grip=[1,1,.68,.68,.42,.42,.65,.65,1,1,.38,.38,.72,.72];
 export class DriverSf {
   constructor(p){Object.assign(this,{p,assist:true,reverse:false,advanced:false,frontGripBias:.5,balance:.5,steeringTarget:0,wheelAngle:0,yawRate:0,longitudinalG:0,lateralG:0,assistYawNm:0,omega:[0,0,0,0],normalLoad:[0,0,0,0],shift:0,gear:1,rpm:p.IdleRpm});}
+  boost=new BoostMeter();
   get ratio(){return 1/(this.p.RelativeRatioScale*(this.reverse?this.p.ReverseRatio:this.p.RelativeGears[this.gear-1]));}
   curve(rpm){const p=this.p,t=sat((rpm-p.IdleRpm)/(p.Redline-p.IdleRpm),0,1),peak=sat(p.TorquePeakFraction,.05,.95);return t<peak?p.TorqueAtIdle+(1-p.TorqueAtIdle)*t/peak:1+(p.TorqueAtRedline-1)*(t-peak)/(1-peak);}
   step(m,i,contact,surfaces,seconds=1/60,rideLoads=null){
     const p=this.p,slip=radians(m.slide),oldHeading=m.heading;
     let body=radians(m.heading)+slip,speed=Math.max(0,m.speed-i.wallPush*m.car.WallLoss),u=speed*Math.cos(slip),v=-speed*Math.sin(slip);
-    const gas=sat(i.gas,0,1),brake=sat(i.brake,0,1),steering=sat(i.steer,-1,1),steps=Math.max(1,Math.ceil(seconds*720)),dt=seconds/steps;
+    const boost=this.boost.step(Boolean(i.boost),!this.reverse,seconds);
+    const gas=sat(Math.max(i.gas,boost),0,1),brake=sat(i.brake,0,1),steering=sat(i.steer,-1,1),steps=Math.max(1,Math.ceil(seconds*720)),dt=seconds/steps;
     for(let k=0;k<steps;k++){
       const gravity=17;
       let target=p.Lock*Math.PI/180*steering/(1+.0025*speed*speed);
@@ -42,8 +45,10 @@ export class DriverSf {
         if(g!==this.gear){this.gear=g;this.shift=p.ShiftTime;}
       }
       const launch=p.IdleRpm+gas*(p.Redline*.32-p.IdleRpm);this.rpm=sat(Math.max(launch,coupledRpm),p.IdleRpm,p.Redline);
-      const governor=1-sat((speed/p.SpeedLimit-.9)/.1,0,1);
-      let torque=gas*this.curve(this.rpm)*p.EngineStrength*25*p.WheelRadius/4;
+      const speedLimit=p.SpeedLimit+BOOST_SPEED_INCREMENT*boost;
+      const governor=1-sat((speed/speedLimit-.9)/.1,0,1);
+      // Native thrust interpretation remains unverified: independent torque-based candidate.
+      let torque=gas*this.curve(this.rpm)*p.EngineStrength*25*p.WheelRadius/4*(1+(BOOST_THRUST-1)*boost);
       torque*=p.TorqueScale*governor*governor*(1-sat((coupledRpm/p.Redline-1)/.12,0,1));if(this.shift>0)torque=0;
       torque*=this.ratio*(this.reverse?-1:1);
       let fx=-25*p.RollingCoefficient*.25*u-25*p.DragCoefficient*u*Math.abs(u),fy=-15*v,moment=0;

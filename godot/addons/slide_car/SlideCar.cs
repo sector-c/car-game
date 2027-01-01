@@ -35,6 +35,7 @@ public partial class SlideCar : CharacterBody3D
     public float Gas { get; set; }
     public float Brake { get; set; }
     public bool Handbrake { get; set; }
+    public bool Boost { get; set; }
     /// <summary>0 for automatic, otherwise 1 to 4.</summary>
     public int ManualGear { get; set; }
 
@@ -169,7 +170,7 @@ public partial class SlideCar : CharacterBody3D
         if (DriverSfRideModel != null) UpdateAdvancedBody((float)delta); else UpdateBody();
         var input = new HandlingInput
         {
-            Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, ManualGear = ManualGear,
+            Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, Boost = Boost, ManualGear = ManualGear,
             FrontLeft = _surface[0], FrontRight = _surface[1],
             RearLeft = _surface[2], RearRight = _surface[3],
             Airborne = IsAirborne, WallPush = _wallPush,

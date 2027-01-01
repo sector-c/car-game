@@ -2,7 +2,7 @@ using System;
 
 public enum Surface { Tarmac,Tarmac2,Gravel,Gravel2,Water,Water2,Dirt,Dirt2,Tunnel,Tunnel2,Snow,Snow2,Wet,Wet2 }
 public class CarTuning { public float WallLoss=1.5f; }
-public struct HandlingInput { public float Gas,Brake,Steer,WallPush; public bool Handbrake; public int ManualGear; }
+public struct HandlingInput { public float Gas,Brake,Steer,WallPush; public bool Handbrake,Boost; public int ManualGear; }
 public class HandlingModel {
     public CarTuning Car = new();
     public float Speed,Slide,VisibleSlide,Heading,Turn,Steer,Power,Rpm;
@@ -22,6 +22,23 @@ public static class Program {
         }
     }
     static void Main(string[] args){
+        for(int size=0;size<4;size++){
+            var b=new DriverSfBoost();b.Configure(size,0);
+            float duration=0;
+            do {b.Step(true,true,1f/60);if(b.Active)duration+=1f/60;}while(b.Active);
+            Require(Math.Abs(duration-b.Capacity/new float[]{60,38,32,28}[size])<.05,"source boost duration");
+            for(int n=0;n<1200;n++)b.Step(true,true,1f/60);
+            Require(!b.Active&&Math.Abs(b.Points-b.Capacity)<.01,"held button does not automatically boost after depletion");
+            b.Step(false,true,1f/60);b.Step(true,true,1f/60);
+            Require(b.Active,"released button can rearm");
+        }
+        var bs=new DriverSfSimulation(DriverSfSpec.Muscle);var bm=new HandlingModel();
+        var ns=new DriverSfSimulation(DriverSfSpec.Muscle);var nm=new HandlingModel();
+        Run(bs,bm,new HandlingInput{Gas=1},180);Run(ns,nm,new HandlingInput{Gas=1},180);
+        Run(bs,bm,new HandlingInput{Gas=1,Boost=true},60);Run(ns,nm,new HandlingInput{Gas=1},60);
+        Require(bm.Speed>nm.Speed,"boost accelerates");
+        Require(ns.Boost.Points==100,"normal driving cannot spend boost");
+        Console.WriteLine($"Boost candidate: {bm.Speed*3.6f:F2} versus {nm.Speed*3.6f:F2} km/h");
         foreach(var p in new[]{DriverSfSpec.Muscle,DriverSfSpec.Compact,DriverSfSpec.Sports}){
             var s=new DriverSfSimulation(p);var m=new HandlingModel();
             Run(s,m,new HandlingInput(),120);

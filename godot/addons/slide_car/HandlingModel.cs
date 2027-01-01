@@ -7,7 +7,7 @@ public struct HandlingInput
     public float Steer;
     public float Gas;
     public float Brake;
-    public bool Handbrake;
+    public bool Handbrake, Boost;
     /// <summary>0 for automatic, otherwise 1 to 4.</summary>
     public int ManualGear;
     /// <summary>Front and rear surface numbers on the left side, then on the right side.</summary>

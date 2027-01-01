@@ -93,12 +93,50 @@ public sealed class DriverSfSpec
         HandbrakeExtra=0,RearDamperScale=1,ReboundScale=3,MinimumRideCompression=.05f };
 }
 
+// Single-player ability values measured from the owner's PS3 Lua data.
+// Force integration below is an independent interpretation of the native settings.
+public sealed class DriverSfBoost
+{
+    private static readonly float[] Capacities={100,120,140,160};
+    private static readonly float[] Drain={60,38,32,28};
+    private static readonly float[] Multipliers={1,1.2f,1.4f,1.6f};
+    public const float StartPoints=10,StopPoints=1,RearmSeconds=.5f,Thrust=1.5f,SpeedIncrement=2.5f,RampSeconds=.05f;
+    public int Size { get; private set; }
+    public int Recharge { get; private set; }
+    public float Capacity=>Capacities[Size];
+    public float Points { get; private set; }=100;
+    public bool Active { get; private set; }
+    public float Pressure { get; private set; }
+    private bool _releaseRequired;
+    private float _cooldown;
+    public void Configure(int size,int recharge)
+    {
+        Size=Math.Clamp(size,0,3);Recharge=Math.Clamp(recharge,0,3);Points=Capacity;
+        Active=false;Pressure=0;_releaseRequired=false;_cooldown=0;
+    }
+    public float ChargeRate=>(Points<15?7:Points<100?9:11)*Multipliers[Recharge];
+    public float Step(bool held,bool eligible,float dt)
+    {
+        if(!held)_releaseRequired=false;
+        if(Active&&(!held||!eligible||Points<StopPoints)){Active=false;_cooldown=RearmSeconds;}
+        _cooldown=Math.Max(0,_cooldown-dt);
+        if(!Active&&held&&eligible&&!_releaseRequired&&_cooldown<=0&&Points>=StartPoints)
+        {Active=true;_releaseRequired=true;}
+        if(Active)Points=Math.Max(0,Points-Drain[Size]*dt);
+        else Points=Math.Min(Capacity,Points+ChargeRate*dt);
+        float target=Active?1:0;
+        Pressure+=MathF.Sign(target-Pressure)*Math.Min(Math.Abs(target-Pressure),dt/RampSeconds);
+        return Pressure;
+    }
+}
+
 public sealed class DriverSfSimulation
 {
     public DriverSfSpec Spec { get; }
     public bool Assist { get; set; } = true;
     public bool Reverse { get; set; }
     public bool Advanced { get; set; }
+    public DriverSfBoost Boost { get; }=new();
     public float SteeringTarget { get; private set; }
     public float FrontGripBias { get; private set; } = .5f;
     private float _balance = .5f;
@@ -138,7 +176,8 @@ public sealed class DriverSfSimulation
         float oldHeading=m.Heading;
         float speed=MathF.Max(0,m.Speed-input.WallPush*m.Car.WallLoss);
         float u=speed*MathF.Cos(slip), v=-speed*MathF.Sin(slip);
-        float gas=Sat(input.Gas,0,1), brake=Sat(input.Brake,0,1);
+        float boost=Boost.Step(input.Boost,!Reverse,seconds);
+        float gas=Sat(Math.Max(input.Gas,boost),0,1), brake=Sat(input.Brake,0,1);
         float steering=Sat(input.Steer,-1,1);
         int steps=Math.Max(1,(int)MathF.Ceiling(seconds*720));
         float dt=seconds/steps;
@@ -193,8 +232,9 @@ public sealed class DriverSfSimulation
             // Game-unit reference conversion based on PC research; this is not the native clutch solver.
             float launch=p.IdleRpm+gas*(p.Redline*.32f-p.IdleRpm);
             _rpm=Sat(MathF.Max(launch,coupledRpm),p.IdleRpm,p.Redline);
-            float governor=1-Sat((speed/p.SpeedLimit-.9f)/.1f,0,1);
-            float torque= gas*EngineCurve(_rpm)*p.EngineStrength*25*p.WheelRadius/4;
+            float speedLimit=p.SpeedLimit+DriverSfBoost.SpeedIncrement*boost;
+            float governor=1-Sat((speed/speedLimit-.9f)/.1f,0,1);
+            float torque=gas*EngineCurve(_rpm)*p.EngineStrength*25*p.WheelRadius/4*(1+(DriverSfBoost.Thrust-1)*boost);
             // Scale the game-unit approximation to a useful independent torque range.
             // Smooth limiter avoids hammering between full power and zero.
             torque*= p.TorqueScale*governor*governor*(1-Sat((coupledRpm/p.Redline-1)/.12f,0,1));
