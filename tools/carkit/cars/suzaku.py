@@ -63,6 +63,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# A pearl finish for the late, rounded coupe.
+SPEC["paint"] = "pearl"
 # A wide slab for the maker, a racing italic for numbers, a squared face for small print and a wide one for the main sponsor.
 SPEC["fonts"] = {"text": "squadaone/SquadaOne-Regular.ttf", "number": "racingsansone/RacingSansOne-Regular.ttf", "maker": "heptaslab/HeptaSlab-ExtraBold.ttf",
                  "sponsor": "kronaone/KronaOne-Regular.ttf", "script": "yellowtail/Yellowtail-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}

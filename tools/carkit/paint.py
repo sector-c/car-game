@@ -12,6 +12,11 @@ Painter(plain=...) paints the same car with no livery graphics, for traffic and 
 one body color, lettering and badges are skipped, and a shape in a light or bright color is left off. Shapes in near-black
 (vents, bumpers, surrounds), lines, lamps, lenses, grilles and the window trim stay. poly() and disc() take detail=True for
 a colored shape that belongs to the car rather than the livery, such as an indicator.
+
+Next to the colors the painter draws a finish map: which layer of the car's paint table each pixel reads (see paintlut.py).
+fill() and colored shapes are "paint", lettering and badges "vinyl", near-black shapes, trim and grilles "rubber", lenses
+"metal". fill, poly, line, disc, text and badge take finish= to choose another, such as finish="metal" for a chrome strip.
+While stickers(p) runs, colored shapes default to "vinyl". finish(..., layers=True) stores the map in the livery's alpha.
 """
 import math
 import os
@@ -23,6 +28,15 @@ SWATCH = {"black": (12, 12, 13), "trim": (34, 35, 38), "suit": (190, 60, 40), "h
           "glass": (22, 30, 36), "head": (236, 240, 244), "brake": (190, 24, 20), "indicator": (240, 140, 30),
           "accent": (230, 60, 40), "accent2": (30, 60, 150), "metal": (150, 152, 156), "cabin": (74, 77, 82)}
 SUPER = 3
+LAYERS = ("paint", "vinyl", "rubber", "metal")
+SWATCH_FINISH = {"black": "rubber", "trim": "rubber", "tyre": "rubber", "glass": "rubber", "cabin": "rubber", "metal": "metal"}
+
+
+def layer_value(finish):
+    """The alpha that stands for a finish in the livery: 255 for paint, then 191, 127 and 63."""
+    if finish not in LAYERS:
+        raise ValueError(f"finish {finish!r}: use one of {', '.join(LAYERS)}")
+    return 255 - 64*LAYERS.index(finish)
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 
 
@@ -40,6 +54,9 @@ class Painter:
         self.a, n = atlas, atlas.size*SUPER
         self.im = Image.new("RGB", (n, n), base)
         self.d = ImageDraw.Draw(self.im)
+        self.fin = Image.new("L", (n, n), layer_value("paint"))       # the finish map, one layer per pixel
+        self.fd = ImageDraw.Draw(self.fin)
+        self.surface = "paint"           # what a colored shape is when it names no finish; build.py sets "vinyl" for stickers
         for name, c in {**SWATCH, **(swatches or {})}.items():
             self._swatch(name, c)
         if plain is not None and plain is not True:
@@ -57,7 +74,15 @@ class Painter:
 
     def _swatch(self, name, c):
         x, y, s = self.a.swatch(name)
-        self.d.rectangle([x*SUPER, y*SUPER, (x+s)*SUPER, (y+s)*SUPER], fill=tuple(c))
+        box = [x*SUPER, y*SUPER, (x+s)*SUPER, (y+s)*SUPER]
+        self.d.rectangle(box, fill=tuple(c))
+        self.fd.rectangle(box, fill=layer_value(SWATCH_FINISH.get(name, "paint")))
+
+    def _finish(self, color, finish):
+        """The finish a shape gets: the one it names, rubber for near-black, else paint (vinyl while stickers run)."""
+        if finish is not None:
+            return finish
+        return "rubber" if max(color[:3]) <= 50 else self.surface
 
     def body_color(self, color=None):
         """The one body color of a plain car, fixed by the first call. The accent parts (wings, spoilers) take it too."""
@@ -99,6 +124,7 @@ class Painter:
         """Round lamp faces: ribbed headlamp, spotlight with a cover pattern, tail lamp with a bright centre."""
         for name in ("lens", "spot", "tail"):
             x, y, s = [v*SUPER for v in self.a.lens_rect(name)]
+            self.fd.rectangle([x, y, x + s, y + s], fill=layer_value("metal"))
             c, d = (x + s/2, y + s/2), self.d
             ring = lambda r, col: d.ellipse([c[0]-r*s, c[1]-r*s, c[0]+r*s, c[1]+r*s], fill=col)
             dark = (22, 24, 27)
@@ -124,10 +150,10 @@ class Painter:
         """Black rubber around every window. It sharpens the cabin more than any polygon does."""
         for sheet, pts in openings:
             for s in (("left", "right") if sheet == "right" else (sheet,)):
-                self.poly(s, pts, color, detail=True)
-                self.line(s, pts + pts[:2], color, 2*width)
+                self.poly(s, pts, color, detail=True, finish="rubber")
+                self.line(s, pts + pts[:2], color, 2*width, finish="rubber")
 
-    def badge(self, sheet, centre, height, text, fg, bg, shape="box", border=None, font=None, bold=0.0, fill=.56):
+    def badge(self, sheet, centre, height, text, fg, bg, shape="box", border=None, font=None, bold=0.0, fill=.56, finish="vinyl"):
         """Sponsor sticker: lettering on a box, pill or oval. height is the sticker's own height, fill the share of it
         that a capital takes. A script face wants more, since its lower case is small."""
         if self.plain is not None:
@@ -137,17 +163,18 @@ class Painter:
             font = False
         w = self._width(font, text)*height*fill + height*.7
         for s in self.sheets(sheet):
-            def go(d, t, im):
+            def go(d, t, im, v):
                 x, y = t(centre)
                 k = self.a.density*SUPER
                 box = [x - w*k/2, y - height*k/2, x + w*k/2, y + height*k/2]
                 line = max(1, round(height*k*.07)) if border else 1
+                fill_, edge = (bg, border) if v is None else (v, v if border else None)
                 if shape == "oval":
-                    d.ellipse(box, fill=bg, outline=border, width=line)
+                    d.ellipse(box, fill=fill_, outline=edge, width=line)
                 else:
-                    d.rounded_rectangle(box, height*k*(.5 if shape == "pill" else .1), fill=bg, outline=border, width=line)
-            self._on(s, go)
-        self.text(sheet, centre, height*fill, text, fg, font=font if font is not False else None, bold=bold, _counted=font is False)
+                    d.rounded_rectangle(box, height*k*(.5 if shape == "pill" else .1), fill=fill_, outline=edge, width=line)
+            self._on(s, go, finish)
+        self.text(sheet, centre, height*fill, text, fg, font=font if font is not False else None, bold=bold, _counted=font is False, finish=finish)
 
     def _width(self, font, text):
         """Width of text in units of its cap height."""
@@ -158,54 +185,58 @@ class Painter:
     def lens(self, sheet, pts, kind="head", cells=3):
         """Shaped lamp glass drawn on a flat sheet, to sit under Mesh.patch."""
         colors = {"head": [(206, 214, 222), (176, 186, 196)], "tail": [(186, 22, 20), (150, 14, 14)], "indicator": [(240, 140, 36), (214, 112, 24)]}[kind]
-        self.poly(sheet, pts, colors[0], detail=True)
+        self.poly(sheet, pts, colors[0], detail=True, finish="metal")
         a, b, c, d = [np.array(p, float) for p in pts]
         for k in range(cells):
             u, v = k/cells, (k + .5)/cells
-            self.poly(sheet, [a*(1-u)+b*u, a*(1-v)+b*v, d*(1-v)+c*v, d*(1-u)+c*u], colors[1], detail=True)
+            self.poly(sheet, [a*(1-u)+b*u, a*(1-v)+b*v, d*(1-v)+c*v, d*(1-u)+c*u], colors[1], detail=True, finish="metal")
         self.line(sheet, [a, b, c, d, a], (16, 17, 18), .012)
 
     def sheets(self, sheet):
         return ("left", "right") if sheet == "side" else (sheet,)
 
-    def _on(self, sheet, draw):
-        """Draw on one sheet without spilling onto its neighbours."""
+    def _on(self, sheet, draw, finish="paint"):
+        """Draw on one sheet without spilling onto its neighbours: the colors with v None, then the finish map with v its value."""
         x0, y0, x1, y1 = self.clip[sheet]
-        tile = self.im.crop((x0, y0, x1, y1))
-        d = ImageDraw.Draw(tile)
-        draw(d, lambda p: tuple(v*SUPER - o for v, o in zip(self.a.px(sheet, *p), (x0, y0))), tile)
-        self.im.paste(tile, (x0, y0))
+        t = lambda p: tuple(v*SUPER - o for v, o in zip(self.a.px(sheet, *p), (x0, y0)))
+        for image, v in ((self.im, None), (self.fin, layer_value(finish))):
+            tile = image.crop((x0, y0, x1, y1))
+            draw(ImageDraw.Draw(tile), t, tile, v)
+            image.paste(tile, (x0, y0))
 
-    def fill(self, sheet, color):
+    def fill(self, sheet, color, finish="paint"):
         if self.plain is not None:
             color = self.body_color(color)
         for s in self.sheets(sheet):
-            self._on(s, lambda d, t, im: d.rectangle([0, 0, *im.size], fill=color))
+            self._on(s, lambda d, t, im, v: d.rectangle([0, 0, *im.size], fill=color if v is None else v), finish)
 
-    def poly(self, sheet, pts, color, detail=False):
+    def poly(self, sheet, pts, color, detail=False, finish=None):
         if self._livery(color, detail):
             return
         for s in self.sheets(sheet):
-            self._on(s, lambda d, t, im: d.polygon([t(p) for p in pts], fill=color))
+            self._on(s, lambda d, t, im, v: d.polygon([t(p) for p in pts], fill=color if v is None else v), self._finish(color, finish))
 
-    def line(self, sheet, pts, color=(40, 42, 46), width=.008):
+    def line(self, sheet, pts, color=(40, 42, 46), width=.008, finish=None):
         w = max(1, round(width*self.a.density*SUPER))
         for s in self.sheets(sheet):
-            self._on(s, lambda d, t, im: d.line([t(p) for p in pts], fill=color, width=w, joint="curve"))
+            self._on(s, lambda d, t, im, v: d.line([t(p) for p in pts], fill=color if v is None else v, width=w, joint="curve"),
+                     self._finish(color, finish))
 
-    def disc(self, sheet, c, r, color, ring=None, ring_width=.012, detail=False):
+    def disc(self, sheet, c, r, color, ring=None, ring_width=.012, detail=False, finish=None):
         if self._livery(color, detail):          # on a plain car a colored disc keeps its shape, as a filler cap would
             color = self.body_color()
             if ring is not None and max(ring[:3]) > 50:
                 ring = None
         px = r*self.a.density*SUPER
         for s in self.sheets(sheet):
-            def go(d, t, im):
+            def go(d, t, im, v):
                 x, y = t(c)
-                d.ellipse([x-px, y-px, x+px, y+px], fill=color, outline=ring, width=round(ring_width*self.a.density*SUPER) if ring else 1)
-            self._on(s, go)
+                d.ellipse([x-px, y-px, x+px, y+px], fill=color if v is None else v, outline=(ring if v is None else v) if ring else None,
+                          width=round(ring_width*self.a.density*SUPER) if ring else 1)
+            self._on(s, go, self._finish(color, finish))
 
-    def text(self, sheet, centre, height, text, color, angle=0, slant=0.0, outline=None, font=None, bold=0.0, width=None, _counted=False):
+    def text(self, sheet, centre, height, text, color, angle=0, slant=0.0, outline=None, font=None, bold=0.0, width=None, _counted=False,
+             finish="vinyl"):
         """height is the height of a capital. bold thickens the strokes by that fraction of it.
         width, in metres, shrinks the lettering until it fits: wide faces need it on a narrow panel."""
         if self.plain is not None:
@@ -231,20 +262,20 @@ class Painter:
             m = m.transform(m.size, Image.AFFINE, (1, slant, -slant*m.size[1]/2, 0, 1, 0), Image.BICUBIC)
         m = m.rotate(angle, expand=True, resample=Image.BICUBIC)
         for s in self.sheets(sheet):
-            def go(d, t, im):
+            def go(d, t, im, v):
                 x, y = t(centre)
                 at = (int(x - m.size[0]/2), int(y - m.size[1]/2))
                 if outline:
-                    im.paste(Image.new("RGB", m.size, outline), at, m.filter(ImageFilter.MaxFilter(2*(size//22) + 1)))
-                im.paste(Image.new("RGB", m.size, color), at, m)
-            self._on(s, go)
+                    im.paste(Image.new(im.mode, m.size, outline if v is None else v), at, m.filter(ImageFilter.MaxFilter(2*(size//22) + 1)))
+                im.paste(Image.new(im.mode, m.size, color if v is None else v), at, m)
+            self._on(s, go, finish)
 
     def grille(self, sheet, pts, bars=5, color=(16, 17, 18), bar=(58, 60, 64)):
-        self.poly(sheet, pts, color, detail=True)
+        self.poly(sheet, pts, color, detail=True, finish="rubber")
         lo, hi = np.min(pts, 0), np.max(pts, 0)
         for k in range(1, bars):
             y = lo[1] + (hi[1] - lo[1])*k/bars
-            self.line(sheet, [(lo[0] + .02, y), (hi[0] - .02, y)], bar, .006)
+            self.line(sheet, [(lo[0] + .02, y), (hi[0] - .02, y)], bar, .006, finish="rubber")
 
     def wheel(self, spokes=8, color=(238, 238, 236), gap=(30, 31, 33), rim_ratio=.72, tyre="NORDGRIP", font=None):
         x, y, s = [v*SUPER for v in self.a.rect["wheel"]]
@@ -255,6 +286,8 @@ class Painter:
         d = self.d
         circle = lambda r, c: d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=c)
         d.rectangle([x, y, x+s, y+s], fill=SWATCH["tyre"])
+        self.fd.rectangle([x, y, x+s, y+s], fill=layer_value("rubber"))
+        self.fd.ellipse([cx - R*rim_ratio, cy - R*rim_ratio, cx + R*rim_ratio, cy + R*rim_ratio], fill=layer_value("metal"))
         if font is None and "text" not in self.fonts:
             if tyre:
                 self.builtin.append(tyre)
@@ -287,8 +320,9 @@ class Painter:
             d.ellipse([bx-br, by-br, bx+br, by+br], fill=gap)
         circle(R*.075, gap)
 
-    def finish(self, spec, strength=1.0):
-        """Bake soft shading into the paint: darker sills and arches, lighter shoulders. The originals do this too."""
+    def finish(self, spec, strength=1.0, layers=False):
+        """Bake soft shading into the paint: darker sills and arches, lighter shoulders. The originals do this too.
+        layers=True puts the finish map in the alpha channel, for a car whose paint reads a table."""
         im = np.asarray(self.im.resize((self.a.size, self.a.size), Image.LANCZOS)).astype(float)
         k = np.ones(im.shape[:2])
         d, a = self.a.density, self.a
@@ -313,4 +347,7 @@ class Painter:
         xx = np.abs((np.arange(y0, y1) - a.rect["top"][1])/d - a.w)/a.w
         k[y0:y1, x0:x1] = (1 - .10*xx**3)[:, None]
         k = 1 - (1 - k)*strength
-        return Image.fromarray(np.clip(im*k[..., None], 0, 255).astype("uint8"))
+        out = Image.fromarray(np.clip(im*k[..., None], 0, 255).astype("uint8"))
+        if layers:                       # a box filter, so an edge between two finishes blends them as the shader does
+            out.putalpha(self.fin.resize((self.a.size, self.a.size), Image.BOX))
+        return out

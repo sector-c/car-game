@@ -61,6 +61,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# White pearl: warm head-on, cool along the flanks, which suits a white hatch.
+SPEC["paint"] = "pearl"
 # A condensed grotesque for numbers and small print, a wide face for the main sponsors, a racing italic for the maker and the tyres.
 SPEC["fonts"] = {"text": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", "number": "barlowcondensed/BarlowCondensed-ExtraBold.ttf",
                  "sponsor": "kronaone/KronaOne-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}

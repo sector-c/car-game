@@ -63,6 +63,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# A flat supercar in metallic, so its long panels darken as they turn away.
+SPEC["paint"] = "metallic"
 # The maker's wide squared face, a square grotesque for numbers, a wide sponsor face and a period script.
 SPEC["fonts"] = {"text": "squadaone/SquadaOne-Regular.ttf", "number": "russoone/RussoOne-Regular.ttf", "maker": "goldman/Goldman-Bold.ttf",
                  "sponsor": "syncopate/Syncopate-Bold.ttf", "script": "yellowtail/Yellowtail-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}

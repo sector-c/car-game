@@ -69,6 +69,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# A service van in flat working paint.
+SPEC["paint"] = "matte"
 # A round friendly face for numbers, Motogi's wordmark face, a condensed face for small print and a script.
 SPEC["fonts"] = {"text": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", "number": "lilitaone/LilitaOne-Regular.ttf", "maker": "archivo/ArchivoExpanded-SemiBold.ttf",
                  "sponsor": "kronaone/KronaOne-Regular.ttf", "script": "yellowtail/Yellowtail-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}

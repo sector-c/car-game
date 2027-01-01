@@ -68,6 +68,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# Solid gloss paint, as an early 70s coupe would wear.
+SPEC["paint"] = "solid"
 # A wide sans for the maker, a round heavy face for numbers, a condensed one for small print, a script for the car's own name.
 SPEC["fonts"] = {"text": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", "number": "rubik/Rubik-Bold.ttf", "maker": "archivo/ArchivoExpanded-SemiBold.ttf",
                  "sponsor": "syncopate/Syncopate-Bold.ttf", "script": "damion/Damion-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}

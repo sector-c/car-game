@@ -13,6 +13,12 @@ visual.BrakeLampsOn = car.IsBraking;
 
 `Gloss` sets how much the paint and windows mirror their surroundings, from 0 (the satin finish of the GLB) to 1. The picture they mirror comes from the scene: its sky, or a reflection probe such as the one in a levelkit `Level`.
 
+## Paint
+
+A car built with a paint finish other than `standard` comes with `NAME_paint.tres`. Keep it next to the GLB, under the same name, and CarVisual puts `car_paint.gdshader` on the body: solid, metallic, pearl and matte paint then react to the angle of the sun and the camera, and stickers, rubber and chrome each react in their own way. `PaintType` says which finish the model was built with. Set `PaintTable` to use another table, or turn `PaintShading` off to show the GLB's own material. If the table is missing, CarVisual warns once and uses the GLB's material. `Gloss` still sets how much the clear coat shines and mirrors. [carkit](../../../tools/carkit/README.md#paint-finishes) explains the finishes and the table.
+
+The shader replaces Godot's own lighting for the body's direct light, and keeps Godot's sky, reflection probes and clear coat for the rest. It has been run in the Compatibility renderer; the demo project uses Forward+, where it has not yet been looked at.
+
 `LevelDistances` sets where each detail level takes over. The default distances are guesses to tune, not values from the original game.
 
 ## Drivers
