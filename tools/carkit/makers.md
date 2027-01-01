@@ -1,6 +1,6 @@
 # Car makers
 
-The game's cars come from nine invented makers. Each one stands in for a real maker: the first six for those whose cars ran in Sega Rally 2, the last three for makers of road cars we wanted to cover. Each wordmark is set in an open-source font chosen to match the lettering style of that maker's wordmark from the car's era. Only the style is borrowed: never draw a real maker's name, logo or emblem on a car, and don't copy its badge.
+The game's cars come from eleven invented makers. Each one stands in for a real maker: the first six for those whose cars ran in Sega Rally 2, the last five for makers of road cars we wanted to cover. Each wordmark is set in an open-source font chosen to match the lettering style of that maker's wordmark from the car's era. Only the style is borrowed: never draw a real maker's name, logo or emblem on a car, and don't copy its badge.
 
 | Maker | Stands in for | Wordmark font | Font file |
 |---|---|---|---|
@@ -13,8 +13,10 @@ The game's cars come from nine invented makers. Each one stands in for a real ma
 | Bramonti | Lamborghini | Goldman Bold | `goldman/Goldman-Bold.ttf` |
 | Hayado | Honda | Hepta Slab ExtraBold | `heptaslab/HeptaSlab-ExtraBold.ttf` |
 | Nishiro | Nissan | Encode Sans Expanded ExtraBold | `encodesansexpanded/EncodeSansExpanded-ExtraBold.ttf` |
+| Garrivet | Chevrolet | Days One | `daysone/DaysOne-Regular.ttf` |
+| Silberau | Mercedes-Benz | Taviraj Bold | `taviraj/Taviraj-Bold.ttf` |
 
-All nine are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
+All eleven are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
 
 ## Why each font
 
@@ -27,6 +29,8 @@ All nine are under the SIL Open Font License 1.1. Paths are relative to `fonts/`
 - **Bramonti:** Lamborghini's wordmark is wide, plain capitals. Goldman Bold is as wide, with squarer corners that suit a wedge.
 - **Hayado:** Honda's wordmark is a heavy, wide slab serif. Hepta Slab ExtraBold has the same slabs at a slightly narrower width.
 - **Nishiro:** Nissan's 1980s and 1990s wordmark is a heavy, wide sans. Encode Sans Expanded ExtraBold matches the weight and width.
+- **Garrivet:** Chevrolet's 1960s lettering is bold, wide capitals with squared rounds. Days One has the same build, a little softer.
+- **Silberau:** Mercedes-Benz sets its name in a refined book serif. Taviraj Bold has that contrast and holds up at sticker size.
 
 Set a maker's name in capitals, except Dredge, which is a script and reads best as written.
 
@@ -38,6 +42,8 @@ Set a maker's name in capitals, except Dredge, which is a script and reads best 
 | Tabi | Motogi | `cars/tabi.py` | flat-nosed service van | Toyota HiAce KDH201V |
 | Suzaku | Hayado | `cars/suzaku.py` | 1990s mid-engined coupe | Honda NSX NA1 |
 | Hakuba RS-T | Nishiro | `cars/hakuba.py` | early 1980s turbo coupe | Nissan Skyline R30 |
+| Pronghorn | Garrivet | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
+| Dachs | Silberau | `cars/dachs.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
 
 The Kestrel RS and Vantir S4 have no maker yet. Only overall size, axle positions and stance come from the reference cars. The bodies, lamps, windows and liveries are our own.
 
@@ -51,4 +57,4 @@ then pass `font="maker"` to `Painter.badge` or `Painter.text`. For Dredge's scri
 
 ## Before release
 
-The maker names have not had a trademark check. Sankei is also the name of the Sankei Shimbun newspaper group in Japan, and any of the nine may belong to a company in the car, parts or games trade somewhere. Check all nine before the names go into a release.
+The maker names have not had a trademark check. Sankei is also the name of the Sankei Shimbun newspaper group in Japan, and any of the eleven may belong to a company in the car, parts or games trade somewhere. Check all eleven before the names go into a release.
