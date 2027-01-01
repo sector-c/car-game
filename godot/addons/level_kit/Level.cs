@@ -57,6 +57,7 @@ public partial class Level : Node3D
 
     private Vector3[] _road = Array.Empty<Vector3>();
     private float[] _heading = Array.Empty<float>(), _width = Array.Empty<float>();
+    private (float From, string Name)[] _surfaces = Array.Empty<(float, string)>();
     private float _step = 4, _startAt;
     private int _nextCheckpoint, _nextNote;
     private bool _finished;
@@ -130,6 +131,15 @@ public partial class Level : Node3D
 
     public float WidthAt(float distance) => _width[Math.Clamp((int)(distance / _step), 0, _width.Length - 1)];
 
+    /// <summary>The name of the road's surface at a distance, such as Tarmac or Gravel.</summary>
+    public string SurfaceAt(float distance)
+    {
+        string name = "Tarmac";
+        foreach ((float from, string here) in _surfaces)
+            if (from <= distance) name = here;
+        return name;
+    }
+
     /// <summary>Meters from the start to the point of the road closest to a place. Looks near `from` when it is given.</summary>
     public float DistanceAlong(Vector3 place, float from = -1)
     {
@@ -190,6 +200,7 @@ public partial class Level : Node3D
             _road[i] = new Vector3(r[i * 5], r[i * 5 + 1], r[i * 5 + 2]);
             (_heading[i], _width[i]) = (r[i * 5 + 3], r[i * 5 + 4]);
         }
+        _surfaces = d.GetProperty("surfaces").EnumerateArray().Select(x => (x[0].GetSingle(), x[1].GetString() ?? "")).ToArray();
         Checkpoints = Floats(d.GetProperty("checkpoints"));
         PaceNotes = d.GetProperty("pace_notes").EnumerateArray().Select(p => new PaceNote(
             p.GetProperty("at").GetSingle(), p.GetProperty("call").GetString() ?? "", p.GetProperty("grade").GetInt32(),

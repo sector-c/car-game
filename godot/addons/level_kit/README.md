@@ -10,6 +10,7 @@ Loads a level built by [tools/levelkit](../../../tools/levelkit/README.md).
 |---|---|
 | `Start`, `At(distance, right)` | Places on the road, facing along it |
 | `Progress`, `Length`, `FinishAt`, `DistanceAlong(place)` | How far along the road something is |
+| `WidthAt(distance)`, `SurfaceAt(distance)` | The road's width, and what it is made of |
 | `CheckpointReached`, `Finished`, `PaceNoteDue` | Signals for the followed car. A call is due `CallSeconds` before its corner, so faster cars hear it from farther away |
 | `PaceNotes` | Every corner's call, grade 1 (slowest) to 6, radius and gap from the one before |
 | `TreeDistance`, `PlantDistance` | Where modeled trees give way to flat ones, and where grass disappears |

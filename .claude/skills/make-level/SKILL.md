@@ -123,6 +123,8 @@ The game uses Godot 4.8 with C# (.NET 10). From `godot/`, after the level is in 
 
 The `check` run must print `ok` with about 0 s off the road and every surface the level has. It takes a few seconds. Pictures take about 20 seconds without a graphics card, and need no `xvfb-run` on a computer with a screen. To play a level by hand, run the demo scene with `-- NAME`, such as `-- lantern_bay_night`. Add `car=NAME` for a car from `godot/cars/`, `wet` for a road after rain, `plain` to compare without the effects, `at=20,640` to choose where pictures are taken and `close` for pictures beside the car.
 
+To race the finished level against three rivals, play `res://demo/race_demo.tscn -- NAME`. With `-- NAME check` the computer drives all four cars and the run must print `ok` for each.
+
 In a cloud session without Godot: download the mono build from the `godotengine/godot-builds` releases on GitHub. If Microsoft's download site is blocked, the conda-forge packages `dotnet-sdk` and `dotnet-runtime` hold the same SDK. Set `DOTNET_ROOT` to their `lib/dotnet` folder and `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
 
 ## When a check fails
