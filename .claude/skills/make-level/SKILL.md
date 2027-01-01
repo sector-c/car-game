@@ -70,6 +70,16 @@ Put `rail` where the hill falls away, usually the outside of a climbing bend, an
 - Keep the same height, surface and sides at the start and the finish.
 - In the game, set `Laps` on the `Level` node. `Lap` and `LapCompleted` follow the car, and checkpoints and calls repeat every lap.
 
+## Roads that branch off
+
+Country and alpine levels can have extra roads in `branches`, and a circuit can offer several laps in `layouts`. `levels/murmel_ring.py` has both, and "Roads that branch off" in the README lists the keys.
+
+- Each branch has a `leave` and a `join`, and either rough map `points` or one `radius`. Each layout lists its roads in driving order in `via`. Barriers close the roads a layout leaves out.
+- A drawn shortcut often meets the road against the driving direction. Add a short `radius` branch at each end to turn in and out.
+- If the road it joins lies lower, give the branch `heights` near its ends, or the link gets too steep.
+- Keep checkpoints and surface changes about 50 m away from a junction.
+- Drive every layout: add `layout=NAME` to the Godot check. Take pictures at each junction from both directions.
+
 ## High mountains
 
 Set `place="alpine"`. Everything of a country level works, with three more sides: `alp` (meadow behind a wooden fence), `drop` (low stone wall over a steep fall) and `street` (kerb and pavement through a village).
@@ -171,7 +181,7 @@ Put them beside a picture of the style you are after. Differences are easier to 
 
 ## Limits
 
-- One road, from start to finish or closed into a circuit. No forks, junctions, overpasses or city circuits yet. Tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
+- Roads can fork and rejoin, but not cross. No crossroads or overpasses, no forks or circuits in cities, and `layouts` only on a circuit. Tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
 - No water, traffic, trams or people yet.
 - Landmarks are models you make or the user supplies.
 
