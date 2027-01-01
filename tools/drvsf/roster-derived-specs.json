@@ -1,0 +1,201 @@
+{
+  "kestrel": {
+    "name": "Kestrel RS (FWD)",
+    "mass_kg": 1230,
+    "length_m": 4,
+    "width_m": 1.77,
+    "height_m": 1.42,
+    "wheelbase_m": 2.54,
+    "track_m": 1.5,
+    "wheel_radius_m": 0.31,
+    "front_weight": 0.56,
+    "front_drive_share": 0.35,
+    "peak_torque_nm": 490,
+    "peak_power_kw": 224,
+    "idle_rpm": 750,
+    "redline_rpm": 7000,
+    "gear_ratios": [
+      3,
+      2.12,
+      1.61,
+      1.32,
+      1.12,
+      0.96
+    ],
+    "final_drive": 4.43,
+    "top_speed_kmh": 200,
+    "anchor": "rs200",
+    "source": [
+      "https://historicdb.fia.com/sites/default/files/car_attachment/1731517201/homologation_form_number_5466_group_a.pdf#page=147",
+      "docs/srally2/real-car-comparison.md"
+    ],
+    "assumptions": "Escort WRC mass and 6-speed FIA option; representative final ratio, 200 km/h stage gearing, front weight, 35% front torque and rev limiter are candidate choices; no exact DSF Escort exists. DSF RS200 is a mid-engine AWD rally anchor, so use front-heavy axle/inertia adaptation.",
+    "reverse_ratio": 2.67,
+    "shift_time_s": 0.12,
+    "steering_lock_deg": 40
+  },
+  "dachs": {
+    "name": "Dachs (AWD)",
+    "mass_kg": 1340,
+    "length_m": 4.43,
+    "width_m": 1.78,
+    "height_m": 1.4,
+    "wheelbase_m": 2.62,
+    "track_m": 1.51,
+    "wheel_radius_m": 0.32,
+    "front_weight": 0.54,
+    "front_drive_share": 0,
+    "peak_torque_nm": 245,
+    "peak_power_kw": 173,
+    "idle_rpm": 750,
+    "redline_rpm": 7700,
+    "gear_ratios": [
+      4.08,
+      2.52,
+      1.77,
+      1.26,
+      1
+    ],
+    "final_drive": 3.46,
+    "top_speed_kmh": 250,
+    "anchor": "camaro86",
+    "source": [
+      "https://media.mercedes-benz.com/en/article/4e61dcd8-fd75-47ca-830c-056734a165c2",
+      "https://service.mercedesclubs.de/index.php?catid=401&id=710%3A190e25-16evo-2&view=article"
+    ],
+    "assumptions": "W201 Evolution II road-homologation baseline, gear ratios and final drive approximate pending manual, estimated front weight. DSF 1986 Camaro is a front-engine RWD anchor, not a 190E substitute.",
+    "shift_time_s": 0.25
+  },
+  "hakuba": {
+    "name": "Hakuba RS-T (RWD)",
+    "mass_kg": 1235,
+    "length_m": 4.42,
+    "width_m": 1.76,
+    "height_m": 1.37,
+    "wheelbase_m": 2.59,
+    "track_m": 1.49,
+    "wheel_radius_m": 0.315,
+    "front_weight": 0.55,
+    "front_drive_share": 0,
+    "peak_torque_nm": 245,
+    "peak_power_kw": 150,
+    "idle_rpm": 750,
+    "redline_rpm": 7000,
+    "gear_ratios": [
+      3.32,
+      1.9,
+      1.31,
+      1,
+      0.83
+    ],
+    "final_drive": 4.11,
+    "top_speed_kmh": 210,
+    "anchor": "hakuba",
+    "source": [
+      "https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_2000_Turbo_RS_Intercooler.html"
+    ],
+    "assumptions": "Nissan 1984 DR30 mass/power/torque verified; gearing, redline, speed and front weight are candidate estimates. R33 GT-R is AWD, so retain the 370Z RWD donor feel rather than force AWD.",
+    "shift_time_s": 0.25
+  },
+  "suzaku": {
+    "name": "Suzaku (RWD)",
+    "mass_kg": 1350,
+    "length_m": 4.26,
+    "width_m": 1.84,
+    "height_m": 1.19,
+    "wheelbase_m": 2.5300000000000002,
+    "track_m": 1.56,
+    "wheel_radius_m": 0.315,
+    "front_weight": 0.42,
+    "front_drive_share": 0,
+    "peak_torque_nm": 294,
+    "peak_power_kw": 206,
+    "idle_rpm": 750,
+    "redline_rpm": 8000,
+    "gear_ratios": [
+      3.071,
+      1.952,
+      1.4,
+      1.033,
+      0.771
+    ],
+    "final_drive": 4.062,
+    "top_speed_kmh": 260,
+    "anchor": "suzaku",
+    "source": [
+      "https://global.honda/jp/news/1990/4900913.html"
+    ],
+    "assumptions": "Honda NA1 manual mass, power, torque and gearing verified; top speed and front weight chosen for an unrestricted fictional export variant. Jalpa is a similar mid-engine transverse RWD donor, not a Honda.",
+    "reverse_ratio": 3.186,
+    "shift_time_s": 0.22
+  },
+  "hibari": {
+    "name": "Hibari (RWD)",
+    "mass_kg": 940,
+    "length_m": 4.04,
+    "width_m": 1.72,
+    "height_m": 1.31,
+    "wheelbase_m": 2.43,
+    "track_m": 1.47,
+    "wheel_radius_m": 0.3,
+    "front_weight": 0.53,
+    "front_drive_share": 0,
+    "peak_torque_nm": 142,
+    "peak_power_kw": 84.6,
+    "idle_rpm": 750,
+    "redline_rpm": 6800,
+    "gear_ratios": [
+      3.59,
+      2.02,
+      1.38,
+      1,
+      0.86
+    ],
+    "final_drive": 4.1,
+    "top_speed_kmh": 175,
+    "anchor": "hibari",
+    "source": [
+      "https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60009901/index.html"
+    ],
+    "assumptions": "1970 GT mass and output verified; torque and gearing representative estimates; Alfa Spider is the similar vintage light front-engine RWD donor.",
+    "shift_time_s": 0.28
+  },
+  "tabi": {
+    "name": "Tabi (RWD)",
+    "mass_kg": 1900,
+    "length_m": 4.42,
+    "width_m": 1.74,
+    "height_m": 1.95,
+    "wheelbase_m": 2.54,
+    "track_m": 1.47,
+    "wheel_radius_m": 0.335,
+    "front_weight": 0.55,
+    "front_drive_share": 0,
+    "peak_torque_nm": 300,
+    "peak_power_kw": 106,
+    "idle_rpm": 750,
+    "redline_rpm": 4400,
+    "gear_ratios": [
+      4.313,
+      2.33,
+      1.436,
+      1,
+      0.838
+    ],
+    "final_drive": 3.727,
+    "top_speed_kmh": 155,
+    "anchor": "tabi",
+    "source": [
+      "https://toyota.jp/sc_files/media/images/carlineup/hiace/005_b_013/spec/spec/commuter/image/spec_commuter_wagon.pdf",
+      "https://toyota.jp/sc_files/media/images/carlineup/regiusace/002_b_013/spec/spec/image/spec_van.pdf"
+    ],
+    "assumptions": "KDH201V-like 3.0 diesel FR van; output/torque from 1KD family; gearing representative, mass rounded for empty commercial van, chosen weight balance, speed cap and rev limit. VW Camper gives compact van feel but rear-engine weight split is intentionally not retained.",
+    "shift_time_s": 0.3,
+    "cg_height_m": 0.76,
+    "candidate_overrides": {
+      "TorqueAtIdle": 0.65,
+      "TorquePeakFraction": 0.28,
+      "TorqueAtRedline": 0.55
+    }
+  }
+}

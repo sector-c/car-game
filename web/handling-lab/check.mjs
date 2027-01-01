@@ -53,11 +53,12 @@ for(const [k,p] of Object.entries(profiles)){
 }
 console.log('V2 browser vs C# and adapter tests passed.');
 
-const rosterExpected={bubbi:100.3,coyote:119.5,dachs:177.6,falcata:152.1,hakuba:132.2,hibari:117.4,kestrel:136.3,pronghorn:129.4,suzaku:137.6,tabi:79.4,vantir:124.7};
+const rosterExpected={bubbi:100.3,coyote:119.5,dachs:122.6,falcata:152.1,hakuba:118.4,hibari:108.8,kestrel:145.0,pronghorn:113.7,suzaku:137.2,tabi:77.1,vantir:124.7};
 for(const [k,p] of Object.entries(roster)){
   const a=new DriverSf(p);a.advanced=true;const ride=new DriverSfRide(p),level=[0,0,0,0],m=new Handling(tune(p.FrontDrive===0?'rwd':p.FrontDrive===1?'fwd':'awd'));
   function tick(gas,brake){ride.step(level,a.longitudinalG,a.lateralG);a.step(m,{gas,brake,steer:0,handbrake:false,wallPush:0},ride.contact,dry,1/60,ride.load)}
   for(let j=0;j<600;j++)tick(1,0);assert(Math.abs(m.speed*3.6-rosterExpected[k])<.3);console.log(k,(m.speed*3.6).toFixed(2));
   for(let j=0;j<600;j++)tick(0,1);assert(m.speed<.2);
 }
+assert.equal(roster.kestrel.FrontDrive,.35); assert.equal(roster.kestrel.RelativeGears.length,6); assert.equal(roster.dachs.FrontDrive,0); assert.equal(roster.vantir.FrontDrive,0); assert.equal(roster.pronghorn.Redline,5500);
 console.log('All 11 model-matched profiles pass browser parity and braking checks.');

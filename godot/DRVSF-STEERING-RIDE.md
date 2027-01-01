@@ -1,5 +1,7 @@
 # Driver-inspired handling, V2: steering, recovery, and vehicle families
 
+**Roster update:** see [revision 5](DRVSF-ROSTER-AUDIT.md) for the corrected model assignments and generated profiles. The original donor table below is historical.
+
 ## What we recovered
 
 The owner-supplied PS3 spool was authenticated across all 29,236 encrypted blocks. The vehicle handling payload yielded 150 valid base records. The original names were associated through its VSCT table (mixed endian; version little-endian, count and model IDs big-endian). All parameter interpretations below come from the independently reverse-engineered **PC 1.04** runtime, not a disassembly of the PS3 executable. See [handling study](https://github.com/xob0t/driversf-forza/blob/master/research/handling.md). Omitted PS3 fields use a documented PC default only where needed; this is a hypothesis until PS3 code is studied.

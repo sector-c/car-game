@@ -49,8 +49,10 @@ Set a maker's name in capitals, except Dredge, which is a script and reads best 
 | Bubbi | Sokombi | `cars/bubbi.py` | round two-door hatch | Volkswagen New Beetle 2.0 |
 | Coyote | Confidential | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
 | Hibari | Motogi | `cars/hibari.py` | early 1970s hardtop coupe | Toyota Celica 1600GT (TA22) |
+| Kestrel RS | Dredge | `cars/kestrel.py` | front-engined AWD rally hatch | Ford Escort WRC (Sega Rally 2) |
+| Vantir S4 | Astario | `cars/vantir.py` | mid-engined rally wedge | Lancia Stratos HF (Sega Rally 2) |
 
-The Kestrel RS and Vantir S4 have no maker yet. Only overall size, axle positions and stance come from the reference cars. The bodies, lamps, windows and liveries are our own.
+The Kestrel and Vantir maker names follow the existing fictional brands and the owner’s clarified inspirations; existing decals and meshes are untouched. Only overall size, axle positions and stance come from the reference cars. The bodies, lamps, windows and liveries are our own.
 
 ## Using a maker font on a car
 
