@@ -18,13 +18,19 @@ public partial class CarVisual : Node3D
     /// <summary>Distance in meters at which each level gives way to the next, then the distance where the car disappears. 0 means never.</summary>
     [Export] public float[] LevelDistances { get; set; } = { 20f, 50f, 120f, 0f };
 
+    /// <summary>
+    /// How much the paint and windows mirror what is around them, from 0, the GLB's own satin finish, to 1, fresh wax.
+    /// What they mirror comes from the scene's sky and reflection probes. A levelkit Level brings its own.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,1")] public float Gloss { get; set; } = 1f;
+
     /// <summary>Radians, positive steers right.</summary>
     public float SteerAngle { get; set; }
     public bool HeadLampsOn { get; set; }
     public bool BrakeLampsOn { get; set; }
 
     private readonly Wheel[] _wheels = new Wheel[4];
-    private StandardMaterial3D? _head, _brake;
+    private StandardMaterial3D? _head, _brake, _paint, _glass;
     private bool _ready;
 
     private sealed class Wheel
@@ -92,12 +98,25 @@ public partial class CarVisual : Node3D
         // Each car gets its own lamp material. Otherwise one car braking would light up every car.
         if (name.StartsWith("lamps_head", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _head ??= Own(mesh));
         else if (name.StartsWith("lamps_brake", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _brake ??= Own(mesh));
+        else if (Gloss > 0 && name.StartsWith("body", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _paint ??= Wax(mesh, 0.05f, 0.3f));
+        else if (Gloss > 0 && name.StartsWith("glass", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _glass ??= Wax(mesh, 0.02f, 0.1f));
     }
 
     private static StandardMaterial3D? Own(MeshInstance3D mesh)
     {
         var copy = mesh.Mesh.SurfaceGetMaterial(0)?.Duplicate() as StandardMaterial3D;
         if (copy is not null) copy.EmissionEnabled = true;
+        return copy;
+    }
+
+    /// <summary>A smoother, more reflective copy. Reflections grow towards the edges of the car, as they do on real lacquer.</summary>
+    private StandardMaterial3D? Wax(MeshInstance3D mesh, float roughness, float metallic)
+    {
+        var copy = mesh.Mesh.SurfaceGetMaterial(0)?.Duplicate() as StandardMaterial3D;
+        if (copy is null) return null;
+        copy.Roughness = Mathf.Lerp(copy.Roughness, roughness, Gloss);
+        copy.MetallicSpecular = Mathf.Lerp(copy.MetallicSpecular, 0.8f, Gloss);
+        copy.Metallic = Mathf.Lerp(copy.Metallic, metallic, Gloss);      // real lacquer reflects less head-on, but then a dark street hardly shows
         return copy;
     }
 
