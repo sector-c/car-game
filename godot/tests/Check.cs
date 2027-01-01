@@ -103,6 +103,7 @@ public partial class Check : Node
     private async Task DriveScene()
     {
         var demo = GD.Load<PackedScene>("res://demo/demo.tscn").Instantiate<Demo>();
+        demo.DriverSfDefault = false;  // preserve the original SR2 regression fixture
         AddChild(demo);
         SlideCar car = demo.Car;
         await Ticks(5);

@@ -39,13 +39,17 @@ public partial class SlideCar : CharacterBody3D
     public int ManualGear { get; set; }
 
     public HandlingModel Model { get; private set; } = null!;
+    public DriverSfSpec? DriverSfVehicle { get; set; }
+    public DriverSfSimulation? DriverSfModel { get; private set; }
+    public bool DriverSfAssist { get; set; } = true;
+    public bool DriverSfReverse { get; set; }
     public float SpeedMs => Model.Speed;
     public float Rpm => Model.Rpm;
     public int Gear => Model.Gear;
     /// <summary>In radians. Positive in a right-hand slide.</summary>
     public float SlideAngle => HandlingModel.ToRadians(Model.VisibleSlide);
     /// <summary>In radians. Positive to the right.</summary>
-    public float SteerAngle => Steer * Mathf.DegToRad(VisibleSteerDegrees);
+    public float SteerAngle => DriverSfModel?.WheelAngle ?? (Steer * Mathf.DegToRad(VisibleSteerDegrees));
     public bool IsBraking => Brake > 0.2f;
     public bool IsHandbrakeOn => Handbrake;
     public bool IsAirborne { get; private set; }
@@ -72,7 +76,7 @@ public partial class SlideCar : CharacterBody3D
 
     /// <summary>In radians per second, positive when rolling forward.</summary>
     public float WheelSpinRate(int wheel) =>
-        wheel >= 2 && Handbrake ? 0 : Model.Speed / WheelRadius;
+        DriverSfModel?.Omega[wheel] ?? (wheel >= 2 && Handbrake ? 0 : Model.Speed / WheelRadius);
 
     public override void _EnterTree() => CarContact.Add(this);
 
@@ -121,6 +125,14 @@ public partial class SlideCar : CharacterBody3D
         {
             Heading = HandlingModel.FromRadians(Mathf.Atan2(forward.X, -forward.Z)),
         };
+        DriverSfModel = DriverSfVehicle is { } profile ? new DriverSfSimulation(profile) : null;
+        if (DriverSfVehicle is { } spec)
+        {
+            WheelRadius = spec.WheelRadius;
+            WheelOffset = new Vector2(spec.Track * .5f, spec.Wheelbase * .5f);
+        }
+        DriverSfReverse = false;
+        Array.Clear(_grounded, 0, _grounded.Length);
         _rise = _pitch = _roll = _pitchRate = _rollRate = _wallPush = 0;
         _shove = Vector3.Zero;
         Contact = null;
@@ -151,14 +163,21 @@ public partial class SlideCar : CharacterBody3D
         _shove *= Tuning.HitFade;
         if (Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
         UpdateBody();
-        Model.Step(new HandlingInput
+        var input = new HandlingInput
         {
             Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, ManualGear = ManualGear,
             FrontLeft = _surface[0], FrontRight = _surface[1],
             RearLeft = _surface[2], RearRight = _surface[3],
             Airborne = IsAirborne, WallPush = _wallPush,
             CarPush = Math.Abs(_shove.X) + Math.Abs(_shove.Z),
-        });
+        };
+        if (DriverSfModel is { } dsf)
+        {
+            dsf.Assist = DriverSfAssist;
+            dsf.Reverse = DriverSfReverse;
+            dsf.Step(Model, input, _grounded, _surface, (float)delta);
+        }
+        else Model.Step(input);
         float heading = HandlingModel.ToRadians(Model.Heading);
         var forward = new Vector3(Mathf.Sin(heading), 0, -Mathf.Cos(heading));
         Pose();
@@ -198,6 +217,7 @@ public partial class SlideCar : CharacterBody3D
         PhysicsDirectSpaceState3D space = GetWorld3D().DirectSpaceState;
         float force = 0, pitch = 0, roll = 0;
         float share = Math.Abs(Model.Slide) / Tuning.MaxSlide;
+        if (DriverSfModel != null) share = Math.Min(1, share);
         _rise -= Gravity;
         if (!(_grounded[0] && _grounded[1])) _rise = Math.Min(_rise, 0.03f);
         for (int i = 0; i < 4; i++)

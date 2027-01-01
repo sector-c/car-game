@@ -6,6 +6,9 @@ public partial class Demo : Node3D
     public SlideCar Car { get; private set; } = null!;
     private Camera3D _camera = null!;
     private Label _label = null!;
+    private DriverSfSpec _profile = DriverSfSpec.Muscle;
+    [Export] public bool DriverSfDefault { get; set; } = true;
+    private bool _driverMode;
 
     public override void _Ready()
     {
@@ -49,6 +52,15 @@ public partial class Demo : Node3D
         Dress(parked, "e0b23a");
         AddChild(parked);
         Car = scene.Instantiate<SlideCar>();
+        _driverMode = DriverSfDefault;
+        if (_driverMode)
+        {
+            Car.DriverSfVehicle = _profile;
+            Car.WheelRadius = _profile.WheelRadius;
+            Car.WheelOffset = new Vector2(_profile.Track * .5f, _profile.Wheelbase * .5f);
+            Car.Tuning = GD.Load<CarTuning>("res://addons/slide_car/tuning/rwd.tres");
+        }
+        else _profile = DriverSfSpec.Sports;
         Dress(Car, "2f5fb3");
         Car.AddChild(new PlayerDriver { Name = "Player" });
         AddChild(Car);
@@ -69,11 +81,17 @@ public partial class Demo : Node3D
     {
         // The car node points along the travel direction, so the camera shows the slide by itself.
         Vector3 target = Car.GlobalPosition;
-        _camera.GlobalPosition = target + Car.GlobalBasis * new Vector3(0, 2.6f, 6.5f);
+        var cameraBasis = Car.DriverSfReverse
+            ? new Basis(Vector3.Up, -HandlingModel.ToRadians(Car.Model.Heading + Car.Model.VisibleSlide))
+            : Car.GlobalBasis;
+        _camera.GlobalPosition = target + cameraBasis * new Vector3(0, 2.6f, 6.5f);
         _camera.LookAt(target + Vector3.Up * 1.1f);
-        _label.Text = $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
+        _label.Text = $"{(_driverMode ? "DRVSF-inspired" : "Sega Rally 2 baseline")} | {_profile.Label}\n"
+            + $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
-            + "W/S gas and brake, A/D steer, Space handbrake, R restart, 1/2/3 all, rear or front-wheel drive";
+            + $"Assist: {(Car.DriverSfAssist ? "on" : "off")}; gear -1 = reverse\n"
+            + "W/S gas/brake, A/D steer, Space handbrake, R reset; 1 AWD / 2 RWD / 3 FWD\n"
+            + "T compare handling modes, F assists, V reverse (stopped).";
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
@@ -83,8 +101,24 @@ public partial class Demo : Node3D
         {
             Key.Key1 => "awd", Key.Key2 => "rwd", Key.Key3 => "fwd", _ => null,
         };
-        if (preset != null) Car.Tuning = GD.Load<CarTuning>($"res://addons/slide_car/tuning/{preset}.tres");
-        if (preset != null || key.PhysicalKeycode == Key.R) Car.Place(Transform3D.Identity);
+        if (preset != null)
+        {
+            Car.Tuning = GD.Load<CarTuning>($"res://addons/slide_car/tuning/{preset}.tres");
+            _profile = preset switch {
+                "awd" => DriverSfSpec.Sports, "fwd" => DriverSfSpec.Compact, _ => DriverSfSpec.Muscle
+            };
+        }
+        if (key.PhysicalKeycode == Key.T) _driverMode = !_driverMode;
+        if (key.PhysicalKeycode == Key.F) Car.DriverSfAssist = !Car.DriverSfAssist;
+        if (key.PhysicalKeycode == Key.V && _driverMode && Car.SpeedMs < .3f)
+            Car.DriverSfReverse = !Car.DriverSfReverse;
+        if (preset != null || key.PhysicalKeycode == Key.R || key.PhysicalKeycode == Key.T)
+        {
+            Car.DriverSfVehicle = _driverMode ? _profile : null;
+            Car.WheelRadius = _profile.WheelRadius;
+            Car.WheelOffset = new Vector2(_profile.Track*.5f, _profile.Wheelbase*.5f);
+            Car.Place(Transform3D.Identity);
+        }
     }
 
     private StaticBody3D Box(Vector3 position, Vector3 size, string color)

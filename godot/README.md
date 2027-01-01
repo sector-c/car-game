@@ -1,3 +1,5 @@
+> **DRVSF experiment:** The test area on this branch defaults to the independent Driver-inspired candidate. Press T to compare the Sega Rally baseline; 1/2/3 select AWD/RWD/FWD, F toggles assists, V selects reverse at rest. See [DRVSF-HANDLING.md](DRVSF-HANDLING.md) for source evidence, verification and limitations. Race and browser modes are unchanged.
+
 # Slide Car for Godot
 
 The Sega Rally 2 style handling as a car you can drive in Godot 4.8 with C# (.NET 10). [handling.md](../docs/srally2/handling.md) explains how it works.

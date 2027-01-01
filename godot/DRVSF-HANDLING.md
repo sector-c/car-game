@@ -1,6 +1,6 @@
 # Driver: San Francisco handling experiment
 
-**Status:** Evidence gathering and design of a third independent handling candidate. No Driver executable or extracted assets are included. This is not yet a playable DSF implementation.
+**Status:** Initial independent driving candidate in the Godot test area. No Driver executable, archive, model, or raw extracted dataset is included. This is not the original DSF solver.
 
 The original Sega Rally 2-inspired handling and [GT6 experiment](https://github.com/sector-c/car-game/tree/experiment/gt6-handling) are separate comparison points. The Driver experiment starts from main rather than modifying either comparison implementation. The goal is vehicle behavior that is physically grounded but responsive and cinematic, particularly on streets, not automatic reproduction of commercial-game code.
 
@@ -62,6 +62,32 @@ Tools for format inspection: [Fireboyd78/driver-tools](https://github.com/Firebo
 5. Test acceleration, braking, steering step response, weight transfer, sustained drift/recovery, kerbs, uneven ground and jumps with matched vehicle/control/track configurations. Compare against the GT6 experiment and original handling. Also test partial ground contact, traction changes, low-speed maneuvering and different vehicle layouts. No claims of reference matching without measurements.
 6. Use a small native DSF playtest or reference telemetry only for final feel validation if needed. Decide which features to keep based on player experience, not on fidelity alone.
 
+## PS3 extraction results
+
+The supplied vehicle SDAT decoded with all block-authentication checks passing. Its internal CHNK directory uses little-endian entry metadata while the VO3D payload and UPVH hub data use big-endian numbers. 150 base vehicles, 192 distinct sparse handling parameter IDs, and 150 sets of wheel hubs were recovered. Three rendering variants per base vehicle are not three independent handling records. Sparse omitted fields are not automatically zero. Scripts and three input sets were also decoded, but the native executable defaults and runtime solver have not been recovered.
+
+## Initial independent implementation
+
+The Godot test area starts in the new candidate. Press **T** to compare it with the original Sega Rally-inspired handling on the same test surface (resets the car). **1** selects the AWD sports reference, **2** the RWD muscle reference, **3** the FWD compact reference. **F** toggles the authored countersteer/yaw assist, **V** selects reverse while stopped, **R** resets. Standard steering, throttle, brake and handbrake controls remain unchanged.
+
+The model uses four rotational wheel states, combined slip and steering forces at each contact, provisional normal-load transfer, per-axle drive torque, relative gearing and a smooth speed limiter. The selected three profiles are independently tuned with a small subset of references from the PS3 records. Mass, yaw inertia, wheelbase, wheel radius, drive split and relative gears inform each profile; the engine-strength conversion, torque scale, CG, steer response and tire law are **not** a recovered native solver. The 17 m/s² load magnitude is a PC research hypothesis; physical road speed remains the actual HUD speed. The original Godot contact/ray/body and collision adapter handles scene movement; pitch, roll, spring responses and banking do not yet feed all 3D dynamics. The spring/damper/travel fields are reference values, not coupled suspension coefficients. There is no exact differential, gearbox, native clutch, platform-specific assist calibration or race AI retune yet.
+
+### Verification
+
+The standalone C# test harness at tests/drvsf checks all three profiles for stable stationary behavior, launch, symmetric steering, braking to a stop, snow grip, replay repeatability, normal-load sum, reverse, and no powered traction while airborne. Run from repository root:
+
+```sh
+dotnet run --project tests/drvsf/DriverSfCheck.csproj
+dotnet build godot/SlideCarDemo.csproj
+godot --headless --path godot res://tests/driver_sf_check.tscn
+```
+
+The pure numerical tests passed on .NET 10. In a 10-second full-throttle test on dry, flat ground, the compact reached 101 km/h, muscle 126 km/h and AWD sports 158 km/h. These are the candidate's results, not measured DSF acceleration. The existing Godot project also compiles; the preexisting nullable warning in CarVisual remains. The existing Sega Rally regression suite also passed, including 4,800 recorded ticks, 400 overlap comparisons and live driving checks. The Godot 4.8 Mono headless scene test passed on all three profiles: each accelerated and moved, steered, spun wheels independently and braked to a stop. Browser/race mode and rival logic remain the old implementation. Compare controlled steering, handbrake recovery, surface changes and actual feel before choosing this over the GT6 or SR2 experiments.
+
+## PS3 versus PC rendering
+
+The PC [Post Process Re-Enabled mod](https://www.nexusmods.com/driversanfrancisco/mods/6) documents restoration of console-style color correction, gamma/saturation, film grain and vignette by porting the Xbox 360 post-processing shader into the PC `media/SfxMisc.fchunk`. This is evidence for a missing console presentation pass, not proof that PS3 and PC base lighting/materials differ. Existing PC shader research ([vehicle paint](https://github.com/xob0t/driversf-forza/blob/master/research/paint-re.md), [lighting](https://github.com/xob0t/driversf-forza/blob/master/research/lights-re.md)) documents HDR, ambient occlusion, material reflections and cascaded shadows. A matched-scene stock PS3/stock PC/restored PC comparison would isolate the causes. For direct inspection of the PS3 counterpart, the supplied inventory identifies `media/sfxmisc.fchunk.sdat`; keep proprietary shader chunks out of this repo. Build original post-processing later if the look suits this project.
+
 ## Scope boundary
 
-This branch is a research intake checkpoint. No production handling is changed here yet. A validated source inventory and parameter extraction are the next milestone; none of the raw game files should be committed to this public repo. Do not overwrite main or the GT6 branch.
+The candidate lives only on the experimental branch. Do not overwrite main or the GT6 branch. No proprietary game binaries, assets or bulk parameter dumps should be committed.
