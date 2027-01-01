@@ -1,0 +1,138 @@
+using System;
+using System.Linq;
+using Godot;
+using LevelKit;
+
+/// <summary>
+/// Drives a levelkit level. Arguments after -- on the command line: a level name, `auto` to let the computer drive,
+/// `check` to drive it unseen and exit 1 on trouble, and `shots=DIR` to save pictures
+/// along the road and quit, six of them unless `count=N` says otherwise.
+/// </summary>
+public partial class LevelDemo : Node3D
+{
+    private Level _level = null!;
+    private SlideCar _car = null!;
+    private Camera3D _camera = null!;
+    private Label _label = null!;
+    private bool _auto, _check;
+    private string? _shots;
+    private string _call = "";
+    private double _callAge, _time, _stuck, _wall;
+    private float _top;
+    private bool _done;
+    private readonly System.Collections.Generic.HashSet<Surface> _felt = new();
+
+    public override void _Ready()
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        _check = args.Contains("check");
+        _auto = _check || args.Contains("auto");
+        _shots = args.FirstOrDefault(a => a.StartsWith("shots="))?[6..];
+        string name = args.FirstOrDefault(a => a is not ("check" or "auto") && !a.Contains('=')) ?? "cedar_pass";
+        _level = new Level { Folder = $"res://levels/{name}" };
+        AddChild(_level);
+        if (_level.Length == 0) { GetTree().Quit(1); return; }
+        _car = GD.Load<PackedScene>("res://addons/slide_car/slide_car.tscn").Instantiate<SlideCar>();
+        Demo.Dress(_car, "2f5fb3");
+        if (!_auto) _car.AddChild(new PlayerDriver());
+        if (_level.IsNight) _car.GetNode("Body").AddChild(new CarLights());
+        AddChild(_car);
+        _car.Place(_level.Start);
+        _level.Follow = _car;
+        _level.PaceNoteDue += i => { _call = (_level.PaceNotes[i].Into ? "into " : "") + _level.PaceNotes[i].Call; _callAge = 0; };
+        _level.Finished += Finish;
+        _camera = new Camera3D { Fov = 65, Far = 3000 };
+        AddChild(_camera);
+        _camera.MakeCurrent();
+        GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
+        _label = new Label { Position = new Vector2(20, 16) };
+        _label.AddThemeFontSizeOverride("font_size", 24);
+        _label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _label.AddThemeConstantOverride("outline_size", 6);
+        var layer = new CanvasLayer { Visible = _shots == null };
+        layer.AddChild(_label);
+        AddChild(layer);
+        if (_shots != null) Shoot();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_done || _level.Length == 0 || _shots != null) return;
+        _time += delta;
+        _callAge += delta;
+        if (!_auto) return;
+        Steer();
+        _top = Math.Max(_top, _car.SpeedMs);
+        for (int i = 0; i < 4; i++) _felt.Add(_car.WheelSurface(i));
+        _stuck = _car.SpeedMs < 1 && _time > 4 ? _stuck + delta : 0;
+        float side = (_level.GlobalTransform.AffineInverse() * _car.GlobalPosition - _level.At(_level.Progress).Origin).Dot(_level.At(_level.Progress).Basis.X);
+        if (Math.Abs(side) > _level.WidthAt(_level.Progress) / 2) _wall += delta;
+        float fall = _level.At(_level.Progress).Origin.Y - _car.GlobalPosition.Y;
+        if (_stuck > 4 || fall > 4 || _time > _level.Length / 5)
+        {
+            GD.Print($"FAIL stopped at {_level.Progress:0} m, {fall:0.0} m below the road, {side:0.0} m right of the middle, {_time:0} s");
+            _done = true;
+            if (_check) GetTree().Quit(1);
+        }
+    }
+
+    /// <summary>Aims at a point ahead and brakes for the tightest bend it can see.</summary>
+    private void Steer()
+    {
+        float s = _level.Progress, v = _car.SpeedMs;
+        Vector3 to = _car.ToLocal(_level.ToGlobal(_level.At(s + 6 + v * 0.55f).Origin));
+        _car.Steer = Math.Clamp(Mathf.Atan2(to.X, -to.Z) * 2.6f, -1, 1);
+        float limit = 50;
+        for (float d = 4; d < 110; d += 6)
+        {
+            Basis a = _level.At(s + d).Basis, b = _level.At(s + d + 8).Basis;
+            float bend = a.Z.AngleTo(b.Z) / 8;
+            float corner = Mathf.Sqrt(6.0f / Math.Max(bend, 0.0015f));
+            limit = Math.Min(limit, Mathf.Sqrt(corner * corner + 2 * 5.0f * d));
+        }
+        _car.Gas = v < limit ? 1 : 0;
+        _car.Brake = v > limit + 1.5f ? 1 : 0;
+    }
+
+    private void Finish()
+    {
+        if (_done) return;
+        _done = true;
+        _call = $"Finish, {_time:0.0} s";
+        _callAge = 0;
+        GD.Print($"ok   {_level.Title}: {_level.Length:0} m driven in {_time:0.0} s, top speed {_top * 3.6f:0} km/h, {_wall:0.0} s off the road, surfaces {string.Join(", ", _felt.Order())}");
+        if (_check) GetTree().Quit();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_level.Length == 0 || _shots != null) return;
+        Vector3 at = _car.GlobalPosition;
+        _camera.GlobalPosition = at + _car.GlobalBasis * new Vector3(0, 2.4f, 6.2f);
+        _camera.LookAt(at + Vector3.Up * 1.1f);
+        _label.Text = $"{_car.SpeedMs * 3.6f:0} km/h   {_level.Progress:0} of {_level.Length:0} m   {_time:0.0} s\n{(_callAge < 2.5 ? _call : "")}";
+        if (Input.IsPhysicalKeyPressed(Key.R) && !_auto)
+        {
+            _car.Place(_level.Start);
+            _level.Restart();
+            (_time, _done) = (0, false);
+        }
+    }
+
+    private async void Shoot()
+    {
+        DirAccess.MakeDirRecursiveAbsolute(_shots!);
+        string? wanted = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("count="))?[6..];
+        int count = Math.Max(2, int.TryParse(wanted, out int n) ? n : 6);
+        for (int i = 0; i < count; i++)
+        {
+            float s = 6 + (_level.Length - 60) * i / (count - 1);
+            _car.Place(_level.At(s + 9, 1.6f));
+            _camera.GlobalPosition = _level.At(s).Origin + Vector3.Up * 2.3f;
+            _camera.LookAt(_level.At(s + 16).Origin + Vector3.Up * 1.2f);
+            for (int k = 0; k < 4; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{i:00}_{s:0000}m.png");
+        }
+        GetTree().Quit();
+    }
+}
