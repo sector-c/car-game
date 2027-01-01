@@ -50,6 +50,9 @@ public partial class SlideCar : CharacterBody3D
     public bool IsHandbrakeOn => Handbrake;
     public bool IsAirborne { get; private set; }
 
+    /// <summary>How far another car reaches into this one, pointing away from it. Null if none does.</summary>
+    public Vector3? Contact { get; internal set; }
+
     private readonly float[] _travel = new float[4];
     private readonly float[] _compression = new float[4];
     private readonly bool[] _grounded = new bool[4];
@@ -58,7 +61,7 @@ public partial class SlideCar : CharacterBody3D
     private readonly List<(CollisionShape3D Shape, Transform3D Placed)> _shapes = new();
     private Node3D? _body;
     private Vector3 _shove;
-    private float _wallPush, _carPush;
+    private float _wallPush;
     private float _rise, _pitch, _roll, _pitchRate, _rollRate;
 
     /// <summary>Wheel order for all wheel values: front left, front right, rear left, rear right.</summary>
@@ -70,6 +73,25 @@ public partial class SlideCar : CharacterBody3D
     /// <summary>In radians per second, positive when rolling forward.</summary>
     public float WheelSpinRate(int wheel) =>
         wheel >= 2 && Handbrake ? 0 : Model.Speed / WheelRadius;
+
+    public override void _EnterTree() => CarContact.Add(this);
+
+    public override void _ExitTree() => CarContact.Remove(this);
+
+    /// <summary>The first box-shaped collision shape. Other cars hit that.</summary>
+    internal bool HitBox(out Transform3D placed, out Vector3 half)
+    {
+        foreach ((CollisionShape3D shape, _) in _shapes)
+        {
+            if (shape.Disabled || shape.Shape is not BoxShape3D box) continue;
+            placed = shape.GlobalTransform;
+            half = box.Size / 2;
+            return true;
+        }
+        placed = default;
+        half = default;
+        return false;
+    }
 
     public override void _Ready()
     {
@@ -99,8 +121,9 @@ public partial class SlideCar : CharacterBody3D
         {
             Heading = HandlingModel.FromRadians(Mathf.Atan2(forward.X, -forward.Z)),
         };
-        _rise = _pitch = _roll = _pitchRate = _rollRate = _wallPush = _carPush = 0;
+        _rise = _pitch = _roll = _pitchRate = _rollRate = _wallPush = 0;
         _shove = Vector3.Zero;
+        Contact = null;
         IsAirborne = false;
         Array.Fill(_travel, RestTravel);
         GlobalPosition = where.Origin;
@@ -124,27 +147,30 @@ public partial class SlideCar : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        CarContact.Update();
+        _shove *= Tuning.HitFade;
+        if (Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
         UpdateBody();
         Model.Step(new HandlingInput
         {
             Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, ManualGear = ManualGear,
             FrontLeft = _surface[0], FrontRight = _surface[1],
             RearLeft = _surface[2], RearRight = _surface[3],
-            Airborne = IsAirborne, WallPush = _wallPush, CarPush = _carPush,
+            Airborne = IsAirborne, WallPush = _wallPush,
+            CarPush = Math.Abs(_shove.X) + Math.Abs(_shove.Z),
         });
         float heading = HandlingModel.ToRadians(Model.Heading);
         var forward = new Vector3(Mathf.Sin(heading), 0, -Mathf.Cos(heading));
         Pose();
         Move(forward * (Model.Speed / 60) + _shove);
-        _shove *= 0.8f;
         // Lets other nodes read Velocity as usual. It does not drive the car.
         Velocity = forward * Model.Speed + Vector3.Up * (_rise * 60);
     }
 
-    /// <summary>Moves flat along the ground plane. Walls and cars hold it back but never turn it.</summary>
+    /// <summary>Moves flat along the ground plane. Walls hold it back but never turn it.</summary>
     private void Move(Vector3 motion)
     {
-        _wallPush = _carPush = 0;
+        _wallPush = 0;
         for (int i = 0; i < 4 && motion.LengthSquared() > 1e-10f; i++)
         {
             using KinematicCollision3D? hit = MoveAndCollide(motion);
@@ -160,16 +186,7 @@ public partial class SlideCar : CharacterBody3D
             }
             normal = normal.Normalized();
             float blocked = Math.Max(-rest.Dot(normal), 0);
-            if (hit.GetCollider() is SlideCar other)
-            {
-                _carPush += blocked;
-                other.Shove(-normal * blocked * 0.1f);
-                Shove(normal * blocked * 0.1f);
-            }
-            else
-            {
-                _wallPush += blocked;
-            }
+            _wallPush += blocked;
             motion = rest + normal * blocked;
             motion.Y = 0;
         }
