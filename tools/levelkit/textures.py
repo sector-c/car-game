@@ -49,7 +49,7 @@ def road(surface, seed, p):
     edge = step(x + (mid - .5)*.10, .90, 1.0)
     base = {k.rstrip("2"): v for k, v in p["road"].items()}[surface]
     a = mix(np.array(base)*.72, np.array(base)*1.28, .25*big + .35*mid + .4*grit)
-    if surface == "Tarmac":
+    if surface in ("Tarmac", "Tunnel"):
         a = a*(1 - .20*track[..., None])
         stones = noise(n, .006, seed + 3, .1) > .86
         a = mix(a, (168, 166, 160), stones*.45)
@@ -334,7 +334,7 @@ def checker(n=256):
     return image(np.repeat(a, 3, 2))
 
 
-def sky(p, seed, sun, w=2048, night=False):
+def sky(p, seed, sun, w=2048, night=False, city=False):
     """Panorama with a haze band, clouds on a flat layer and two far ridges. sun is a unit vector toward the sun, or the moon."""
     h = w//2
     az = (np.arange(w) + .5)/w*2*math.pi                      # Godot's panorama starts at -Z and turns right
@@ -365,10 +365,33 @@ def sky(p, seed, sun, w=2048, night=False):
         a = mix(a, (236, 238, 228), step(s, .99978, .99986))
     else:
         a = a + np.array([255, 236, 200])*(.35*s**24 + .9*s**900)[..., None]
-    for k, (lift, amp) in enumerate(((.075, .05), (.03, .035))):
+    if city:
+        a = skyline(a, E, p, seed + 7, night)
+    for k, (lift, amp) in enumerate(() if city else ((.075, .05), (.03, .035))):
         r = sum(rng.normal()/m**1.1*np.sin(m*az + rng.random()*6.28) for m in range(1, 60))
         r = lift + amp*r/abs(r).max()
         ridge = step(r[None] - E, 0, .0022)
         a = mix(a, mix(p["haze"], np.array((3, 5, 8)) if night else np.array(p["leaf"]["conifer"][0])*.9, .22 + .25*k)[None, None], ridge)
     a = np.where((E < 0)[..., None], np.array(p["haze"])*.8, a)
     return image(a)
+
+
+def skyline(a, E, p, seed, night):
+    """Three rows of far towers, each paler than the one before it. At night they are dark with a few lit windows."""
+    h, w = E.shape
+    rng = np.random.default_rng(seed)
+    for k, (lift, amp) in enumerate(((.050, .085), (.040, .060), (.030, .040))):
+        top, x = np.zeros(w), 0
+        while x < w:
+            n = int(w*rng.uniform(.0025, .009))
+            top[x:x + n] = lift*rng.uniform(.3, 1) + amp*rng.random()**4
+            x += n
+        body = mix(p["haze"], (10, 12, 18) if night else (84, 96, 108), .30 + .22*k)
+        inside = E < top[None]
+        a = np.where(inside[..., None], body, a)
+        if night:
+            y, c = np.mgrid[:h, :w]
+            lit = rng.random((h//4 + 1, w//3 + 1))[y//4, c//3] < .16
+            lit &= inside & (E > -.01) & (y % 4 < 2) & (c % 3 < 2)
+            a = np.where(lit[..., None], np.array([214, 176, 120])*(.35 + .22*k), a)
+    return a

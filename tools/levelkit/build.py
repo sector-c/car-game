@@ -16,7 +16,12 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import textures as tx
 from glb import Glb
-from levelkit import CELL, CHUNK, ROW, SIDES, STRIPS, TILE, Level, grid_tris, nearest, normals, prototypes
+import citytex as ct
+from city import City, car, city_materials, dress, zebra
+from city import NIGHT as CITY_NIGHT
+from city import SIDES as CITY_SIDES
+from levelkit import CHUNK, ROW, SIDES, TILE, Level, Plant, grid_tris, nearest, normals, prototypes
+from mesh import Bag, box, panel, strip
 from route import STEP, pace_notes
 
 SURFACES = ("Tarmac", "Gravel", "Dirt", "Snow", "Wet", "Water", "Tunnel",
@@ -32,10 +37,14 @@ def validate(spec):
     """Names that would stop the build, caught with a readable message."""
     wrong = []
     names = lambda v: {v} if isinstance(v, str) else {n for _, n in v}
-    for key, known in (("surface", SURFACES), ("left", SIDES), ("right", SIDES)):
+    city = spec.get("place") == "city"
+    sides = CITY_SIDES if city else SIDES
+    if spec.get("place", "country") not in ("country", "city"):
+        wrong.append(f"place: {spec['place']!r} should be country or city")
+    for key, known in (("surface", SURFACES), ("left", sides), ("right", sides)):
         wrong += [f"{key}: {n!r} is not one of {', '.join(known)}" for n in sorted(names(spec[key]) - set(known))]
     wrong += [f"palette road: no colour for {n!r}" for n in sorted({n.rstrip('2') for n in names(spec["surface"])} - set(spec["palette"]["road"]))]
-    wrong += [f"palette leaf: no colours for {n!r}" for n in sorted({*spec["mix"], "bush", "tuft"} - set(spec["palette"]["leaf"]))]
+    wrong += [f"palette leaf: no colours for {n!r}" for n in sorted({*spec["mix"], *(() if city else ("bush", "tuft"))} - set(spec["palette"]["leaf"]))]
     wrong += [f"line: {seg!r} should be straight, left or right" for seg in spec["line"] if seg[0] not in ("straight", "left", "right")]
     if spec.get("time", "day") not in ("day", "night"):
         wrong.append(f"time: {spec['time']!r} should be day or night")
@@ -69,16 +78,36 @@ def checks(lv):
     say(worst > 30 or lips[0] < (worst - need + 2)*1.6, f"they differ {lips[0]:.0f} m in height, which the slope between them must hold")
     cs = r.corners()
     share = sum(x["end"] - x["start"] for x in cs)/r.length
-    say(.3 <= share <= .85, f"{len(cs)} corners on {share*100:.0f}% of the road, range 30 to 85")
+    city = isinstance(lv, City)
+    low, far = (15, 500) if city else (30, 320)              # city roads run straighter
+    say(low/100 <= share <= .85, f"{len(cs)} corners on {share*100:.0f}% of the road, range {low} to 85")
     straight = max([b["start"] - a["end"] for a, b in zip(cs, cs[1:])] + [0])
-    say(straight <= 320, f"longest straight between corners {straight:.0f} m, limit 320")
+    say(straight <= far, f"longest straight between corners {straight:.0f} m, limit {far}")
     late = [f"{k} at {v[0]}" for k in ("surface", "left", "right", "width") if isinstance(lv.spec[k], list) for v in lv.spec[k] if v[0] >= r.length]
     late += [f"checkpoint at {v}" for v in lv.spec.get("checkpoints", []) if v > r.length - spec_run_out(lv)]
     say(not late, f"every zone starts before the end at {r.length:.0f} m" + (f", except {', '.join(late)}" if late else ""))
-    d, i = nearest(lv.tree_xy, c)
-    say((d - r.width[i]/2).min() > 2.5, f"closest tree trunk is {(d - r.width[i]/2).min():.1f} m from the road, 2.5 needed")
+    if len(lv.tree_xy):
+        d, i = nearest(lv.tree_xy, c)
+        say((d - r.width[i]/2).min() > 2.5, f"closest tree trunk is {(d - r.width[i]/2).min():.1f} m from the road, 2.5 needed")
+    if city:
+        out += city_checks(lv)
     step = np.abs(np.diff(r.grade))/STEP
     say(step.max() < .02, f"sharpest crest or dip bends {step.max()*100:.2f}% per metre, limit 2")
+    return out
+
+
+def city_checks(lv):
+    """What a road through a city must respect: streets at ground level, tunnels deep enough, walls where the road is raised."""
+    r, out = lv.route, []
+    y = r.pos[:, 1]
+    def say(bad, text):
+        where = ", ".join(f"{k*STEP:.0f} m" for k in np.flatnonzero(bad)[:1])
+        out.append((not bad.any(), text + (f", wrong from {where}" if bad.any() else "")))
+    street, cutting = (sum((lv.kind[k] == name).astype(int) for k in ("left", "right")) > 0 for name in ("street", "cutting"))
+    say(street & (abs(y) > .45), f"{street.sum()*STEP:.0f} m of street lies at ground level, within 0.45 m")
+    say(cutting & (y > .6), f"{cutting.sum()*STEP:.0f} m of cutting lies below ground level")
+    say(lv.under & (y > -6.2), f"{lv.under.sum()*STEP:.0f} m of tunnel is at least 6.2 m deep")
+    say((y < -.6) & ~cutting & ~lv.under, "every stretch below ground has cutting or tunnel sides")
     return out
 
 
@@ -90,11 +119,14 @@ def materials(g, spec, seed):
         tex[name] = tx.road(name, seed, p)
         m["road_" + name] = g.material("road_" + name, tex[name], rough=.92)
         m["blend_" + name] = g.material("overlay_blend_" + name, tex[name], alpha="BLEND", rough=.92)
-    m["shoulder"] = g.material("shoulder", tx.shoulder(seed + 1, p))
-    m["gutter"] = g.material("gutter", tx.concrete(seed + 2, p))
-    m["grass"] = g.material("grass", tx.grass(seed + 3, p))
-    m["rock"] = g.material("rock", tx.rock(seed + 4, p))
-    m["wall"] = g.material("wall", tx.wall(seed + 5, p))
+    city = spec.get("place") == "city"
+    if "road_Tunnel" in m:
+        lit = ct.washed(tex["Tunnel"], (1, .62, .24), .42)
+        m["road_Tunnel"] = g.material("road_Tunnel", tex["Tunnel"], glow=lit, rough=.92)
+    if city:
+        city_materials(g, spec, seed, m)
+    else:
+        country_materials(g, spec, seed, m)
     m["paint"] = g.material("overlay_paint", tx.paint(seed + 6), alpha="BLEND")
     m["skid"] = g.material("overlay_skid", tx.skid(seed + 7), alpha="BLEND")
     m["canopy"] = g.material("overlay_canopy", tx.canopy_shadow(seed + 8, p.get("shadow", .72)), alpha="BLEND")
@@ -104,66 +136,32 @@ def materials(g, spec, seed):
     m["sign_right"] = g.material("sign_right", tx.chevron(True), rough=.6)
     m["lamp"] = g.material("glow_lamp", color=(1, .86, .62, 1))
     m["checker"] = g.material("checker", tx.checker(), rough=.7, double=True)
-    m["forest"] = g.material("forest", tx.forest_strip(seed + 10, list(spec["mix"]), p), alpha="MASK", cutoff=.4, double=True)
     return m
+
+
+def country_materials(g, spec, seed, m):
+    p = spec["palette"]
+    m["shoulder"] = g.material("shoulder", tx.shoulder(seed + 1, p))
+    m["gutter"] = g.material("gutter", tx.concrete(seed + 2, p))
+    m["grass"] = g.material("grass", tx.grass(seed + 3, p))
+    m["rock"] = g.material("rock", tx.rock(seed + 4, p))
+    m["wall"] = g.material("wall", tx.wall(seed + 5, p))
+    m["forest"] = g.material("forest", tx.forest_strip(seed + 10, list(spec["mix"]), p), alpha="MASK", cutoff=.4, double=True)
 
 
 def plant_materials(g, spec, seed):
     p, l = spec["palette"], spec["palette"]["leaf"]
-    im = {"bark": tx.bark(seed, p), "tuft": tx.tuft(seed + 1, *l["tuft"]), "bush": tx.bush(seed + 2, *l["bush"], spec.get("flower"))}
+    im = {"bark": tx.bark(seed, p)}
+    if spec.get("place") != "city":
+        im.update(tuft=tx.tuft(seed + 1, *l["tuft"]), bush=tx.bush(seed + 2, *l["bush"], spec.get("flower")))
     for k in spec["mix"]:
         if k == "conifer":
             im["needles"], im["conifer_card"] = tx.needles(seed + 3, *l[k], p["bark"]), tx.conifer(seed + 4, *l[k], p["bark"])
         else:
             im[f"{k}_leaf"], im[f"{k}_card"] = tx.leaves(seed + 5, *l[k]), tx.broadleaf(seed + 6, *l[k], p["bark"])
-    return {k: g.material(k, v.convert("RGB") if k == "bark" else v, alpha="OPAQUE" if k == "bark" else "MASK", cutoff=.4, double=k != "bark")
+    made = {"car_paint": g.material("car_paint", rough=.35), "car_dark": g.material("car_dark", color=(.05, .06, .07, 1), rough=.25)} if spec.get("place") == "city" else {}
+    return made | {k: g.material(k, v.convert("RGB") if k == "bark" else v, alpha="OPAQUE" if k == "bark" else "MASK", cutoff=.4, double=k != "bark")
             for k, v in im.items()}
-
-
-# ---------------------------------------------------------------- mesh helpers
-class Bag:
-    """Collects triangles by material, one mesh per chunk."""
-
-    def __init__(self):
-        self.d = {}
-
-    def add(self, mat, P, T, U, C=None, N=None):
-        P, T = np.asarray(P, float).reshape(-1, 3), np.asarray(T).reshape(-1, 3)
-        q = self.d.setdefault(mat, [[], [], [], [], [], 0])
-        C = np.ones((len(P), 4)) if C is None else np.asarray(C, float).reshape(len(P), -1)
-        if C.shape[1] == 3:
-            C = np.hstack([C, np.ones((len(P), 1))])
-        for k, v in zip(range(5), (P, T + q[5], np.asarray(U, float).reshape(-1, 2), C, normals(P, T) if N is None else N)):
-            q[k].append(v)
-        q[5] += len(P)
-
-    def write(self, g, name, mats, extras=None):
-        prims = [dict(pos=np.concatenate(P), tri=np.concatenate(T), uv=np.concatenate(U), col=np.concatenate(C), nrm=np.concatenate(N), material=mats[m])
-                 for m, (P, T, U, C, N, _) in self.d.items()]
-        if prims:
-            g.mesh(name, prims, extras)
-        return sum(len(p["tri"]) for p in prims)
-
-
-def box(bag, mat, c, x, y, z, col):
-    """A box from its centre and three half axes."""
-    for a, b, n in ((x, y, z), (-x, y, -z), (-z, y, x), (z, y, -x), (x, -z, y)):
-        P = np.array([c + n - a - b, c + n + a - b, c + n + a + b, c + n - a + b])
-        bag.add(mat, P, [[0, 1, 2], [0, 2, 3]], [[0, 1], [1, 1], [1, 0], [0, 0]], np.repeat([col], 4, 0))
-
-
-def panel(bag, mat, c, x, y, col, both=None):
-    n = np.cross(x, y)
-    n = n/np.linalg.norm(n)*.03
-    for s, m in ((1, mat), (-1, both or "post")):
-        P = np.array([c + s*n - s*x - y, c + s*n + s*x - y, c + s*n + s*x + y, c + s*n - s*x + y])
-        bag.add(m, P, [[0, 1, 2], [0, 2, 3]], [[0, 1], [1, 1], [1, 0], [0, 0]], np.repeat([col], 4, 0))
-
-
-def strip(P, sides=1):
-    """Triangles for a rows by columns grid. Left-hand sides run outward to the left, so they wind the other way."""
-    T = grid_tris(*P.shape[:2])
-    return T if sides > 0 else T[:, ::-1]
 
 
 # ---------------------------------------------------------------- the level
@@ -192,7 +190,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
     # roadsides
     for side, sign in (("left", -1), ("right", 1)):
         pts = np.stack([lv.side_point(side, i, j) for j in range(8)], 1)
-        mats = np.array([SIDES[k]["mats"] + ["grass"] for k in lv.kind[side][i]])
+        mats = np.array([(lv.sides[k]["mats"] + ["grass"])[:7] for k in lv.kind[side][i]])
         across = np.concatenate([np.zeros((len(i), 1)), np.cumsum(np.linalg.norm(np.diff(pts, axis=1), axis=2), 1)], 1)
         T = strip(pts, sign)
         N = normals(pts.reshape(-1, 3), T).reshape(pts.shape)
@@ -204,8 +202,8 @@ def build_chunk(lv, a, b, far, bag, road, over):
                 k = np.flatnonzero(on)
                 t = np.concatenate([np.stack([k*2, k*2 + 1, k*2 + 2], 1), np.stack([k*2 + 1, k*2 + 3, k*2 + 2], 1)])
                 t = t if sign > 0 else t[:, ::-1]
-                flat = name in ("grass", "shoulder")
-                U = P[..., [0, 2]]/TILE[name] if flat and j not in (0, 1) else np.stack([np.repeat(r.s[i][:, None], 2, 1)/TILE[name], -across[:, j:j + 2]/TILE[name]], -1)
+                flat, size = name in ("grass", "shoulder", "pave"), lv.tile[name]
+                U = P[..., [0, 2]]/size if flat and j not in (0, 1) else np.stack([np.repeat(r.s[i][:, None], 2, 1)/size, -across[:, j:j + 2]/size], -1)
                 c = tint[:, j:j + 2].copy()
                 if name == "gutter" and j < 2:
                     c *= .8
@@ -231,7 +229,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
                 box(bag, "post", e + up*.42, r.right[i[k]]*.05, up*.44, r.forward[i[k]]*.05, lv.tint(e[None])[0]*1.1)
     # painted lines, on tarmac only
     half = r.width[i]/2
-    hard = np.array([lv.surface[k].startswith(("Tarmac", "Wet")) for k in i])
+    hard = np.array([lv.surface[k].startswith(("Tarmac", "Wet", "Tunnel")) for k in i])
     for k in np.flatnonzero(hard[:-1] & hard[1:]):
         seg = i[k:k + 2]
         lines = [(-1 + .30/half[k], .07), (1 - .30/half[k], .07)]
@@ -287,8 +285,9 @@ def build_chunk(lv, a, b, far, bag, road, over):
         k = int(np.argmin(np.linalg.norm(r.pos - foot, axis=1)))*STEP
         if a <= k < b:
             col = np.maximum(lv.tint(foot[None])[0], .25)
-            box(bag, "post", foot + up*2.1, out*.055, up*2.25, f*.055, col)
-            box(bag, "post", (foot + up*4.32 + head + up*.02)/2 + up*.02, out*.58, up*.035, f*.035, col)
+            tall, arm = head[1] - foot[1], np.linalg.norm((head - foot)[[0, 2]])
+            box(bag, "post", foot + up*(tall/2 - .05), out*.055, up*(tall/2 + .1), f*.055, col)
+            box(bag, "post", (foot + up*(tall + .02) + head + up*.02)/2 + up*.02, out*(arm/2 + .03), up*.035, f*.035, col)
             box(bag, "lamp" if lv.night else "post", head - up*.06, out*.26, up*.06, f*.11, (1, 1, 1))
     for V, U, s, off in far:
         if a <= s < b:
@@ -346,6 +345,7 @@ def write_map(lv, notes, path):
     lo, hi = r.pos.min(0)[[0, 2]] - 45, r.pos.max(0)[[0, 2]] + 45
     k = min(W/(hi[0] - lo[0]), 1100/(hi[1] - lo[1]))
     H = int((hi[1] - lo[1])*k)
+    city = isinstance(lv, City)
     im = Image.new("RGB", (W, H + 260), (24, 30, 28))
     ox = (W - (hi[0] - lo[0])*k)/2
     px = lambda p: (ox + (p[..., 0] - lo[0])*k, (p[..., 1] - lo[1])*k)
@@ -356,12 +356,16 @@ def write_map(lv, notes, path):
     light = np.clip(.75 - gx*.10 - gy*.16, .35, 1.25)
     base = np.array([118, 132, 88])*(1 - cov[..., None]) + np.array([46, 78, 44])*cov[..., None]
     base = np.where((np.floor(h/10) != np.floor(np.roll(h, 1, 1)/10))[..., None], base*.72, base)
+    if city:
+        u, v = np.clip(np.searchsorted(lv.fx, xs), 0, len(lv.fx) - 1), np.clip(np.searchsorted(lv.fz, ys), 0, len(lv.fz) - 1)
+        tall = np.clip(lv.tops[v, u]/70, 0, 1)[..., None]
+        base = np.where(tall > 0, np.array([78, 92, 104])*(1 - tall) + np.array([206, 212, 214])*tall, (52, 56, 56))
     off = (xs < lv.gx[0]) | (xs > lv.gx[-1]) | (ys < lv.gz[0]) | (ys > lv.gz[-1])
     base = np.where(off[..., None], (24, 30, 28), base)
-    light = np.where(off, 1, light)
+    light = np.where(off | city, 1, light)
     im.paste(Image.fromarray(np.clip(base*light[..., None], 0, 255).astype("u1")).resize((P.shape[1]*4, P.shape[0]*4), Image.BILINEAR), (0, 0))
     d = ImageDraw.Draw(im)
-    color = {"Tarmac": (236, 236, 236), "Gravel": (230, 190, 120), "Dirt": (190, 130, 80), "Snow": (200, 225, 250), "Wet": (150, 180, 220)}
+    color = {"Tarmac": (236, 236, 236), "Gravel": (230, 190, 120), "Dirt": (190, 130, 80), "Snow": (200, 225, 250), "Wet": (150, 180, 220), "Tunnel": (240, 150, 60)}
     X, Y = px(r.pos[:, [0, 2]])
     pts = list(zip(X, Y))
     d.line(pts, fill=(20, 20, 20), width=int(r.width.mean()*k) + 6, joint="curve")
@@ -405,9 +409,9 @@ def main():
         spec.update(time="night", name=spec["name"] + "_night", title=spec["title"] + ", night")
     validate(spec)
     if spec.get("time") == "night":
-        spec["_night"] = {**NIGHT, **spec.get("night", {})}
+        spec["_night"] = {**(CITY_NIGHT if spec.get("place") == "city" else NIGHT), **spec.get("night", {})}
         spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
-    lv = Level(spec)
+    lv = City(spec) if spec.get("place") == "city" else Level(spec)
     lv.corners = lv.route.corners()
     notes = pace_notes(lv.route)
     spec["_surfaces"] = sorted(set(lv.surface))
@@ -433,24 +437,36 @@ def main():
         for s in gates:
             if a <= s < b:
                 gantry(lv, s, bag)
+        if isinstance(lv, City):
+            town, roof = Bag(), Bag()
+            dress(lv, a, b, town, roof)
+            zebra(lv, a, b, over)
+            tris += town.write(g, f"town_{n:02d}", mats) + roof.write(g, f"roof_{n:02d}", mats)
         tris += road.write(g, f"road_{n:02d}", mats) + bag.write(g, f"side_{n:02d}", mats) + over.write(g, f"overlay_{n:02d}", mats)
-    for n, (P, near) in enumerate(lv.terrain_tiles()):
+    ground = "lot" if isinstance(lv, City) else "grass"
+    for n, (P, hole) in enumerate(lv.terrain_tiles()):
         T = grid_tris(*P.shape[:2])[:, ::-1]
+        T = T[~hole.ravel()[T].any(1)]
+        if not len(T):
+            continue
         Q = P.reshape(-1, 3)
         N = normals(Q, T)
         if N[:, 1].mean() < 0:
             T, N = T[:, ::-1], -N
-        g.mesh(f"land_{n:02d}", [dict(pos=Q, tri=T, uv=Q[:, [0, 2]]/TILE["grass"], col=lv.tint(Q), nrm=N, material=mats["grass"])])
+        g.mesh(f"land_{n:02d}", [dict(pos=Q, tri=T, uv=Q[:, [0, 2]]/lv.tile[ground], col=lv.tint(Q), nrm=N, material=mats[ground])])
         tris += len(T)
     solid = drive(lv, g)
     g.save(os.path.join(folder, "level.glb"))
     pg = Glb()
     pm = plant_materials(pg, spec, seed + 40)
     protos = prototypes(spec["mix"], seed + 41)
+    if isinstance(lv, City):
+        protos["car"] = car(Plant())
+        del protos["bush"], protos["tuft"]
     for name, p in protos.items():
         pg.mesh(name, p.prims(pm))
     pg.save(os.path.join(folder, "plants.glb"))
-    tx.sky(spec["palette"], seed + 60, lv.sun, night=lv.night, w=4096 if lv.night else 2048).save(os.path.join(folder, "sky.png"))
+    tx.sky(spec["palette"], seed + 60, lv.sun, night=lv.night, w=4096 if lv.night else 2048, city=isinstance(lv, City)).save(os.path.join(folder, "sky.png"))
     # planting, grouped by the chunk it stands next to
     pos = np.array([i[1:4] for i in lv.items])
     names = np.array([i[0] for i in lv.items])
@@ -458,8 +474,9 @@ def main():
     if lv.night:
         light = np.sqrt(lv.glow(pos + [0, 1.5, 0]))
     else:
-        s = 1 - lv.shade(pos + [0, 1.5, 0])*.58
+        s = 1 - lv.shade(pos + [0, 1.5, 0])*(.36 if isinstance(lv, City) else .58)
         light = np.column_stack([s**2, s**2, s**1.7])
+    light = light*np.array([i[6] if len(i) > 6 else (1, 1, 1) for i in lv.items])           # parked cars bring their own colour
     near_i = nearest(pos[:, [0, 2]], r.pos[:, [0, 2]])[1]
     which = np.minimum((near_i*STEP/CHUNK).astype(int), len(chunks) - 1)
     planting = []
@@ -481,7 +498,8 @@ def main():
     pal = spec["palette"]
     data = dict(
         name=spec["name"], title=spec["title"], length=round(r.length, 1), sun=[round(float(x), 4) for x in lv.sun], fog=pal["fog"], sunlight=0.0 if lv.night else pal.get("sunlight", 1.15),
-        night=lv.night, lamps=np.round(lv.heads, 3).ravel().tolist() if lv.night else [], lamp_color=(spec["_night"]["lamp"] if lv.night else []),
+        night=lv.night, lamps=np.round(lv.heads, 3).ravel().tolist() if lv.night else [], lamp_reach=getattr(lv, "lamp_reach", 7.0)*2.3,
+        tunnel_lamps=np.round(getattr(lv, "tube_heads", np.zeros((0, 3))), 3).ravel().tolist(), lamp_color=(spec["_night"]["lamp"] if lv.night else []),
         haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0,
         route=np.round(np.column_stack([r.pos, r.heading, r.width])[::2], 3).ravel().tolist(), route_step=STEP*2,
         pace_notes=notes, planting=planting, props=props,
@@ -490,7 +508,7 @@ def main():
         json.dump(data, f, separators=(",", ":"))
     km = r.length/1000
     print(f"{spec['title']}: {km:.2f} km, {tris:,} triangles ({tris/km:,.0f} per km, {leaf/tris*100:.0f}% plants), {len(lv.items):,} plants, "
-          f"{solid:,} driving triangles, {len(chunks)} chunks, {len(lv.lamps)} lamps")
+          f"{solid:,} driving triangles, {len(chunks)} chunks, {len(lv.lamps)} lamps" + (f", {len(lv.houses)} buildings" if isinstance(lv, City) else ""))
     for f in sorted(os.listdir(folder)):
         print(f"  {f} {os.path.getsize(os.path.join(folder, f))/1e6:.1f} MB")
 

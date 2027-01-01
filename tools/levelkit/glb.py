@@ -50,7 +50,7 @@ class Glb:
         return self._images[key]
 
     def material(self, name, image=None, key=None, color=(1, 1, 1, 1), alpha="OPAQUE", cutoff=.5, rough=.95, double=False,
-                 normal=None, emissive=None):
+                 normal=None, emissive=None, glow=None):
         m = {"name": name, "doubleSided": double, "alphaMode": alpha,
              "pbrMetallicRoughness": {"baseColorFactor": list(color), "metallicFactor": 0, "roughnessFactor": rough}}
         if alpha == "MASK":
@@ -59,8 +59,10 @@ class Glb:
             m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": self.texture(image, key)}
         if normal is not None:
             m["normalTexture"] = {"index": self.texture(normal), "scale": 1}
-        if emissive:
-            m["emissiveFactor"] = list(emissive)
+        if glow is not None:                       # a picture of the light the surface gives off
+            m["emissiveTexture"] = {"index": self.texture(glow)}
+        if emissive or glow is not None:
+            m["emissiveFactor"] = list(emissive or (1, 1, 1))
         self.doc["materials"].append(m)
         return len(self.doc["materials"]) - 1
 

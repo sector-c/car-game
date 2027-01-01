@@ -52,7 +52,11 @@ public partial class Level : Node3D
     private int _nextCheckpoint, _nextNote;
     private bool _finished;
     private Vector3 _last;
-    private Vector3[] _lamps = Array.Empty<Vector3>();
+    private Vector3[] _lamps = Array.Empty<Vector3>();      // street lamps first, then tunnel lamps
+    private int _street;
+    private float _reach = 16;
+    private Color _lampColor = Colors.White;
+    private static readonly Color TunnelColor = new(1, 0.62f, 0.24f);
     private readonly OmniLight3D[] _near = new OmniLight3D[3];
     private readonly Dictionary<Material, Material> _dark = new();
 
@@ -75,7 +79,7 @@ public partial class Level : Node3D
         foreach (MeshInstance3D m in Meshes(world)) Dress(m, seen);
         Plant(d, plants, seen);
         foreach (JsonElement p in d.GetProperty("props").EnumerateArray()) Prop(p);
-        if (IsNight) Lamps(d);
+        Lamps(d);
         if (AddLight) Light(d);
     }
 
@@ -167,7 +171,7 @@ public partial class Level : Node3D
             p.GetProperty("into").GetBoolean())).ToArray();
     }
 
-    /// <summary>Names carry the meaning: drive_Gravel_... is ground, stop_... a wall, overlay_... lies on the road.</summary>
+    /// <summary>Names carry the meaning: drive_Gravel_... is ground, stop_... a wall, overlay_... lies on the road, roof_... covers a tunnel.</summary>
     private void Dress(MeshInstance3D m, HashSet<Material> seen)
     {
         string name = m.Name;
@@ -181,7 +185,8 @@ public partial class Level : Node3D
             return;
         }
         m.LodBias = 100;                            // the levels of detail are built in, so Godot must not thin them
-        m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;     // shade is baked into the vertex colors
+        // Shade is baked into the vertex colors. Only a tunnel's roof casts a real shadow, to keep the sun off the car.
+        m.CastShadow = name.StartsWith("roof_") ? GeometryInstance3D.ShadowCastingSetting.DoubleSided : GeometryInstance3D.ShadowCastingSetting.Off;
         for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
         {
             Tune(m.Mesh.SurfaceGetMaterial(i), seen);
@@ -318,10 +323,12 @@ public partial class Level : Node3D
                 render_mode {{modes}};
                 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
                 uniform vec4 tint : source_color;
+                uniform sampler2D glow : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
                 void fragment() {
                     vec4 t = texture(tex, UV) * tint;
                     ALBEDO = t.rgb * {{(lamp ? "0.0" : "0.8")}};
                     EMISSION = t.rgb * {{(lamp ? "5.0" : "COLOR.rgb * COLOR.rgb * 1.7")}};
+                    EMISSION += texture(glow, UV).rgb * 1.5;
                     ROUGHNESS = {{(name == "rail" || name.StartsWith("sign") ? "0.5" : "0.9")}};
                     SPECULAR = 0.2;
                     {{alpha}}
@@ -331,16 +338,25 @@ public partial class Level : Node3D
         var dark = new ShaderMaterial { Shader = shader, RenderPriority = s.RenderPriority };
         if (s.AlbedoTexture != null) dark.SetShaderParameter("tex", s.AlbedoTexture);
         dark.SetShaderParameter("tint", s.AlbedoColor);
+        if (s.EmissionTexture != null) dark.SetShaderParameter("glow", s.EmissionTexture);
         return _dark[s] = dark;
     }
 
-    /// <summary>A halo on every lamp, and three real lights that move to the lamps nearest the car.</summary>
+    /// <summary>
+    /// A halo on every lamp, and three real lights that move to the lamps nearest the car. Tunnel lamps burn by day too.
+    /// </summary>
     private void Lamps(JsonElement d)
     {
         float[] at = Floats(d.GetProperty("lamps")), c = Floats(d.GetProperty("lamp_color"));
-        _lamps = Enumerable.Range(0, at.Length / 3).Select(i => new Vector3(at[i * 3], at[i * 3 + 1], at[i * 3 + 2])).ToArray();
+        Vector3[] street = Points(at), tunnel = Points(Floats(d.GetProperty("tunnel_lamps")));
+        _lamps = street.Concat(tunnel).ToArray();
+        _street = street.Length;
         if (_lamps.Length == 0) return;
-        var color = new Color(c[0], c[1], c[2]);
+        _reach = d.GetProperty("lamp_reach").GetSingle();
+        if (c.Length == 3) _lampColor = new Color(c[0], c[1], c[2]);
+        for (int i = 0; i < _near.Length; i++)
+            AddChild(_near[i] = new OmniLight3D { LightEnergy = 0, LightCullMask = IsNight ? ~BakedLayer : uint.MaxValue, Position = _lamps[0] });
+        if (_street == 0) return;
         var halo = new ShaderMaterial
         {
             Shader = new Shader
@@ -364,27 +380,35 @@ public partial class Level : Node3D
                     """,
             },
         };
-        halo.SetShaderParameter("tint", color);
+        halo.SetShaderParameter("tint", _lampColor);
         var many = new MultiMesh
         {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, InstanceCount = _lamps.Length,
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, InstanceCount = _street,
             Mesh = new QuadMesh { Size = Vector2.One * 3.4f, Material = halo },
         };
-        for (int i = 0; i < _lamps.Length; i++) many.SetInstanceTransform(i, new Transform3D(Basis.Identity, _lamps[i] + Vector3.Down * 0.12f));
+        for (int i = 0; i < _street; i++) many.SetInstanceTransform(i, new Transform3D(Basis.Identity, _lamps[i] + Vector3.Down * 0.12f));
         AddChild(new MultiMeshInstance3D { Multimesh = many, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = BakedLayer });
-        for (int i = 0; i < _near.Length; i++)
-            AddChild(_near[i] = new OmniLight3D { LightColor = color, LightEnergy = 2.2f, OmniRange = 16, LightCullMask = ~BakedLayer, Position = _lamps[0] });
     }
 
     public override void _Process(double delta)
     {
         if (Follow == null || _lamps.Length == 0) return;
         Vector3 car = ToLocal(Follow.GlobalPosition);
-        Vector3[] close = _lamps.OrderBy(l => l.DistanceSquaredTo(car)).Take(_near.Length).ToArray();
-        for (int i = 0; i < close.Length; i++) _near[i].Position = close[i] + Vector3.Down * 0.3f;
+        int[] close = Enumerable.Range(0, _lamps.Length).OrderBy(i => _lamps[i].DistanceSquaredTo(car)).Take(_near.Length).ToArray();
+        for (int i = 0; i < close.Length; i++)
+        {
+            bool tunnel = close[i] >= _street;
+            _near[i].Position = _lamps[close[i]] + Vector3.Down * 0.3f;
+            _near[i].LightColor = tunnel ? TunnelColor : _lampColor;
+            _near[i].OmniRange = tunnel ? 9 : _reach;
+            // By day these only light the car inside a tunnel. Taller lamps need more power to light it as well.
+            _near[i].LightEnergy = tunnel ? 1.6f : 2.2f * _reach / 16;
+        }
     }
 
     private static IEnumerable<MeshInstance3D> Meshes(Node node) => node.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>();
+
+    private static Vector3[] Points(float[] a) => Enumerable.Range(0, a.Length / 3).Select(i => new Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2])).ToArray();
 
     private static float[] Floats(JsonElement e) => e.EnumerateArray().Select(x => x.GetSingle()).ToArray();
 }

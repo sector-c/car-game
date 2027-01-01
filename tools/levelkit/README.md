@@ -1,6 +1,6 @@
 # levelkit
 
-Builds original levels the way the Hakone course we studied was built: one road, roadsides and hills that follow it, layers of plants, and sunlight baked into the models. One Python file per level goes in, a folder that Godot can drive comes out. [What we measured](../../docs/hakone/construction.md) explains the choices.
+Builds original levels the way the Hakone course we studied was built: one road, roadsides and hills that follow it, layers of plants, and sunlight baked into the models. One Python file per level goes in, a folder that Godot can drive comes out. City levels follow what we measured in two city courses. The choices are explained for [the mountain](../../docs/hakone/construction.md) and for [the city](../../docs/city/construction.md).
 
     pip install numpy pillow
     python3 build.py levels/cedar_pass.py /tmp/out --check            # map and checks, about 3 seconds
@@ -12,11 +12,13 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | File | Purpose |
 |---|---|
 | `levels/cedar_pass.py`, `levels/frost_hollow.py` | Two finished levels to copy from: a wooded mountain pass with a gravel crest, and a snow stage |
+| `levels/lantern_bay.py` | A finished city level: a shopping street, a raised expressway, a cutting and a tunnel |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
-| `textures.py` | Every texture, painted by code |
+| `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
+| `textures.py`, `citytex.py` | Every texture, painted by code |
 | `build.py` | Checks, map, meshes, driving surface and export |
-| `glb.py` | A small GLB writer |
+| `mesh.py`, `glb.py` | Triangle helpers and a small GLB writer |
 | `measure.py` | Prints the Hakone numbers from your own copy of the files |
 
 ## The level file
@@ -41,11 +43,34 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | `props` | `dict(scene="res://...", at=, offset=, turn=, scale=)` for your own models. `offset` is metres right of the centre |
 | `palette` | All colours, plus `clouds`, `fog`, `sunlight` and `shadow` (strength of the leaf shadows) |
 
+## City levels
+
+Set `place="city"`. The ground is flat at height 0, and the road's `heights` decide what it is:
+
+| Height | The road | Sides to use |
+|---|---|---|
+| 0 (within 0.45 m) | A street | `street`: kerb, pavement, fence, trees, shops |
+| Above 0 | A ramp, then a deck on piers from 4.5 m up | `parapet` (concrete), `panel` (sound wall), `railing` (open, with a view) |
+| Below 0 | A cutting between tiled walls | `cutting` |
+| -6.2 or lower | A tunnel, wherever `surface` is `Tunnel` | Set for you |
+
+| Key | Meaning |
+|---|---|
+| `buildings` | `dict(height=22, spread=.42, towers=.06, density=.86, signs=.30, shops=True, styles=[...], walls={style: colour})`. `height` is the usual height in metres, `towers` the share of very tall ones. `density` can be a list along the road |
+| `route_signs` | `(distance, "straight on", "turn off")`: direction signs over the road |
+| `crossings` | Distances of zebra crossings with signals. Put them on streets |
+| `signs_names` | Sixteen invented names for the billboards |
+| `lamps` | 30 by day and night unless set |
+
+Facade styles: `ribbon`, `punched`, `glass`, `flats`, `brick`, `fins`. The palette needs no grass, rock, bush or tuft colours, but `road` needs a colour for `Tunnel` if there is one. Keep 50 m or more between stretches of road, so that buildings fit.
+
+## More keys
+
 Optional: `seed`, `heading`, `easing` (metres to ease into a corner), `camber`, `bumps`, `hills` and `rolling` (strength of the slopes and of the far hills), `margin`, `run_out` (road after the finish, 60) and `verge_surface` (what the roadside drives like, `Dirt`).
 
 ## What comes out
 
-- `level.glb`: `road_*`, `side_*` and `overlay_*` per 128 m of road, `land_*` tiles for the hills, and hidden `drive_SURFACE_*` and `stop_*` meshes for the physics.
+- `level.glb`: `road_*`, `side_*` and `overlay_*` per 128 m of road, `land_*` tiles for the hills, `town_*` and `roof_*` in a city, and hidden `drive_SURFACE_*` and `stop_*` meshes for the physics.
 - `plants.glb` and the planting list in `level.json`: about 20 small models placed thousands of times.
 - `level.json`: route, checkpoints, surfaces and co-driver calls.
 - `sky.png` and `map.png`.
