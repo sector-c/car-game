@@ -1,7 +1,9 @@
-"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final]
+"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final] [--plain [COLOR]]
 
 Writes NAME.glb, NAME.json (anchors and budgets), NAME_livery.png and, unless told not to,
 NAME_sheet.png with four paint views, the wireframe and the detail levels. Exits 1 if a check fails.
+--plain builds the same car with no livery graphics or lettering, in COLOR (#rrggbb or r,g,b) or, without one,
+the car's own base color. Its files end in _plain, so both versions can sit in one OUTDIR.
 """
 import argparse
 import importlib.util
@@ -225,6 +227,18 @@ def render(spec, obs, path, final):
         os.remove(f"{path}_{n}.png")
 
 
+def color(text):
+    """#rrggbb, rrggbb or r,g,b."""
+    t = text.strip().lstrip("#")
+    try:
+        c = tuple(int(v) for v in t.split(",")) if "," in t else tuple(int(t[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        c = ()
+    if len(c) != 3 or len(t) < 5 or not all(0 <= v <= 255 for v in c):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a color: use #rrggbb or r,g,b")
+    return c
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("car")
@@ -232,22 +246,26 @@ def main():
     ap.add_argument("--atlas", type=int, default=1024)
     ap.add_argument("--final", action="store_true", help="larger, cleaner preview sheet")
     ap.add_argument("--no-render", action="store_true")
+    ap.add_argument("--plain", nargs="?", const=True, type=color, metavar="COLOR",
+                    help="no livery graphics or lettering, in COLOR or the car's base color, for traffic cars")
     a = ap.parse_args()
     mod = importlib.util.spec_from_file_location("car", a.car)
     car = importlib.util.module_from_spec(mod)
     mod.loader.exec_module(car)
     spec = car.SPEC
     os.makedirs(a.out, exist_ok=True)
-    path = os.path.join(os.path.abspath(a.out), spec["name"].lower().replace(" ", "_"))
+    path = os.path.join(os.path.abspath(a.out), spec["name"].lower().replace(" ", "_") + ("_plain" if a.plain else ""))
 
     meshes = carkit.assemble(spec)
     atlas = carkit.Atlas(spec, a.atlas)
     try:
-        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"))
+        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"), plain=a.plain)
         car.livery(p)
         p.trim(meshes["openings"])
         if hasattr(car, "stickers"):
             car.stickers(p)
+        if a.plain and not p.wheel_done:
+            p.wheel()
     except FontError as e:
         print("FAIL", e)
         sys.exit(1)
@@ -255,8 +273,11 @@ def main():
     carkit.save_report(spec, meshes, path + ".json")
     result = checks(spec, meshes)
     loose = sorted(set(p.builtin))
-    result.append((not loose, f"lettering uses the car's fonts: {', '.join(spec.get('fonts', {})) or 'none named'}" if not loose
-                   else f"built-in font on {', '.join(loose)}: name a font in SPEC['fonts']"))
+    if a.plain:
+        result.append((not loose, "plain paint in #%02x%02x%02x, no lettering" % p.body_color()))
+    else:
+        result.append((not loose, f"lettering uses the car's fonts: {', '.join(spec.get('fonts', {})) or 'none named'}" if not loose
+                       else f"built-in font on {', '.join(loose)}: name a font in SPEC['fonts']"))
     for ok, text in result:
         print("ok  " if ok else "FAIL", text)
 
