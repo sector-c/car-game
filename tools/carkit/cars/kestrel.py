@@ -54,7 +54,7 @@ def extras(m, lv):
             y = m.surface("top", .36, z)[1]
             m.box("body", "black", (.22, y - .01, z - .035), (.50, y + .014, z + .035), taper=(.96, .2), shift=(0, -.03))
         m.box("body", "black", (0, .185, 1.80), (.72, .203, 2.07), taper=(.98, 1))                    # splitter
-        m.box("body", "tyre", (.62, .05, .80), (.87, .22, .82)); m.box("body", "tyre", (.62, .05, -1.76), (.87, .22, -1.74))
+        m.mudflaps(SPEC)
         m.tube("body", "metal", (.42, .25, -1.88), (.42, .25, -2.07), .045, 8, mirror=False)
         m.disc("body", "black", (.42, .25, -2.071), .037, (0, 0, -1), 8, mirror=False)
         m.box("body", "black", (.10, .22, -1.99), (.30, .34, -1.94))                                  # diffuser blocks

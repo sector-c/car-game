@@ -44,16 +44,16 @@ def extras(m, lv):
         for x in (.13, .345):                                                                           # lamp pod on the bonnet lip
             m.disc("lamps_head", "spot", (x, .945, 1.97), .088, (0, .03, 1), 12, .10)
         m.box("body", "black", (0, .83, 1.82), (.44, .87, 1.95))
-        m.box("body", "black", (0, .165, 1.74), (.76, .185, 2.24), taper=(.97, 1))                       # deep splitter on struts
+        m.box("body", "black", (0, .180, 1.74), (.76, .205, 2.24), taper=(.97, 1))                       # deep splitter on struts
         for x in (.30,):
-            m.box("body", "metal", (x, .18, 2.16), (x + .015, .27, 2.175))
+            m.box("body", "metal", (x, .19, 2.16), (x + .015, .29, 2.175), shift=(0, m.surface("front", x, .28)[2] - 2.170))
         m.box("body", "right", (.80, .19, -.84), (.875, .245, .84), taper=(.95, .99))                    # boxed sill
         m.box("body", "top", (-.16, 1.365, -.02), (.16, 1.435, -.40), taper=(.85, .5), shift=(0, -.10), mirror=False)     # roof scoop
         m.box("body", "black", (-.135, 1.375, -.02), (.135, 1.415, -.017), mirror=False)
         for z in (1.16, 1.28):                                                                           # bonnet vents
             y = m.surface("top", .40, z)[1]
             m.box("body", "black", (.28, y - .01, z - .035), (.54, y + .014, z + .035), taper=(.96, .2), shift=(0, -.03))
-        m.box("body", "tyre", (.63, .05, .82), (.87, .22, .84)); m.box("body", "tyre", (.63, .05, -1.82), (.87, .23, -1.80))
+        m.mudflaps(SPEC)
         for x in (.40, .51):
             m.tube("body", "metal", (x, .26, -2.16), (x, .26, -2.46), .038, 8, mirror=False); m.disc("body", "black", (x, .26, -2.461), .030, (0, 0, -1), 8, mirror=False)
 

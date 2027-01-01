@@ -51,7 +51,7 @@ def extras(m, lv):
             m.disc("lamps_head", "spot", (x, 1.995, .98), .09, (0, -.06, 1), 12, .10)
         m.box("body", "black", (0, .40, 2.27), (.50, .44, 2.31)); m.box("body", "black", (0, .60, 2.27), (.30, .635, 2.305))  # bull bar
         m.box("body", "black", (.27, .30, 2.26), (.305, .635, 2.305))
-        m.box("body", "black", (0, .25, 1.96), (.72, .275, 2.24), taper=(.98, 1))
+        m.box("body", "black", (0, .265, 1.96), (.72, .292, 2.24), taper=(.98, 1))
         # Spare wheel on the back door
         c = (-.26, .88, -2.31)
         m.tube("body", "tyre", (c[0], c[1], -2.22), (c[0], c[1], -2.40), .30, 16, mirror=False)
@@ -59,9 +59,11 @@ def extras(m, lv):
         m.disc("body", "metal", (c[0], c[1], -2.404), .06, (0, 0, -1), 8, mirror=False)
         for x in (.34, .54):                                                                          # ladder
             m.box("body", "metal", (x - .012, .62, -2.315), (x + .012, 1.90, -2.29), mirror=False)
+            for y, z in ((.70, -2.25), (1.20, -2.24), (1.84, -2.04)):                                 # brackets to the door and the roof edge
+                m.box("body", "metal", (x - .010, y, -2.30), (x + .010, y + .025, z), mirror=False)
         for k in range(6):
             m.box("body", "metal", (.34, .72 + .2*k, -2.312), (.54, .74 + .2*k, -2.292), mirror=False)
-        m.box("body", "tyre", (.60, .06, .76), (.85, .28, .78)); m.box("body", "tyre", (.60, .06, -1.78), (.85, .28, -1.76))
+        m.mudflaps(SPEC)
         m.tube("body", "metal", (.52, .27, -2.05), (.52, .27, -2.33), .04, 8, mirror=False)
         m.disc("body", "black", (.52, .27, -2.331), .032, (0, 0, -1), 8, mirror=False)
 
