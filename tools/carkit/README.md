@@ -11,6 +11,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 |---|---|
 | `cars/kestrel.py`, `cars/vantir.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
 | `cars/falcata.py`, `cars/tabi.py`, `cars/suzaku.py`, `cars/hakuba.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
+| `cars/pronghorn.py`, `cars/dachs.py` | A late 60s pony car and a square 80s saloon |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |
@@ -29,6 +30,10 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
     python3 build.py cars/vantir.py out/ --plain 160,30,28  # a red one
 
 The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
+
+## Seats
+
+Cars ship with empty seats. `"crew": True` in the `cabin` adds two plain figures.
 
 ## Lettering
 
