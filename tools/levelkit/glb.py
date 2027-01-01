@@ -50,13 +50,15 @@ class Glb:
         return self._images[key]
 
     def material(self, name, image=None, key=None, color=(1, 1, 1, 1), alpha="OPAQUE", cutoff=.5, rough=.95, double=False,
-                 normal=None, emissive=None, glow=None):
+                 normal=None, emissive=None, glow=None, slick=None):
         m = {"name": name, "doubleSided": double, "alphaMode": alpha,
              "pbrMetallicRoughness": {"baseColorFactor": list(color), "metallicFactor": 0, "roughnessFactor": rough}}
         if alpha == "MASK":
             m["alphaCutoff"] = cutoff
         if image is not None:
             m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": self.texture(image, key)}
+        if slick is not None:                      # roughness in green, metal in blue
+            m["pbrMetallicRoughness"]["metallicRoughnessTexture"] = {"index": self.texture(slick)}
         if normal is not None:
             m["normalTexture"] = {"index": self.texture(normal), "scale": 1}
         if glow is not None:                       # a picture of the light the surface gives off

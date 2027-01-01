@@ -1,0 +1,37 @@
+# Where these pictures come from
+
+All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them.
+
+| Picture | Source |
+|---|---|
+| facade_glass | [ambientCG Facade001](https://ambientcg.com/a/Facade001) |
+| facade_ribbon | [ambientCG Facade006](https://ambientcg.com/a/Facade006) |
+| facade_punched | [ambientCG Facade018A](https://ambientcg.com/a/Facade018A) |
+| facade_stone | [ambientCG Facade019A](https://ambientcg.com/a/Facade019A) |
+| facade_brick | [ambientCG Facade020A](https://ambientcg.com/a/Facade020A) |
+| facade_fins | [ambientCG Facade021A](https://ambientcg.com/a/Facade021A) |
+| facade_piers | [ambientCG Facade022A](https://ambientcg.com/a/Facade022A) |
+| facade_office | [ambientCG Facade023A](https://ambientcg.com/a/Facade023A) |
+| facade_slab | [ambientCG Facade024A](https://ambientcg.com/a/Facade024A) |
+| facade_flats | [ambientCG Facade025A](https://ambientcg.com/a/Facade025A) |
+| asphalt | [ambientCG Asphalt015](https://ambientcg.com/a/Asphalt015) |
+| concrete | [ambientCG Concrete034](https://ambientcg.com/a/Concrete034) |
+| stained | [ambientCG Concrete031](https://ambientcg.com/a/Concrete031) |
+| tiles | [ambientCG Tiles107](https://ambientcg.com/a/Tiles107) |
+| rock | [ambientCG Rock051](https://ambientcg.com/a/Rock051) |
+| grass | [ambientCG Grass004](https://ambientcg.com/a/Grass004) |
+| moss | [ambientCG Ground037](https://ambientcg.com/a/Ground037) |
+| earth | [ambientCG Ground103](https://ambientcg.com/a/Ground103) |
+| gravel | [ambientCG Gravel022](https://ambientcg.com/a/Gravel022) |
+| snow | [ambientCG Snow014](https://ambientcg.com/a/Snow014) |
+| bark | [ambientCG Bark012](https://ambientcg.com/a/Bark012) |
+| blocks | [ambientCG PavingStones131](https://ambientcg.com/a/PavingStones131) |
+| leaf_broad | [ambientCG LeafSet024](https://ambientcg.com/a/LeafSet024) |
+| leaf_oak | [ambientCG LeafSet016](https://ambientcg.com/a/LeafSet016) |
+| leaf_maple | [ambientCG LeafSet027](https://ambientcg.com/a/LeafSet027) |
+| leaf_sprig | [ambientCG LeafSet019](https://ambientcg.com/a/LeafSet019) |
+| paving | [Poly Haven concrete_pavement_02](https://polyhaven.com/a/concrete_pavement_02) |
+| yard | [Poly Haven asphalt_02](https://polyhaven.com/a/asphalt_02) |
+| litter | [Poly Haven forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) |
+| sky_fair | [Poly Haven kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) |
+| sky_dull | [Poly Haven kloofendal_overcast_puresky](https://polyhaven.com/a/kloofendal_overcast_puresky) |

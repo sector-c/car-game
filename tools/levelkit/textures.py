@@ -1,8 +1,11 @@
-"""Every texture a level uses, painted from noise and drawn leaves. Nothing is copied from a photo or another game."""
+"""Every texture a level uses: free photos (see photos.py) brought to the level's own colours, with wear and joints painted on."""
+import functools
 import math
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+from photos import load, toned
 
 
 def noise(n, scale, seed, beta=2.0, m=None):
@@ -48,7 +51,9 @@ def road(surface, seed, p):
     grit, big, mid = noise(n, .01, seed, .2), noise(n, .5, seed + 1), noise(n, .08, seed + 2, 1.2)
     edge = step(x + (mid - .5)*.10, .90, 1.0)
     base = {k.rstrip("2"): v for k, v in p["road"].items()}[surface]
-    a = mix(np.array(base)*.72, np.array(base)*1.28, .25*big + .35*mid + .4*grit)
+    a = mix(np.array(base)*.80, np.array(base)*1.20, .4*big + .6*mid)
+    close = toned("snow" if surface == "Snow" else "gravel", (1, 1, 1), 1024//3, 1.0, .3)     # single stones, three times across
+    a = a*np.tile(close, (4, 4, 1))[:n, :n] if surface not in ("Tarmac", "Tunnel") else a
     if surface in ("Tarmac", "Tunnel"):
         a = a*(1 - .20*track[..., None])
         stones = noise(n, .006, seed + 3, .1) > .86
@@ -65,59 +70,33 @@ def road(surface, seed, p):
     return image(a)
 
 
-def grass(seed, p, n=512):
-    a = mix(p["grass"][0], p["grass"][1], noise(n, .35, seed))
-    blades = noise(n, .05, seed + 1, .6, n)*.6 + noise(n, .012, seed + 2, .2)*.4
-    a = a*(.55 + .9*blades[..., None])
-    return image(mix(a, p["earth"], step(noise(n, .2, seed + 3), .74, .95)*.6))
+def grass(seed, p, n=1024):
+    lo, hi = np.array(p["grass"][0], float), np.array(p["grass"][1], float)
+    if (lo + hi).mean()/2 > 150:                                # a snowy level
+        return image(toned("snow", (lo + hi)/2*1.03, n, 1.1, .3))
+    a = mix(toned("grass", lo*.62 + hi*.30, n, 1.2, .25), toned("moss", (lo + hi)*.43, n, 1.15, .4), step(noise(n, .3, seed), .45, .7)*.7)
+    return image(mix(a, toned("earth", p["earth"], n, 1.1, .6), step(noise(n, .2, seed + 3), .70, .92)*.7))
 
 
-def shoulder(seed, p, n=512):
-    a = mix(np.array(p["shoulder"])*.6, np.array(p["shoulder"])*1.3, noise(n, .03, seed, .6))
+def shoulder(seed, p, n=1024):
+    a = toned("earth", p["shoulder"], n, 1.25, .5)
     g = np.asarray(grass(seed + 5, p, n), float)
     return image(mix(a, g, step(noise(n, .15, seed + 1, 1.5), .55, .7)*.8))
 
 
 def rock(seed, p, n=1024):
-    """Broken blocks: a few noise layers quantised into ledges, with dark seams and moss on top of them."""
-    a, b = noise(n, .5, seed, 2.0), noise(n, .22, seed + 1, 1.8)
-    h = np.floor((a*5 + b*3)*1.5)/12 + .3*noise(n, .1, seed + 2, 1.4)
-    gy = np.roll(h, 1, 0) - np.roll(h, -1, 0)
-    gx = np.roll(h, 1, 1) - np.roll(h, -1, 1)
-    light = np.clip(.66 + gy*4.5 + gx*2, .12, 1.35)
-    c = mix(p["rock"][0], p["rock"][1], noise(n, .3, seed + 3))*light[..., None]
-    c *= (.75 + .5*noise(n, .02, seed + 4, .5))[..., None]
-    moss = step(noise(n, .25, seed + 5) + np.clip(gy, 0, .1)*3, .66, .85)
-    return image(mix(c, np.array(p["grass"][0])*.8, moss*.75))
+    return image(toned("rock", (np.array(p["rock"][0]) + np.array(p["rock"][1]))*.47, n, 1.25, .55))
 
 
 def wall(seed, p, n=1024):
     """Coursed stone blocks in mortar."""
-    rng = np.random.default_rng(seed)
-    a = np.zeros((n, n, 3)) + np.array(p["concrete"])*.42
-    rows = 8
-    for r in range(rows):
-        y0, y1 = r*n//rows + 4, (r + 1)*n//rows - 4
-        x = -int(rng.integers(0, 90))
-        first = x
-        while x < n + first:
-            w = int(rng.integers(90, 190))
-            if n + first - x - w < 80:
-                w = n + first - x
-            tone = np.array(p["concrete"])*rng.uniform(.62, 1.05)
-            cols = np.arange(x + 4, x + w - 4) % n
-            a[y0:y1, cols] = tone
-            a[y0:y0 + 6, cols] = tone*1.25
-            a[y1 - 8:y1, cols] = tone*.66
-            x += w
-    a *= (.66 + .6*noise(n, .05, seed, 1))[..., None]
     stain = step(noise(n, .4, seed + 1)*.6 + noise(n, .05, seed + 2)*.4, .5, .8)
-    return image(mix(a, np.array(p["grass"][0])*.55, stain*.55))
+    return image(mix(toned("blocks", np.array(p["concrete"])*.72, n, 1.05, .4), np.array(p["grass"][0])*.55, stain*.35))
 
 
-def concrete(seed, p, n=256):
-    a = mix(np.array(p["concrete"])*.6, np.array(p["concrete"])*1.1, .5*noise(n, .3, seed) + .5*noise(n, .03, seed + 1, .5))
-    a[:5] *= .5
+def concrete(seed, p, n=512):
+    a = toned("stained", np.array(p["concrete"])*.86, n, .9, .4)
+    a[:8] *= .55
     return image(a)
 
 
@@ -139,13 +118,34 @@ def skid(seed, n=256):
     return image(a)
 
 
-def bark(seed, p, n=256):
-    a = noise(n, .06, seed, 1, n)
-    a = np.repeat(a[::8], 8, 0)*.55 + noise(n, .05, seed + 1)*.45
-    return image(mix(np.array(p["bark"])*.4, np.array(p["bark"])*1.35, a))
+def bark(seed, p, n=512):
+    return image(toned("bark", np.array(p["bark"])*.9, n, 1.2, .5))
 
 
 # ---------------------------------------------------------------- foliage
+GRID = {"broad": (3, 3, 9), "oak": (3, 2, 6), "maple": (3, 3, 9), "sprig": (1, 3, 3)}        # leaves in one photo: across, down, all
+
+
+@functools.lru_cache(maxsize=256)
+def sprites(kind, size):
+    """Every leaf of a photo in sixteen directions, as brightness around 1 and cover."""
+    sheet = load("leaf_" + kind, "RGBA")
+    across, down, _ = GRID[kind]
+    w, h, out = sheet.width//across, sheet.height//down, []
+    for k in range(across*down):
+        one = sheet.crop((k % across*w, k//across*h, (k % across + 1)*w, (k//across + 1)*h))
+        one = one.crop(one.getchannel("A").point(lambda v: 255*(v > 90)).getbbox())
+        big = Image.new("RGBA", (max(one.size),)*2)
+        big.paste(one, ((big.width - one.width)//2, (big.height - one.height)//2))
+        turns = []
+        for a in range(16):
+            px = np.asarray(big.rotate(a*22.5, Image.BICUBIC).resize((size, size), Image.LANCZOS), float)
+            grey, cover = px[..., :3].mean(2), px[..., 3]
+            turns.append((np.clip(grey/max(1, grey[cover > 128].mean() if (cover > 128).any() else 1), .55, 1.6), np.clip(cover*(1.9 if kind == "sprig" else 1.2), 0, 255)))
+        out.append(turns)
+    return out
+
+
 class Card:
     """Leaves drawn dark to light inside blobs, so each clump reads as a lit ball."""
 
@@ -155,13 +155,21 @@ class Card:
         self.d = ImageDraw.Draw(self.im)
         self.mean = []
 
+    def leaf(self, kind, x, y, size, turn, col):
+        """One photographed leaf or sprig in the wanted colour."""
+        light, cover = sprites(kind, max(8, int(size/2 + .5)*4))[int(self.rng.integers(99)) % GRID[kind][2]][int(turn/math.pi*8) % 16]
+        px = np.dstack([np.clip(light[..., None]*col, 0, 255), cover]).astype("u1")
+        im = Image.fromarray(px)
+        self.im.paste(im, (int(x - im.width/2), int(y - im.height/2)), im.getchannel("A"))
+
     def limb(self, pts, w0, w1, color):
         for i in range(len(pts) - 1):
             t = i/max(1, len(pts) - 1)
             self.d.line([tuple(pts[i]), tuple(pts[i + 1])], fill=(*[int(c) for c in color], 255), width=max(1, int(w0*(1 - t) + w1*t)))
 
-    def blob(self, cx, cy, rx, ry, count, size, dark, light, spread=1.0):
+    def blob(self, cx, cy, rx, ry, count, size, dark, light, spread=1.0, kind="broad"):
         r = self.rng
+        count = int(count*1.5) if size >= 9 and kind != "sprig" else count
         a = r.random(count)*2*math.pi
         q = np.sqrt(r.random(count))*spread
         x, y = cx + np.cos(a)*q*rx, cy + np.sin(a)*q*ry
@@ -171,6 +179,9 @@ class Card:
             c, n = math.cos(t)*s, math.sin(t)*s
             col = np.array(dark)*(1 - lit[i]) + np.array(light)*lit[i]
             self.mean.append(col)
+            if size >= 9:
+                self.leaf(kind, x[i], y[i], s*(1.6 if kind == "sprig" else .80), t*2, col)
+                continue
             self.d.polygon([(x[i] + c, y[i] + n), (x[i] - n*.42, y[i] + c*.42), (x[i] - c, y[i] - n), (x[i] + n*.42, y[i] - c*.42)],
                            fill=(*[int(v) for v in col], 255))
 
@@ -201,18 +212,15 @@ def needles(seed, dark, light, bark_color):
     c = Card(1024, 512, seed)
     r = c.rng
     c.limb([(0, 250), (500, 262), (980, 290)], 16, 4, np.array(bark_color)*.6)
-    for x in np.arange(30, 990, 13):
-        reach = 215*(1 - (x/1010)**1.6) + 26
+    for x in np.arange(40, 1000, 30):
+        reach = 200*(1 - (x/1010)**1.6) + 30
         for side in (-1, 1):
-            L, y0 = reach*r.uniform(.7, 1.05), 250 + x*.04
-            x1, y1 = x + L*.62, y0 + side*L*.72 + L*.10
-            for t in np.linspace(.05, 1, max(4, int(L/8))):
-                px, py = x + (x1 - x)*t, y0 + (y1 - y0)*t
+            for t in np.arange(.12, 1, max(.16, 26/reach)):
+                px, py = x + reach*.62*t, 250 + x*.04 + side*reach*t
                 lit = np.clip(.45 - side*.18 + r.normal(0, .2), 0, 1)
                 col = np.array(dark)*(1 - lit) + np.array(light)*lit
                 c.mean.append(col)
-                a = r.uniform(-.5, 1.9)*side
-                c.d.line([(px, py), (px + 22*math.cos(a), py + 22*math.sin(a))], fill=(*[int(v) for v in col], 255), width=5)
+                c.leaf("sprig", px, py, 48*(1 - .35*t), r.uniform(-.5, .5) - side*.8 + (math.pi if r.random() < .5 else 0) + 2*math.pi, col)
     return c.done()
 
 
@@ -229,7 +237,7 @@ def _conifer(c, x, base, tall, half, dark, light, bark_color, n=26):
         t = i/(n - 1)
         y, reach = base - tall*(.12 + .86*t), half*(1 - t)**.85 + half*.04
         c.blob(x + r.normal(0, half*.05), y + reach*.10, reach*r.uniform(.82, 1.08), tall*.034 + reach*.14,
-               int(40 + 190*(reach/half)), max(4, half*.045), dark, light)
+               int(40 + 150*(reach/half)), max(4, half*.045), dark, light, kind="sprig")
 
 
 def broadleaf(seed, dark, light, bark_color, w=1024, h=1024):
@@ -359,12 +367,16 @@ def sky(p, seed, sun, w=2048, night=False, city=False):
         for dx in (0, 1):
             big = bright > (0 if dx == 0 else 150)
             a[row[big], col[big] + dx] += bright[big, None]*np.array([.95, .97, 1.0])
+    photo = None if night else p.get("sky_photo", "fair")
+    if photo:
+        a = photo_sky(a, E, p, photo, sun)
+        cloud = cloud*0
     a = mix(a, np.array(p["cloud"])*(.86 + .14*f[j, i])[..., None], cloud*.9)
     if night:
         a = a + np.array([190, 205, 235])*(.10*s**60 + .25*s**1500)[..., None]
         a = mix(a, (236, 238, 228), step(s, .99978, .99986))
     else:
-        a = a + np.array([255, 236, 200])*(.35*s**24 + .9*s**900)[..., None]
+        a = a + np.array([255, 236, 200])*((.35*s**24 + .9*s**900)*(.3 if photo else 1))[..., None]
     if city:
         a = skyline(a, E, p, seed + 7, night)
     for k, (lift, amp) in enumerate(() if city else ((.075, .05), (.03, .035))):
@@ -374,6 +386,20 @@ def sky(p, seed, sun, w=2048, night=False, city=False):
         a = mix(a, mix(p["haze"], np.array((3, 5, 8)) if night else np.array(p["leaf"]["conifer"][0])*.9, .22 + .25*k)[None, None], ridge)
     a = np.where((E < 0)[..., None], np.array(p["haze"])*.8, a)
     return image(a)
+
+
+def photo_sky(a, E, p, name, sun):
+    """A photographed sky, turned so that its sun stands over the level's. Near the ground it fades into the haze."""
+    h, w = E.shape
+    im = load("sky_" + name).resize((w, h//2), Image.LANCZOS)
+    at = int(math.atan2(sun[0], -sun[2])/(2*math.pi)*w)
+    top = np.roll(np.asarray(im, float), at - w//2, 1)
+    top = 255*(top/255)**.80                                     # the photo is exposed for its clouds
+    blue = np.clip((top[..., 2:] - top[..., :1])/90, 0, 1)
+    top = mix(top, np.array(p["sky"])*(top.mean(2, keepdims=True)/135), blue[..., 0]*.55)*p.get("sky_light", 1.12)
+    out = a.copy()
+    out[:h//2] = top[:h//2]
+    return mix(out, p["haze"], (1 - step(E, -.01, .22))*.75)
 
 
 def skyline(a, E, p, seed, night):
@@ -395,3 +421,34 @@ def skyline(a, E, p, seed, night):
             lit &= inside & (E > -.01) & (y % 4 < 2) & (c % 3 < 2)
             a = np.where(lit[..., None], np.array([214, 176, 120])*(.35 + .22*k), a)
     return a
+
+
+HARD = ("Tarmac", "Wet", "Tunnel")          # surfaces that show as a small asphalt tile under a layer of wear
+
+
+def asphalt(seed, tone, n=1024):
+    """Three metres of asphalt with single stones, so that it stays sharp right in front of the car."""
+    return image(toned("asphalt", tone, n, 2.1, .6)*(.93 + .14*noise(n, .3, seed))[..., None])
+
+
+def wear(seed, w=512, h=2048):
+    """What traffic does to a road, over its full width and 32 m: dark wheel tracks, oil, filled cracks and patches."""
+    rng = np.random.default_rng(seed)
+    big, mid = (noise(h, q, seed + k, b)[:, :w] for k, (q, b) in enumerate(((.25, 2.0), (.03, 1.0))))
+    u = np.abs((np.arange(w) + .5)/w - .5)*2
+    track = np.exp(-((np.abs(u - .5) - .22)/.085)**2)[None]
+    a = .30*track*(.55 + .9*big) + .10*np.exp(-((u - .5)/.07)**2)[None]*(.3 + mid) + .16*step(u[None] + .14*(mid - .5), .88, 1.0)
+    im = Image.new("L", (w, h))
+    d = ImageDraw.Draw(im)
+    for _ in range(4):                                          # repairs, square and a little darker
+        x, y, wide, long = rng.integers(0, w - 150), rng.integers(40, h - 420), rng.integers(70, 200), rng.integers(90, 360)
+        d.rectangle([x, y, x + wide, y + long], fill=42, outline=95, width=2)
+    for _ in range(6):                                          # cracks sealed with tar
+        x, y, way = rng.integers(0, w), rng.integers(60, h - 60), rng.random()*6.28
+        line = [(x, y)]
+        for _ in range(int(rng.integers(8, 26))):
+            way += rng.normal(0, .5)
+            line.append((line[-1][0] + 9*math.cos(way), line[-1][1] + 22*math.sin(way)))
+        d.line([(min(max(p, 0), w), min(max(q, 4), h - 4)) for p, q in line], fill=int(rng.integers(60, 115)), width=2)
+    a = 1 - (1 - np.clip(a, 0, 1))*(1 - np.asarray(im, float)/255)
+    return image(np.dstack([np.full((h, w), 12), np.full((h, w), 12), np.full((h, w), 14), 255*a]))

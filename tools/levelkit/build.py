@@ -1,6 +1,6 @@
 """python3 build.py levels/NAME.py OUTDIR [--check] [--night]
 
-Writes OUTDIR/NAME/ with level.glb, plants.glb, sky.png, level.json and map.png. --check stops after the checks and
+Writes OUTDIR/NAME/ with level.glb, plants.glb, sky.jpg, level.json and map.png. --check stops after the checks and
 the map, which takes a few seconds. --night builds the same level after dark, as NAME_night. Exits 1 if a check fails.
 """
 import argparse
@@ -21,6 +21,9 @@ from city import City, car, city_materials, dress, zebra
 from city import NIGHT as CITY_NIGHT
 from city import SIDES as CITY_SIDES
 from levelkit import CHUNK, ROW, SIDES, TILE, Level, Plant, grid_tris, nearest, normals, prototypes
+import shadow
+from city import marks
+from photos import load
 from mesh import Bag, box, panel, strip
 from route import STEP, pace_notes
 
@@ -116,7 +119,10 @@ def materials(g, spec, seed):
     """Opaque ground, masked leaves, and three see-through overlays that lie on the road."""
     p, m, tex = spec["palette"], {}, {}
     for name in sorted({s.rstrip("2") for s in spec["_surfaces"]}):
-        tex[name] = tx.road(name, seed, p)
+        hard = name in tx.HARD
+        tex[name] = tx.asphalt(seed, {k.rstrip("2"): v for k, v in p["road"].items()}[name]) if hard else tx.road(name, seed, p)
+        if name == "Tarmac":
+            m["deck"] = g.material("deck", tex[name], rough=.92)
         m["road_" + name] = g.material("road_" + name, tex[name], rough=.92)
         m["blend_" + name] = g.material("overlay_blend_" + name, tex[name], alpha="BLEND", rough=.92)
     city = spec.get("place") == "city"
@@ -128,6 +134,7 @@ def materials(g, spec, seed):
     else:
         country_materials(g, spec, seed, m)
     m["paint"] = g.material("overlay_paint", tx.paint(seed + 6), alpha="BLEND")
+    m["wear"] = g.material("overlay_wear", tx.wear(seed + 11), alpha="BLEND")
     m["skid"] = g.material("overlay_skid", tx.skid(seed + 7), alpha="BLEND")
     m["canopy"] = g.material("overlay_canopy", tx.canopy_shadow(seed + 8, p.get("shadow", .72)), alpha="BLEND")
     m["rail"] = g.material("rail", tx.rail(p), rough=.55, double=True)
@@ -144,8 +151,8 @@ def country_materials(g, spec, seed, m):
     m["shoulder"] = g.material("shoulder", tx.shoulder(seed + 1, p))
     m["gutter"] = g.material("gutter", tx.concrete(seed + 2, p))
     m["grass"] = g.material("grass", tx.grass(seed + 3, p))
-    m["rock"] = g.material("rock", tx.rock(seed + 4, p))
-    m["wall"] = g.material("wall", tx.wall(seed + 5, p))
+    m["rock"] = g.material("rock", tx.rock(seed + 4, p), normal=load("rock_relief"))
+    m["wall"] = g.material("wall", tx.wall(seed + 5, p), normal=load("blocks_relief"))
     m["forest"] = g.material("forest", tx.forest_strip(seed + 10, list(spec["mix"]), p), alpha="MASK", cutoff=.4, double=True)
 
 
@@ -165,6 +172,16 @@ def plant_materials(g, spec, seed):
 
 
 # ---------------------------------------------------------------- the level
+def road_tint(lv, P):
+    return lv.open_tint(P) if isinstance(lv, City) else lv.tint(P, dark=(.72, .74, .78), jitter=.10)
+
+
+def road_uv(lv, seg):
+    """Asphalt repeats every three metres, both ways."""
+    half = lv.route.width[seg]/2
+    return np.stack([np.linspace(-1, 1, 5)[None]*half[:, None]/3, np.repeat(lv.route.s[seg][:, None]/3, 5, 1)], -1)
+
+
 def build_chunk(lv, a, b, far, bag, road, over):
     r, spec = lv.route, lv.spec
     i = lv.rows(a, b)
@@ -178,14 +195,19 @@ def build_chunk(lv, a, b, far, bag, road, over):
         name = lv.surface[seg[0]].rstrip("2")
         P, U = lv.road_strip(seg)
         Q = P.reshape(-1, 3)
-        road.add("road_" + name, Q, strip(P), U, lv.tint(Q, dark=(.72, .74, .78), jitter=.10))
+        if name in tx.HARD:
+            over.add("wear", P + up*.008, strip(P), U*[1, .25], road_tint(lv, Q))
+            U = road_uv(lv, seg)
+        road.add("road_" + name, Q, strip(P), U, road_tint(lv, Q))
     # the next surface fades in over the last 10 m of this one
     for s in np.flatnonzero(lv.surface[1:] != lv.surface[:-1]) + 1:
         if a <= s*STEP < b and s > 5:
             seg = np.arange(s - 5, s + 1)
             P, U = lv.road_strip(seg, lift=.012)
+            if lv.surface[s].rstrip("2") in tx.HARD:
+                U = road_uv(lv, seg)
             t = np.repeat(np.linspace(0, 1, len(seg))[:, None], P.shape[1], 1).ravel()
-            C = np.hstack([lv.tint(P.reshape(-1, 3), dark=(.72, .74, .78), jitter=.10), t[:, None]**1.3])
+            C = np.hstack([road_tint(lv, P.reshape(-1, 3)), t[:, None]**1.3])
             over.add("blend_" + lv.surface[s].rstrip("2"), P, strip(P), U, C)
     # roadsides
     for side, sign in (("left", -1), ("right", 1)):
@@ -240,7 +262,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
             w = w/half[k]
             P, _ = lv.road_strip(seg, across=1, lift=.016, lo=u - w, hi=u + w)
             over.add("paint", P, strip(P), [[0, r.s[seg[0]]/2], [.14, r.s[seg[0]]/2], [0, r.s[seg[1]]/2], [.14, r.s[seg[1]]/2]],
-                     np.hstack([lv.tint(P.reshape(-1, 3)), np.full((4, 1), .9)]))
+                     np.hstack([lv.open_tint(P.reshape(-1, 3)) if isinstance(lv, City) else lv.tint(P.reshape(-1, 3)), np.full((4, 1), .9)]))
     # skid marks into the slow corners
     for c in lv.corners:
         if c["radius"] < 45 and a <= c["start"] < b and hard[min(len(i) - 1, int((c["start"] - a)/ROW))]:
@@ -431,6 +453,7 @@ def main():
     chunks = lv.chunks()
     finish = r.length - spec.get("run_out", 60)
     gates = [16.0] + list(spec.get("checkpoints", [])) + [finish]
+    made = []
     for n, (a, b) in enumerate(chunks):
         bag, road, over = Bag(), Bag(), Bag()
         build_chunk(lv, a, b, far, bag, road, over)
@@ -439,10 +462,16 @@ def main():
                 gantry(lv, s, bag)
         if isinstance(lv, City):
             town, roof = Bag(), Bag()
-            dress(lv, a, b, town, roof)
+            dress(lv, a, b, town, roof, over)
             zebra(lv, a, b, over)
+            marks(lv, a, b, over)
+            made.append((town, bag, roof))
             tris += town.write(g, f"town_{n:02d}", mats) + roof.write(g, f"roof_{n:02d}", mats)
         tris += road.write(g, f"road_{n:02d}", mats) + bag.write(g, f"side_{n:02d}", mats) + over.write(g, f"overlay_{n:02d}", mats)
+    if made and not lv.night:
+        tri = shadow.casters([q for x in made for q in x])
+        for n, (a, b) in enumerate(chunks):
+            tris += shadow.overlay(lv, g, tri, n, a, b, spec["palette"].get("shadow", .72))
     ground = "lot" if isinstance(lv, City) else "grass"
     for n, (P, hole) in enumerate(lv.terrain_tiles()):
         T = grid_tris(*P.shape[:2])[:, ::-1]
@@ -466,7 +495,7 @@ def main():
     for name, p in protos.items():
         pg.mesh(name, p.prims(pm))
     pg.save(os.path.join(folder, "plants.glb"))
-    tx.sky(spec["palette"], seed + 60, lv.sun, night=lv.night, w=4096 if lv.night else 2048, city=isinstance(lv, City)).save(os.path.join(folder, "sky.png"))
+    tx.sky(spec["palette"], seed + 60, lv.sun, night=lv.night, w=4096, city=isinstance(lv, City)).save(os.path.join(folder, "sky.jpg"), quality=92)
     # planting, grouped by the chunk it stands next to
     pos = np.array([i[1:4] for i in lv.items])
     names = np.array([i[0] for i in lv.items])
@@ -474,7 +503,7 @@ def main():
     if lv.night:
         light = np.sqrt(lv.glow(pos + [0, 1.5, 0]))
     else:
-        s = 1 - lv.shade(pos + [0, 1.5, 0])*(.36 if isinstance(lv, City) else .58)
+        s = 1 - lv.shade(pos + [0, 1.5, 0])*(.27 if isinstance(lv, City) else .58)
         light = np.column_stack([s**2, s**2, s**1.7])
     light = light*np.array([i[6] if len(i) > 6 else (1, 1, 1) for i in lv.items])           # parked cars bring their own colour
     near_i = nearest(pos[:, [0, 2]], r.pos[:, [0, 2]])[1]
@@ -497,7 +526,7 @@ def main():
         props.append(dict(scene=q["scene"], pos=[round(float(x), 3) for x in p], yaw=round(float(-r.heading[k] + math.radians(q.get("turn", 0))), 4), scale=q.get("scale", 1)))
     pal = spec["palette"]
     data = dict(
-        name=spec["name"], title=spec["title"], length=round(r.length, 1), sun=[round(float(x), 4) for x in lv.sun], fog=pal["fog"], sunlight=0.0 if lv.night else pal.get("sunlight", 1.15),
+        name=spec["name"], title=spec["title"], length=round(r.length, 1), sun=[round(float(x), 4) for x in lv.sun], fog=pal["fog"], ambient=pal.get("ambient", .36 if isinstance(lv, City) else .55), sunlight=0.0 if lv.night else pal.get("sunlight", 1.55 if isinstance(lv, City) else 1.15),
         night=lv.night, lamps=np.round(lv.heads, 3).ravel().tolist() if lv.night else [], lamp_reach=getattr(lv, "lamp_reach", 7.0)*2.3,
         tunnel_lamps=np.round(getattr(lv, "tube_heads", np.zeros((0, 3))), 3).ravel().tolist(), lamp_color=(spec["_night"]["lamp"] if lv.night else []),
         haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0,

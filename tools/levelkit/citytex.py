@@ -1,4 +1,4 @@
-"""City textures, painted by code: facades with their lit windows, shop fronts, signs, paving and tunnel walls.
+"""City textures: photographed facades with their windows lit for the night, and shop fronts, signs and walls painted by code.
 
 The facades and signs come as two pictures, what you see by day and the light they give off at night. All names are invented.
 """
@@ -7,13 +7,15 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from photos import FACADES, load, toned
 from textures import image, mix, noise, step
 
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "carkit", "fonts")
 FACES = ("barlowcondensed/BarlowCondensed-ExtraBold.ttf", "kronaone/KronaOne-Regular.ttf", "racingsansone/RacingSansOne-Regular.ttf",
          "squadaone/SquadaOne-Regular.ttf", "syncopate/Syncopate-Bold.ttf", "yellowtail/Yellowtail-Regular.ttf")
-STYLES = ("ribbon", "punched", "glass", "flats", "brick", "fins")
-BAY, FLOOR, CELLS = 3.2, 3.4, 8             # metres per window and per storey, and how many of each a facade picture holds
+STYLES = tuple(FACADES)
+BAY, FLOOR = 3.2, 3.4                       # metres per window and per storey
+GRID = {k: v[2:4] for k, v in FACADES.items()}        # windows across and storeys up in each facade picture
 WARM = np.array([(255, 206, 138), (255, 226, 176), (238, 242, 226), (206, 228, 255), (255, 190, 110)], float)
 NAMES = ("Nagi Noodles", "Umbra Coffee", "KESTREL TYRES", "Paper Moon", "ORBITO", "Halfmoon Hotel", "TANUMA RADIO", "Blue Heron", "VOLTRA",
          "Sugar Tram", "MIRADOR", "Pine & Salt", "NOVA DENKI", "Harbour Gin", "OKTO", "Lantern Films")
@@ -38,56 +40,39 @@ def fitted(d, text, k, box, fill, most=.78):
 
 
 # ---------------------------------------------------------------- facades
-WINDOWS = {"ribbon": [(0, 1, .22, .74)], "punched": [(.20, .80, .20, .74)], "glass": [(.02, .98, .03, .80)], "flats": [(.07, .46, .14, .92), (.54, .93, .14, .92)],
-           "brick": [(.13, .42, .20, .76), (.58, .87, .20, .76)], "fins": [(.14, .86, .08, .88)]}
-LIT = {"ribbon": .46, "punched": .40, "glass": .42, "flats": .40, "brick": .36, "fins": .42}
+LIT = dict(ribbon=.46, punched=.40, glass=.24, flats=.40, brick=.36, fins=.42, stone=.40, piers=.38, office=.44, slab=.34)
+HOMES = ("flats", "brick", "punched", "slab")
 
 
 def facade(style, seed, wall, night):
-    """One picture of 8 by 8 windows, and at night a second one of the light in them."""
-    n, c = 1024, 1024//CELLS
+    """A photographed front: its colours, the light in its windows at night, its relief and how rough it is."""
     rng = np.random.default_rng(seed)
-    wall = np.array(wall, float)
-    a = mix(wall*.80, wall*1.10, .5*noise(n, .5, seed) + .5*noise(n, .02, seed + 1, .4))
-    a *= (.90 + .14*np.repeat(noise(n, .05, seed + 2)[:1], n, 0))[..., None]                  # rain streaks
-    if style == "brick":
-        y, x = np.mgrid[:n, :n]
-        seam = (y % 8 < 1) | ((x + (y//8 % 2)*10) % 20 < 1)
-        a = np.where(seam[..., None], a*.72, a*(.9 + .2*rng.random((n//8, n//20 + 1)))[y//8, x//20][..., None])
-    a[np.arange(0, n, c)[:, None] + np.arange(3)] *= .70                                      # a joint at every floor
-    glow = np.zeros((n, n, 3))
-    for row in range(CELLS):
-        on, tone = rng.random() < LIT[style], WARM[rng.integers(len(WARM))]
-        for col in range(CELLS):
-            if style in ("flats", "brick", "punched") or rng.random() < .28:                  # offices light up in runs, homes one by one
-                on = rng.random() < LIT[style]
-                if style in ("flats", "brick"):
-                    tone = WARM[rng.integers(len(WARM))]
-            for u0, u1, v0, v1 in WINDOWS[style]:
-                x0, x1, y0, y1 = int((col + u0)*c), int((col + u1)*c), int((row + v0)*c), int((row + v1)*c)
-                h, w = y1 - y0, x1 - x0
-                v = np.linspace(0, 1, h)[:, None, None]
-                if night:
-                    a[y0:y1, x0:x1] = np.array([13, 16, 22])*(1.3 - .5*v)
-                    if on:
-                        inside = (1.05 - .60*v)*np.ones((h, w, 1))
-                        inside *= .88 + .2*noise(64, .5, int(rng.integers(1e6)), 1.5)[np.arange(h)[:, None] % 64, np.arange(w)[None] % 64][..., None]
-                        drop = int(h*rng.choice([0, 0, .25, .5]))
-                        inside[:drop] *= .45
-                        glow[y0:y1, x0:x1] = tone*inside*rng.uniform(.30, .85)
-                else:
-                    top = np.array((128, 160, 184) if style == "glass" else (92, 112, 128), float)*rng.uniform(.75, 1.15)
-                    a[y0:y1, x0:x1] = top*(1 - v) + np.array([30, 38, 46])*v
-                    drop = int(h*rng.choice([0, 0, 0, .25, .45]))
-                    a[y0:y0 + drop, x0:x1] = np.array([176, 174, 164])*rng.uniform(.7, 1)
-                frame = np.array([44, 47, 52]) if style in ("glass", "ribbon", "fins") else wall*.62
-                for x in np.linspace(x0, x1 - 3, 3 if w > c*.7 else 2).astype(int):
-                    a[y0:y1, x:x + 3] = frame
-                    glow[y0:y1, x:x + 3] *= .15
-                a[y0:y0 + 3, x0:x1] = frame*.7
-                a[y1 - 3:y1, x0:x1] = wall*1.12
-                glow[y0:y0 + 3, x0:x1] = glow[y1 - 3:y1, x0:x1] = 0
-    return image(a), image(glow) if night else None
+    a = np.asarray(load("facade_" + style), float)
+    rough = np.asarray(load(f"facade_{style}_rough", "L").resize((a.shape[1], a.shape[0])), float)
+    pane = step(54 - rough, 0, 18)[..., None]                                   # smooth parts are glass
+    solid = a[pane[..., 0] < .1]
+    tone = solid.mean(0) if len(solid) > a.shape[0]*40 else a.mean((0, 1))*2
+    a = a*(1 - pane)*(.35 + .65*np.array(wall, float)/tone) + a*pane*(1.15 if not night else .55)
+    a = a.mean((0, 1)) + (a - a.mean((0, 1)))*1.22
+    relief, slick = load(f"facade_{style}_relief"), image(np.dstack([rough*0, np.clip(rough*1.2, 14, 255), rough*0]))
+    if not night:
+        return image(a), None, relief, slick
+    n, (cols, rows) = a.shape[0], GRID[style]
+    light = np.zeros((rows, cols, 3))
+    for row in range(rows):
+        on, warm = False, WARM[0]
+        for col in range(cols):
+            if col == 0 or style in HOMES or rng.random() < .3:                 # offices light up in runs, homes one by one
+                on, warm = rng.random() < LIT[style], WARM[rng.integers(len(WARM))]
+            light[row, col] = warm/255*on*rng.uniform(.45, 1)
+    wide = n//cols
+    bare = 1 - sum(pane[:, k*wide:(k + 1)*wide, 0].mean(0) for k in range(cols))/cols
+    wall_at = int(np.argmax(np.convolve(np.tile(bare, 3), np.ones(wide//5), "same")[wide:2*wide]))       # the wall between two windows
+    lamp = light[np.minimum(np.arange(n)*rows//n, rows - 1)][:, (np.arange(n) - wall_at)*cols//n % cols]
+    inside = np.asarray(load("facade_" + style), float)
+    seen = inside.mean(2, keepdims=True)/max(1, np.median(inside[pane[..., 0] > .6]))            # furniture and blinds show against the light
+    fall = (1.05 - .45*((np.arange(n)*rows/n) % 1))[:, None, None]
+    return image(a), image(np.array([150, 150, 150])*(.55 if style == "glass" else 1)*np.clip(seen, .15, 1.5)*lamp*pane*fall), relief, slick
 
 
 def shops(seed, night, w=2048, h=320):
@@ -96,6 +81,7 @@ def shops(seed, night, w=2048, h=320):
     im, gl = Image.new("RGB", (w, h), (70, 68, 66)), Image.new("RGB", (w, h))
     d, g = ImageDraw.Draw(im), ImageDraw.Draw(gl)
     c = w//len(SHOPS)
+    rooms = load("facade_office")
     for k, name in enumerate(SHOPS):
         x, (back, ink) = k*c, INKS[(k*3 + seed) % len(INKS)]
         d.rectangle([x + 8, 14, x + c - 8, 92], fill=back)
@@ -103,22 +89,21 @@ def shops(seed, night, w=2048, h=320):
         if night:
             g.rectangle([x + 8, 14, x + c - 8, 92], fill=tuple(int(v*.50) for v in back))
             fitted(g, name, k + seed, (x + 12, 16, x + c - 12, 90), ink)
-        glass = (250, 226, 180) if k % 3 else (226, 240, 250)
-        for x0, x1 in ((x + 12, x + c*.62), (x + c*.66, x + c - 12)):
-            d.rectangle([x0, 104, x1, h - 16], fill=(20, 22, 26) if night else (70, 82, 90))
+        # Behind the glass: a storey of the office photo, with its furniture and the people in it
+        for x0, x1 in ((x + 12, int(x + c*.62)), (int(x + c*.66), x + c - 12)):
+            row, col = int(rng.integers(8))*256, int(rng.integers(0, 2048 - 400))
+            view = np.asarray(rooms.crop((col, row + 14, col + int((x1 - x0)*.95), row + 244)).resize((x1 - x0, h - 120), Image.LANCZOS), float)
+            seen = view.mean(2, keepdims=True)/np.median(view)
+            fall = np.linspace(1.15, .6, h - 120)[:, None, None]
             if night:
-                g.rectangle([x0, 104, x1, h - 16], fill=tuple(int(v*.50) for v in glass))
-            for gy in (176, 226, 276):                               # shelves of goods
-                gx = x0 + 6
-                while gx < x1 - 16:
-                    t, tall = rng.uniform(.5, 1), rng.uniform(14, 34)
-                    col = tuple(int(v) for v in (np.array([128, 116, 100]) + rng.normal(0, 34, 3)).clip(20, 220)*t)
-                    wide = rng.uniform(8, 20)
-                    d.rectangle([gx, gy - tall, min(x1 - 4, gx + wide), gy], fill=col if not night else (16, 16, 18))
-                    if night:
-                        g.rectangle([gx, gy - tall, min(x1 - 4, gx + wide), gy], fill=tuple(int(v*.55) for v in col))
-                    gx += wide + rng.uniform(2, 14)
-                (g if night else d).line([(x0, gy + 2), (x1, gy + 2)], fill=(60, 54, 46), width=4)
+                tone = np.array((250, 214, 160) if k % 3 else (214, 232, 250))
+                im.paste((16, 17, 20), (x0, 104, x1, h - 16))
+                gl.paste(image(tone*.60*np.clip(seen, .12, 1.5)*fall), (x0, 104))
+            else:
+                im.paste(image(view*1.5*fall + np.array([14, 18, 22])), (x0, 104))
+            for bar in np.linspace(x0, x1, 3 if x1 - x0 < 110 else 4)[1:-1]:
+                d.rectangle([bar - 2, 104, bar + 2, h - 16], fill=(52, 54, 58))
+                g.rectangle([bar - 2, 104, bar + 2, h - 16], fill=(0, 0, 0))
         d.rectangle([x + c*.62, 104, x + c*.66, h], fill=(36, 36, 40))
         d.rectangle([x, 0, x + 7, h], fill=(104, 100, 94))
     d.rectangle([0, h - 14, w, h], fill=(64, 62, 60))
@@ -176,36 +161,29 @@ def route_signs(rows):
 
 
 # ---------------------------------------------------------------- ground and walls
-def paving(seed, tone=(150, 146, 140), n=512):
-    rng = np.random.default_rng(seed)
-    y, x = np.mgrid[:n, :n]
-    shade = (.86 + .22*rng.random((8, 9)))[y//64, (x + (y//64 % 2)*32)//64]
-    a = np.array(tone)*shade[..., None]*(.84 + .26*noise(n, .03, seed, .5))[..., None]
-    a[(y % 64 < 3) | ((x + (y//64 % 2)*32) % 64 < 3)] *= .68
-    return image(a)
+def paving(seed, tone=(112, 108, 103), n=1024):
+    return image(toned("paving", tone, n, 1.2, .6))
 
 
 def lot(seed, n=1024):
     """Plain city ground: patched asphalt, so that it reads as yards and car parks."""
-    a = mix((74, 74, 74), (112, 110, 106), .6*noise(n, .5, seed) + .4*noise(n, .01, seed + 1, .2))
+    a = np.tile(toned("yard", (82, 82, 82), n//4, 1.2, .5), (4, 4, 1))
     patch = np.floor(noise(n, .4, seed + 2, 2.4)*6)/6
-    return image(a*(.84 + .26*patch)[..., None])
+    return image(a*(.76 + .40*patch)[..., None])
 
 
-def parapet(seed, tone=(168, 166, 160), n=512):
+def parapet(seed, tone=(132, 130, 125), n=1024):
     """Cast concrete with a joint every panel and dirt running down from the top."""
-    a = mix(np.array(tone)*.80, np.array(tone)*1.06, .5*noise(n, .4, seed) + .5*noise(n, .02, seed + 1, .4))
-    run = np.repeat(noise(n, .04, seed + 2, .8)[:1], n, 0)
-    a *= (1 - .30*step(run, .55, .95)*np.linspace(1, .2, n)[:, None])[..., None]
-    a[:, :4] *= .5
+    a = mix(toned("concrete", tone, n, 1.3, .6), toned("stained", np.array(tone)*.8, n, 1.1, .6), .25 + .5*noise(n, .4, seed))
+    run = np.repeat(noise(n, .02, seed + 2, .8)[:1], n, 0)
+    a *= (1 - .42*step(run, .50, .92)*np.linspace(1, .15, n)[:, None])[..., None]
+    a[:, :6] *= .4
     return image(a)
 
 
-def tiles(seed, n=512):
-    a = mix((120, 128, 120), (162, 168, 156), .7*noise(n, .4, seed) + .3*noise(n, .05, seed + 1))
-    a[np.arange(n) % 32 < 2] *= .62
-    a[:, np.arange(n) % 32 < 2] *= .62
-    return image(a)
+def tiles(seed, n=1024):
+    dirt = .5*noise(n, .4, seed) + .5*np.repeat(noise(n, .03, seed + 1, .8)[:1], n, 0)
+    return image(toned("tiles", (132, 138, 130), n, 1.6, .5)*(1.08 - .26*dirt)[..., None])
 
 
 def sound_panel(seed, n=512):
@@ -219,11 +197,10 @@ def sound_panel(seed, n=512):
     return image(a)
 
 
-def tunnel(seed, n=512):
+def tunnel(seed, n=1024):
     """Pale tiles below and bare concrete above, 5.2 m high."""
     a = np.asarray(tiles(seed, n), float)*1.15
-    top = mix((104, 102, 98), (128, 126, 120), noise(n, .4, seed + 1))
-    a[:int(n*.42)] = top[:int(n*.42)]
+    a[:int(n*.42)] = toned("stained", (104, 102, 98), n, 1.1, .5)[:int(n*.42)]
     a[int(n*.42):int(n*.45)] = (188, 120, 44)
     return image(a)
 
@@ -231,3 +208,51 @@ def tunnel(seed, n=512):
 def washed(im, light, strength):
     """The same surface lit by lamps of one colour, as a picture of light."""
     return image(np.asarray(im, float)*np.array(light)*strength)
+
+
+def marks(seed, n=512):
+    """Road paint in four cells: a word, straight on, turn right, and a round cover."""
+    im = Image.new("L", (n*4, n*2))
+    d = ImageDraw.Draw(im)
+    word = Image.new("L", (n, n//2))
+    fitted(ImageDraw.Draw(word), "SLOW", 0, (4, 4, n - 4, n//2 - 4), 255, .95)
+    im.paste(word.resize((n, n*2)), (0, 0))
+    for k in (1, 2):
+        x = k*n + n//2
+        if k == 1:
+            d.rectangle([x - 42, 430, x + 42, 1000], fill=255)
+            d.polygon([(x, 20), (x - 180, 450), (x + 180, 450)], fill=255)
+        else:
+            d.rectangle([x - 120, 430, x - 36, 1000], fill=255)
+            d.rectangle([x - 120, 330, x + 60, 470], fill=255)
+            d.polygon([(x + 230, 400), (x + 40, 170), (x + 40, 630)], fill=255)
+    a = np.asarray(im, float)/255
+    worn = step(.5*noise(n*4, .1, seed)[:n*2] + .5*noise(n*4, .01, seed + 1, .3)[:n*2], .26, .44)
+    out = np.zeros((n*2, n*4, 4)) + np.array([226, 224, 214, 0])
+    out[..., 3] = 255*a*worn
+    y, x = np.mgrid[-1:1:n*2j, -1:1:n*1j]
+    q = np.hypot(x, y)
+    grid = (np.abs(np.sin(x*22)) > .35) & (np.abs(np.sin(y*22)) > .35)
+    out[:, n*3:, :3] = np.where(((q > .86) | grid)[..., None], (74, 72, 70), (34, 34, 36))
+    out[:, n*3:, 3] = 255*(q < .97)
+    return image(out)
+
+
+def chain_link(n=512):
+    y, x = np.mgrid[:n, :n]/n*8*np.pi
+    wire = (np.abs(np.sin(x + y)) < .20) | (np.abs(np.sin(x - y)) < .20)
+    a = np.zeros((n, n, 4)) + np.array([150, 154, 156, 0])
+    a[..., 3] = 255*wire
+    return image(a)
+
+
+def cooler(seed, n=256):
+    """The face of a cooling unit: a fan behind its grille, and a slatted side."""
+    y, x = np.mgrid[:n, :n]
+    a = np.array([186, 186, 178])*(.84 + .2*noise(n, .3, seed))[..., None]
+    q = np.hypot(x - 92, y - 128)
+    a[q < 82] *= .30
+    a[(q < 82) & (q % 12 < 3)] = (128, 128, 124)
+    a[(x > 192) & (x < 244) & (y % 16 < 6) & (y > 20) & (y < 236)] *= .45
+    a[:5] *= .5; a[-5:] *= .4; a[:, :5] *= .6; a[:, -5:] *= .6
+    return image(a)

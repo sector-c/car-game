@@ -23,11 +23,14 @@ SIDES = {
     "parapet": dict(mats=["kerb", "parapet", "parapet", "parapet", "parapet", "parapet", "parapet"], stop=.5),
     "panel": dict(mats=["kerb", "parapet", "panel", "panel", "parapet", "parapet", "parapet"], stop=.5),
     "railing": dict(mats=["kerb", "parapet", "parapet", "parapet", "parapet", "parapet", "parapet"], stop=.5),
+    "fence": dict(mats=["kerb", "parapet", "parapet", "parapet", "parapet", "parapet", "parapet"], stop=.5),
+    "twin": dict(mats=["kerb", "parapet", "parapet", "parapet", "deck", "parapet", "parapet"], stop=.5),
     "cutting": dict(mats=["kerb", "tile", "tile", "parapet", "pave", "pave", "pave"], stop=.5),
     "tunnel": dict(mats=["kerb", "tunnel", "tunnel", "tunnel", "tunnel", "tunnel", "tunnel"], stop=.5),
 }
-TILE = {"kerb": 1.2, "pave": 3.0, "parapet": 4.0, "panel": 3.0, "tile": 2.0, "tunnel": ROOF, "lot": 24.0}
-RAISED = ("parapet", "panel", "railing")
+TILE = {"kerb": 1.2, "pave": 3.0, "parapet": 4.0, "panel": 3.0, "tile": 2.0, "tunnel": ROOF, "lot": 24.0, "deck": 3.0}
+RAISED = ("parapet", "panel", "railing", "fence", "twin")
+TWIN = 9.9               # how far the second carriageway reaches beyond the edge of the first
 
 NIGHT = dict(sky=(8, 10, 24), haze=(34, 31, 42), cloud=(40, 36, 46), clouds=.40, fog=.0014,
              moon=(.060, .070, .105), lamp=(1.0, .86, .62))
@@ -78,6 +81,8 @@ class City(Level):
             return [(0, 0), (.5, .02), (.62, 1.0), (.68, 3.5), (.96, 4.4), (1.0, face), (1.01, foot)]
         if kind == "railing":
             return [(0, 0), (.5, .02), (.54, .34), (.58, .36), (.90, .36), (.95, face), (.96, foot)]
+        if kind == "twin":                                      # the other direction of the same road, past a low wall
+            return [(0, 0), (.5, .02), (.58, .85), (.84, .85), (.92, .01), (TWIN - .35, .01), (TWIN - .25, 1.0)]
         if kind == "cutting":
             top = max(-y + .9, .9)
             return [(0, 0), (.5, .02), (.58, top*.5), (.66, top), (.92, top), (.96, max(-y, 0)), (4.5, max(-y, 0) - .02)]
@@ -93,8 +98,8 @@ class City(Level):
         p[..., 1] = e[i, 1] + h[i, min(j, 6)]
         if j == 7:
             kind = self.kind[side][i]
-            p = p + r.right[i]*(sign*np.where(kind == "cutting", 6.0, .03))[..., None]
-            p[..., 1] = np.where(kind == "cutting", GROUND - .03, np.where(kind == "street", GROUND - .2, p[..., 1]))
+            p = p + r.right[i]*(sign*np.where(kind == "cutting", 6.0, np.where(kind == "twin", .25, .03)))[..., None]
+            p[..., 1] = np.where(kind == "cutting", GROUND - .03, np.where(kind == "street", GROUND - .2, np.where(kind == "twin", e[i, 1] + np.where(e[i, 1] < PIER_FROM, -e[i, 1] - .5, -DECK), p[..., 1])))
         return p
 
     # ------------------------------------------------------------ ground and buildings
@@ -125,6 +130,11 @@ class City(Level):
         b.update(spec.get("buildings", {}))
         fill = zones(b["density"], r.s)
         open_road = r.pos[~self.under][:, [0, 2]], (r.width/2)[~self.under]
+        for side, sign in (("left", -1), ("right", 1)):
+            on = self.kind[side] == "twin"
+            if on.any():
+                c = r.pos[on] + r.right[on]*sign*((r.width[on] + TWIN)/2)[:, None]
+                open_road = np.concatenate([open_road[0], c[:, [0, 2]]]), np.concatenate([open_road[1], np.full(on.sum(), TWIN/2)])
         self.houses, self.lots = [], []
         boxes = []                                  # centre, axis along the road, half sizes, for the overlap test
         for band, back in enumerate((0, 24, 50, 82, 122, 170)):
@@ -136,7 +146,7 @@ class City(Level):
                     w, deep = ct.BAY*round(wide*rng.uniform(.75, 1.5)/ct.BAY), ct.BAY*round(rng.uniform(12, 20)/ct.BAY)
                     m = min(int((s + w/2)/STEP), r.n - 1)
                     street = self.kind[side][m] == "street"
-                    gap = (5.5 if street else 7.5 if self.kind[side][m] == "cutting" else 4.0 + 5*rng.random()) + back
+                    gap = (5.5 if street else 7.5 if self.kind[side][m] == "cutting" else 4.0 + 5*rng.random()) + back + (TWIN if self.kind[side][m] == "twin" else 0)
                     n, f = r.right[m][[0, 2]]*sign, r.forward[m][[0, 2]]
                     c = r.pos[m][[0, 2]] + n*(r.width[m]/2 + gap + deep/2)
                     s += w + (rng.uniform(.6, 2.0) if band == 0 else rng.uniform(2, 14))
@@ -155,12 +165,12 @@ class City(Level):
                     shop = bool(b["shops"]) and band < 2
                     floors = max(2, int(round((tall + over*.5)/ct.FLOOR)))
                     high = floors*ct.FLOOR + (4.0 if shop else 0)
-                    style = str(rng.choice(["glass", "ribbon", "fins"])) if tower else str(rng.choice(list(b["styles"])))
+                    style = str(rng.choice(["glass", "ribbon", "fins", "piers", "office"])) if tower else str(rng.choice(list(b["styles"])))
                     board = not tower and band < 3 and rng.random() < b["signs"]
                     boxes.append((c, f, n, half))
                     self.houses.append(dict(c=c, f=f, n=n, half=half, high=high, floors=floors, style=style, band=band, shop=shop, board=board, tower=tower,
                                             tint=TINTS[rng.integers(len(TINTS))]*rng.uniform(.86, 1.0), shift=int(rng.integers(8)), at=m*STEP, street=street and band == 0,
-                                            pick=rng.integers(0, 1000, 4)))
+                                            pick=rng.integers(0, 1000, 4), shape=self._shape(rng, tower, w, deep, tall)))
         # a row across each end closes the view
         for k, way in ((0, -1), (r.n - 1, 1)):
             f, n = r.right[k][[0, 2]], r.forward[k][[0, 2]]*way
@@ -172,7 +182,7 @@ class City(Level):
                         boxes.append((c, f, n, half))
                         self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR + 4*(row == 0), floors=floors, style=str(rng.choice(list(b["styles"]))),
                                                 band=row, shop=row == 0, board=rng.random() < .5, tower=False, tint=TINTS[rng.integers(len(TINTS))], shift=int(rng.integers(8)),
-                                                at=min(k*STEP, r.length - 1), street=False, pick=rng.integers(0, 1000, 4)))
+                                                at=min(k*STEP, r.length - 1), street=False, pick=rng.integers(0, 1000, 4), shape="box"))
         # Roof heights on a fine grid, for the shadows
         self.fx, self.fz = np.arange(self.gx[0], self.gx[-1], FINE), np.arange(self.gz[0], self.gz[-1], FINE)
         self.tops = np.full((len(self.fz), len(self.fx)), GROUND)
@@ -183,6 +193,13 @@ class City(Level):
             X, Z = np.meshgrid(self.fx[i0:i1] - q["c"][0], self.fz[j0:j1] - q["c"][1])
             on = (abs(X*q["f"][0] + Z*q["f"][1]) < q["half"][0]) & (abs(X*q["n"][0] + Z*q["n"][1]) < q["half"][1])
             self.tops[j0:j1, i0:i1] = np.where(on, np.maximum(self.tops[j0:j1, i0:i1], q["high"]), self.tops[j0:j1, i0:i1])
+
+    @staticmethod
+    def _shape(rng, tower, w, deep, tall):
+        """Plain boxes make a dull street, so about half of the larger buildings step back, bend or lose their corners."""
+        if min(w, deep) < ct.BAY*4 or tall < 14:
+            return "box"
+        return str(rng.choice(["box", "step", "round", "cut"], p=[.15, .40, .25, .20] if tower else [.48, .24, .14, .14]))
 
     @staticmethod
     def _clear(c, f, n, half, road, need):
@@ -205,7 +222,7 @@ class City(Level):
             turn = -turn
             side, sign = ("left", -1) if turn < 0 else ("right", 1)
             foot = self._edge[side][k] + r.right[k]*sign*(.80 if self.kind[side][k] != "street" else .75)
-            foot[1] += {"parapet": 1.0, "panel": 1.0, "railing": .36, "street": .15}.get(self.kind[side][k], .9 - min(r.pos[k, 1], 0))
+            foot[1] += {"parapet": 1.0, "panel": 1.0, "railing": .36, "street": .15, "fence": 1.0, "twin": .85}.get(self.kind[side][k], .9 - min(r.pos[k, 1], 0))
             head = foot + up*(8.6 if foot[1] - r.pos[k, 1] < 2 else 6.5) - r.right[k]*sign*2.0
             self.lamps.append((foot, head, r.right[k]*sign, r.forward[k]))
             s += max(10.0, gap[k])
@@ -257,10 +274,18 @@ class City(Level):
         block = np.where(below, 1, block)
         return c*(1 - block) if leafy else np.maximum(block, c)
 
-    def tint(self, P, light=(1, 1, 1), dark=(.40, .45, .53), jitter=.04):
+    def tint(self, P, light=(1, 1, 1), dark=(.25, .29, .37), jitter=.04):
         c = super().tint(P, light, dark, jitter)
         if not self.night:
             c[self.inside(P)] = (.42, .31, .18)
+        return c
+
+    def open_tint(self, P):
+        """Colour of the road where the shadow picture brings the shade."""
+        if self.night:
+            return self.tint(P)
+        c = np.ones((len(P), 3))*(1 + .05*np.sin(P[:, :1]*.37 + P[:, 2:]*.23)*np.sin(P[:, :1]*.11 - P[:, 2:]*.17))
+        c[self.inside(P)] = (.42, .31, .18)
         return c
 
     # ------------------------------------------------------------ trees and parked cars
@@ -317,11 +342,12 @@ def overlap(c, f, n, half, other):
 # ---------------------------------------------------------------- materials
 def city_materials(g, spec, seed, m):
     night, b = spec.get("time") == "night", spec.get("buildings", {})
-    walls = dict(ribbon=(176, 176, 172), punched=(188, 180, 164), glass=(96, 112, 122), flats=(196, 192, 184), brick=(150, 92, 72), fins=(150, 150, 148))
+    walls = dict(ribbon=(172, 172, 168), punched=(170, 150, 128), glass=(70, 84, 94), flats=(168, 164, 154), brick=(140, 96, 78), fins=(166, 156, 136),
+                 stone=(134, 134, 132), piers=(150, 112, 92), office=(96, 104, 110), slab=(150, 152, 154))
     walls.update(b.get("walls", {}))
     for k, style in enumerate(ct.STYLES):
-        day, glow = ct.facade(style, seed + 20 + k, walls[style], night)
-        m["facade_" + style] = g.material("facade_" + style, day, glow=glow, rough=.25 if style == "glass" else .7)
+        day, glow, relief, slick = ct.facade(style, seed + 20 + k, walls[style], night)
+        m["facade_" + style] = g.material("facade_" + style, day, glow=glow, normal=None if night else relief, slick=None if night else slick, rough=1)
     day, glow = ct.shops(seed + 30, night)
     m["shops"] = g.material("shops", day, glow=glow, rough=.5)
     for name, im in (("boards", ct.signs(seed + 31, spec.get("signs_names", ct.NAMES))), ("blades", ct.blades(seed + 32)),
@@ -330,6 +356,12 @@ def city_materials(g, spec, seed, m):
     for name, im in (("kerb", tx.concrete(seed + 33, dict(concrete=(150, 150, 146)))), ("pave", ct.paving(seed + 34)), ("lot", ct.lot(seed + 35)),
                      ("parapet", ct.parapet(seed + 36)), ("tile", ct.tiles(seed + 37)), ("panel", ct.sound_panel(seed + 38))):
         m[name] = g.material(name, im)
+    m["marks"] = g.material("overlay_marks", ct.marks(seed + 41), alpha="BLEND")
+    m["mesh"] = g.material("mesh", ct.chain_link(), alpha="MASK", cutoff=.4, double=True)
+    m["unit"] = g.material("unit", ct.cooler(seed + 42), rough=.6)
+    m["wire"] = g.material("wire", color=(.025, .025, .03, 1))
+    m["mast"] = g.material("mast", color=(.52, .10, .07, 1))
+    m["amber"] = g.material("sign_amber", color=(1, .45, .06, 1), rough=.3)
     im = ct.tunnel(seed + 39)
     m["tunnel"] = g.material("tunnel", im, glow=ct.washed(im, (1, .62, .24), .34), rough=.6)
     m["glow_tunnel"] = g.material("glow_tunnel", color=(1, .66, .26, 1), emissive=(1, .66, .26))
@@ -385,42 +417,68 @@ def house(lv, bag, b):
         if not lv.night:
             col = col*(.72 + .28*np.clip((P[:, 1:2] - GROUND)/7, 0, 1))
         return col*b["tint"]
-    u0 = b["shift"]/ct.CELLS
-    for out, along, half, depth in ((-n, f, hw, hd), (f, n, hd, hw), (n, -f, hw, hd), (-f, -n, hd, hw)):
-        x = along*(1 if flip < 0 else -1)
-        nx = max(1, int(round(2*half/(8 if near else 16))))
-        levels = [0.0] + ([4.0] if b["shop"] else [])
-        ny = max(1, int(round((top - levels[-1])/(9 if near else 22))))
-        levels += list(levels[-1] + (top - levels[-1])*np.arange(1, ny + 1)/ny)
-        t, y = np.linspace(-half, half, nx + 1), np.array(levels)
-        P = c + out*depth + x*t[None, :, None] + up*y[:, None, None]
-        C = paint(P.reshape(-1, 3), out).reshape(P.shape)
-        u = u0 + (t + half)/(ct.BAY*ct.CELLS)
-        base = levels[1] if b["shop"] else 0.0
-        v = -(y - base)/(ct.FLOOR*ct.CELLS)
-        for first, last, mat in ((0, 2, "shops"), (1, len(y), "facade_" + b["style"])) if b["shop"] else ((0, len(y), "facade_" + b["style"]),):
-            G = P[first:last]
-            V = 1 - y[first:last]/4.0 if mat == "shops" else v[first:last]
-            bag.add(mat, G, strip(G), np.stack(np.broadcast_arrays(u[None], V[:, None]), -1), C[first:last])
-        if out is not None and (out == -n).all():
-            front = x
-        u0 += 2*half/(ct.BAY*ct.CELLS)
+    base = 4.0 if b["shop"] else 0.0
+    parts = [("box", hw, hd, 0.0, top)]
+    if b["shape"] in ("round", "cut"):
+        parts = [(b["shape"], hw, hd, 0.0, top)]
+    elif b["shape"] == "step":
+        low = base + ct.FLOOR*max(1, round((top - base)/ct.FLOOR*(.18 if b["tower"] else .62)))
+        parts = [("box", hw, hd, 0.0, low), ("box", hw - ct.BAY, hd - ct.BAY, low, top)]
+    cols, rows = ct.GRID[b["style"]]
+    u0 = b["shift"]/cols
+    for shape, pw, pd, y0, y1 in parts:
+        ring = footprint(shape, pw, pd)
+        W = c + f*ring[:, :1] + n*ring[:, 1:]
+        if np.cross(W[1] - W[0], up) @ (W[0] + W[1] - W[2] - W[-1]) < 0 if shape != "round" else flip > 0:
+            W = W[::-1]
+        runs = np.linalg.norm(np.roll(W, -1, 0) - W, axis=1)
+        k_u = ct.BAY*max(4, round(runs.sum()/ct.BAY))/runs.sum()/(ct.BAY*cols)     # whole windows all the way round
+        levels = [y0] + ([base] if b["shop"] and y0 == 0 else [])
+        ny = max(1, int(round((y1 - levels[-1])/(9 if near else 22))))
+        levels += list(levels[-1] + (y1 - levels[-1])*np.arange(1, ny + 1)/ny)
+        y = np.array(levels)
+        for q in range(len(W)):
+            A, B = W[q], W[(q + 1) % len(W)]
+            out = unit(np.cross(B - A, up))
+            nx = max(1, int(round(runs[q]/(8 if near else 16))))
+            t = np.linspace(0, 1, nx + 1)
+            P = A + (B - A)*t[None, :, None] + up*y[:, None, None]
+            C = paint(P.reshape(-1, 3), out).reshape(P.shape)
+            u = u0 + t*runs[q]*k_u
+            v = -(y - base)/(ct.FLOOR*rows)
+            shop = b["shop"] and y0 == 0
+            for first, last, mat in ((0, 2, "shops"), (1, len(y), "facade_" + b["style"])) if shop else ((0, len(y), "facade_" + b["style"]),):
+                G = P[first:last]
+                V = 1 - y[first:last]/4.0 if mat == "shops" else v[first:last]
+                bag.add(mat, G, strip(G), np.stack(np.broadcast_arrays(u[None], V[:, None]), -1), C[first:last])
+            u0 += runs[q]*k_u
+        R = W + up*y1
+        shade = lv.tint(R + up*.5 - unit(R - R.mean(0))*1.5).mean(0)
+        T = np.array([[0, q, q + 1] for q in range(1, len(R) - 1)])
+        if np.cross(R[1] - R[0], R[2] - R[0])[1] < 0:
+            T = T[:, ::-1]
+        bag.add("lot", R, T, R[:, [0, 2]]/24, np.repeat([shade*.9], len(R), 0))
+        if b["band"] <= 2:                                                 # the wall around the roof
+            for q in range(len(R)):
+                A, B = R[q], R[(q + 1) % len(R)]
+                x = (B - A)/2
+                box(bag, "parapet", (A + B)/2 + up*.35, x, up*.55, unit(np.cross(x, up))*.15, shade*b["tint"])
     roof = c + up*top
-    shade = lv.tint(np.array([roof + f*a*hw*.8 + n*d*hd*.8 + up*.5 for a in (-1, 1) for d in (-1, 1)])).mean(0)
-    R = np.array([roof + f*hw + n*hd, roof - f*hw + n*hd, roof - f*hw - n*hd, roof + f*hw - n*hd])
-    quad(bag, "lot", R if flip < 0 else R[::-1], R[:, [0, 2]]/24, np.repeat([shade*.9], 4, 0))
     if b["band"] > 2:
         return
+    hw, hd = parts[-1][1:3]
     edge = shade*b["tint"]
-    for a, x, y in ((n*hd, f*hw, n*.15), (-n*hd, f*hw, n*.15), (f*hw, n*hd, f*.15), (-f*hw, n*hd, f*.15)):
-        box(bag, "parapet", roof + a + up*.35, x, up*.55, y*np.sign(np.cross(x, up) @ y or 1), edge)
     k = b["pick"]
     cw, cd = f*flip*-1, n                                      # a right-handed set for the boxes
     at = roof + f*hw*(.1 + .4*(k[0] % 2)) + n*hd*.2
     box(bag, "parapet", at + up*1.9, cw*hw*.32, up*1.9, cd*hd*.38, edge*.95)                       # stairs and lift
     if k[1] % 3:
         box(bag, "kerb", roof - f*hw*.55 + n*hd*.3 + up*1.5, cw*1.3, up*1.2, cd*1.3, edge*1.05)     # water tank
-    if near:
+    clutter(bag, roof, cw, cd, hw, hd, k, edge, b["tower"])
+    if near and parts[0][0] == "box":
+        hw, hd = parts[0][1:3]
+        b = {**b, "floors": int((parts[0][4] - base)/ct.FLOOR)}
+        top = parts[0][4] - base
         face = c - n*hd
         if b["style"] == "flats":
             for s in range(1, b["floors"]):
@@ -431,6 +489,10 @@ def house(lv, bag, b):
             for t in np.arange(-hw + .2, hw, ct.BAY*2):
                 col = paint((face + f*t + up*top*.5 - n)[None], -n)[0]
                 box(bag, "parapet", face + f*t + up*(top + (4.0 if b["shop"] else 0))/2 - n*.22, cw*.16, up*(top - (4.0 if b["shop"] else 0))/2, cd*.24, col)
+        elif b["style"] in ("ribbon", "punched", "stone", "office"):
+            for s in range(0, b["floors"] + 1, 1 if b["style"] == "ribbon" else 2):
+                y = base + s*ct.FLOOR
+                box(bag, "parapet", face + up*(y + .06) - n*.13, cw*(hw + .12), up*.14, cd*.16, paint((face + up*y - n*1.2)[None], -n)[0])
         if b["shop"]:
             col = paint((face + up*3 - n*2)[None], -n)[0]
             box(bag, "parapet", face + up*3.98 - n*.55, cw*hw, up*.10, cd*.58, col)
@@ -445,6 +507,43 @@ def house(lv, bag, b):
             out = np.cross(x, up)
             P += unit(out)*.05
             quad(bag, "blades", P, [[cell, 1], [cell + .125, 1], [cell + .125, 0], [cell, 0]], np.repeat([paint(at[None], -n)[0]/b["tint"]], 4, 0))
+
+
+def footprint(shape, hw, hd):
+    """Corners of a building in order, seen from above: along the road, then away from it."""
+    if shape == "cut":
+        e = min(hw, hd)*.42
+        return np.array([(hw - e, -hd), (hw, -hd + e), (hw, hd), (-hw, hd), (-hw, -hd + e), (-hw + e, -hd)])
+    if shape == "round":                                        # the side toward the road bulges out
+        a = np.linspace(-1, 1, 11)
+        bow = min(hd*.7, hw*.5)
+        return np.array([(x*hw, -hd + bow*x*x) for x in a] + [(hw, hd), (-hw, hd)])
+    return np.array([(hw, -hd), (hw, hd), (-hw, hd), (-hw, -hd)])
+
+
+def clutter(bag, roof, x, z, hw, hd, k, col, tower):
+    """Cooling units, pipes, railings and masts. Rooftops are at eye level from a raised road."""
+    rng = np.random.default_rng(int(k[0])*1000 + int(k[1]))
+    for row in range(1 + int(k[2]) % 2):
+        for t in range(int(rng.integers(2, 6))):
+            p = roof + x*(-hw*.8 + t*2.3) - z*hd*(.62 - row*.42)
+            if -hw*.8 + t*2.3 > hw*.85:
+                break
+            box(bag, "unit", p + up*.95, x*.85, up*.75, z*.5, col*1.0)
+    y, run = .55, hw*.7
+    box(bag, "post", roof + up*y + z*hd*.72, x*run, up*.10, z*.10, col*.8)
+    box(bag, "post", roof + up*y + z*hd*.72 - z*.4, x*run, up*.07, z*.07, col*.6)
+    if k[3] % 2:                                               # a railing along the front
+        for y in (1.25, 1.65):
+            box(bag, "post", roof - z*(hd - .1) + up*y, x*hw, up*.03, z*.03, col*.7)
+        for t in np.linspace(-1, 1, max(3, int(hw/1.2))):
+            box(bag, "post", roof - z*(hd - .1) + x*hw*t + up*1.25, x*.03, up*.42, z*.03, col*.7)
+    if tower or k[1] % 4 == 0:
+        m = roof + x*hw*.25 + z*hd*.1
+        h = 9.0 if tower else 4.5
+        box(bag, "mast", m + up*(3.8 + h/2), x*.09, up*h/2, z*.09, col)
+        for t in (.35, .6, .85):
+            box(bag, "mast", m + up*(3.8 + h*t), x*.7*(1.2 - t), up*.04, z*.04, col)
 
 
 def board(lv, bag, b, roof, f, n, k):
@@ -462,7 +561,71 @@ def board(lv, bag, b, roof, f, n, k):
         box(bag, "post", at + x*w*t - up*(w*.5 + .8) - look*.3, x*.09, up*1.1, look*.09, col*.6)
 
 
-def dress(lv, a, b, bag, roof):
+def poles(lv, a, b, bag):
+    """Power poles along one side of every street, with their wires sagging from one to the next."""
+    r, side, sign = lv.route, "right", 1
+    spots = [s for s in np.arange(14.0, r.length - 6, 34) if lv.kind[side][int(s/STEP)] == "street"]
+    foot = {s: lv._edge[side][int(s/STEP)] + r.right[int(s/STEP)]*sign*1.05 + up*.15 for s in spots}
+    for s in spots:
+        if not a <= s < b:
+            continue
+        k = int(s/STEP)
+        p, x, f = foot[s], r.right[k], r.forward[k]
+        col = lv.tint(p[None] + up*3)[0]
+        box(bag, "post", p + up*4.9, x*.13, up*4.9, -f*.13, col*.85)
+        for y in (9.3, 8.5):
+            box(bag, "post", p + up*y, x*.95, up*.05, -f*.05, col*.6)
+        box(bag, "unit", p + up*7.2 + x*.42, x*.28, up*.45, -f*.28, col*.9)
+        for o in (-.8, .8, -.35):
+            box(bag, "post", p + up*9.45 + x*o, x*.04, up*.10, -f*.04, col)
+        if s + 34 not in foot:
+            continue
+        q = foot[s + 34]
+        for o, y, thick in ((-.85, 9.55, .018), (.85, 9.55, .018), (-.35, 9.55, .018), (.5, 8.55, .018), (.1, 6.6, .04), (.1, 6.3, .03)):
+            t = np.linspace(0, 1, 7)
+            x2 = r.right[min(int((s + 34)/STEP), r.n - 1)]
+            line = (p + x*o)*(1 - t)[:, None] + (q + x2*o)*t[:, None] + up*(y - .55*4*t*(1 - t))[:, None]
+            for w in (up*thick, x*thick):
+                P = np.stack([line - w, line + w], 1)
+                T = strip(P)
+                bag.add("wire", P, np.concatenate([T, T[:, ::-1]]), np.zeros((14, 2)), np.ones((14, 3)))
+
+
+def marks(lv, a, b, over):
+    """What is painted or cut into the road besides its lines: words, arrows, joints between bridge spans and covers."""
+    r = lv.route
+    def put(cell, s, u, wide, long, alpha=.9, tone=1.0):
+        t = np.array([s, s + long])
+        P = np.array([[r.at(float(q), u - wide/2), r.at(float(q), u + wide/2)] for q in t]) + up*(.022 + .05*max(0, 1 - 2*abs(u)/r.width[int(s/STEP)]))          # the road is domed
+        col = np.hstack([lv.open_tint(P.reshape(-1, 3))*tone, np.full((4, 1), alpha)])
+        over.add("marks", P, strip(P), [[cell/4 + .01, .99], [cell/4 + .24, .99], [cell/4 + .01, .01], [cell/4 + .24, .01]], col)
+    lane = lambda s: r.width[int(s/STEP)]/4
+    for c in lv.corners:
+        s = c["start"] - 34
+        if c["radius"] < 90 and a <= s < b and s > 30:
+            for g in (-1, 1):
+                put(0, s, g*lane(s), 2.3, 5.5)
+    for q in lv.spec.get("route_signs", []):
+        for k in (1, 2):
+            s = q[0] - 26.0*k
+            if a <= s < b:
+                put(1, s, -lane(s), 1.5, 5)
+                put(2, s, lane(s), 1.5, 5)
+    rng = np.random.default_rng(lv.seed + 77)
+    for s in np.arange(10.0, r.length - 10, 21):
+        u, jump = rng.uniform(-.8, .8), rng.uniform(0, 12)
+        if a <= s + jump < b and lv.kind["right"][int((s + jump)/STEP)] == "street":
+            put(3, s + jump, u*lane(s)*2, .85, .85, .95)
+    for s in np.arange(math.ceil(a/32)*32, b, 32):
+        k = int(s/STEP)
+        if k < r.n - 2 and r.pos[k, 1] > PIER_FROM:
+            half = r.width[k]/2
+            for o, w, tone in ((0, .16, .05), (-.19, .035, .8), (.19, .035, .8)):
+                P = np.array([[r.at(float(s) + o + d, x*half) + up*(.022 + .05*(1 - abs(x))) for x in (-1, 0, 1)] for d in (-w, w)])
+                over.add("paint", P, strip(P), [[0, 0], [2, 0], [4, 0], [0, .1], [2, .1], [4, .1]], np.hstack([lv.open_tint(P.reshape(-1, 3))*tone, np.full((6, 1), 1)]))
+
+
+def dress(lv, a, b, bag, roof, over):
     """Everything a city adds to one stretch of road."""
     r, spec = lv.route, lv.spec
     i = lv.rows(a, b)
@@ -507,11 +670,44 @@ def dress(lv, a, b, bag, roof):
             for y in (.45, .78):
                 box(bag, "post", e.mean(0) + up*y, r.right[i[k]]*.025, up*.025, -d, col*1.1)
             box(bag, "post", e[0] + up*.40, r.right[i[k]]*.03, up*.42, r.forward[i[k]]*-.03, col*1.1)
+        # chain link on top of the wall
+        on = lv.kind[side][i] == "fence"
+        for k in np.flatnonzero(on[:-1] & on[1:]):
+            e = lv._edge[side][i[k:k + 2]] + r.right[i[k:k + 2]]*sign*.78 + up
+            lean = e + up*2.3
+            tip = lean + up*.5 - r.right[i[k:k + 2]]*sign*.35
+            P, col = np.stack([e, lean, tip], 1), lv.tint(e)
+            bag.add("mesh", P, strip(P), np.stack([np.repeat(r.s[i[k:k + 2]][:, None]/1.6, 3, 1), np.tile([0, -2.3/1.6, -2.9/1.6], (2, 1))], -1), np.repeat(col, 3, 0))
+            box(bag, "post", e[0] + up*1.15, r.right[i[k]]*.035, up*1.15, r.forward[i[k]]*-.035, col[0]*.8)
+            d = (e[1] - e[0])/2
+            box(bag, "post", lean.mean(0), r.right[i[k]]*.025, up*.025, -d, col[0]*.8)
+        # the other carriageway: its lines, and a rail on the wall between
+        on = lv.kind[side][i] == "twin"
+        for k in np.flatnonzero(on[:-1] & on[1:]):
+            seg = i[k:k + 2]
+            e, x = lv._edge[side][seg], r.right[seg]*sign
+            col = lv.tint(e + x*5 + up*.1)
+            for off in (1.35, 5.2, TWIN - .8):
+                if off == 5.2 and int(round(r.s[seg[0]]/ROW)) % 3:
+                    continue
+                P = np.stack([e + x*(off - .07), e + x*(off + .07)], 1) + up*.035
+                over.add("paint", P, strip(P, sign), [[0, r.s[seg[0]]/2], [.14, r.s[seg[0]]/2], [0, r.s[seg[1]]/2], [.14, r.s[seg[1]]/2]], np.hstack([np.repeat(col, 2, 0), np.full((4, 1), .9)]))
+            d = (e[1] - e[0])/2
+            box(bag, "post", e.mean(0) + x[0]*.71 + up*1.18, r.right[seg[0]]*.05, up*.05, -d, col[0]*1.1)
+            box(bag, "post", e[0] + x[0]*.71 + up*1.0, r.right[seg[0]]*.04, up*.2, r.forward[seg[0]]*-.04, col[0]*.9)
+        # reflectors on the walls
+        for k in range(0, len(i) - 1, 3):
+            top = {"parapet": 1.0, "fence": 1.0, "panel": 1.0}.get(lv.kind[side][i[k]])
+            if top:
+                e = lv._edge[side][i[k]] + r.right[i[k]]*sign*.60 + up*top*.8
+                box(bag, "amber", e, r.right[i[k]]*.05, up*.06, r.forward[i[k]]*-.06, np.maximum(lv.tint(e[None])[0], .3))
+    poles(lv, a, b, bag)
     # tunnels: the ceiling, its lamps, and the mouth
     under = lv.under[i]
     for k in np.flatnonzero(under[:-1] & under[1:]):
-        P = np.stack([lv.side_point("right", i[k:k + 2], 6), lv.side_point("left", i[k:k + 2], 6)], 1)
-        roof.add("tunnel", P, strip(P), np.stack([np.repeat(r.s[i[k:k + 2]][:, None]/ROOF, 2, 1), np.tile([.05, .38], (2, 1))], -1), lv.tint(P.reshape(-1, 3) - up*.3))
+        l, q = lv.side_point("left", i[k:k + 2], 6), lv.side_point("right", i[k:k + 2], 6)
+        P = np.stack([q + (l - q)*t for t in np.linspace(0, 1, 6)], 1)
+        roof.add("tunnel", P, strip(P), np.stack([np.repeat(r.s[i[k:k + 2]][:, None]/ROOF, 6, 1), np.tile([.02, .40]*3, (2, 1))], -1), lv.tint(P.reshape(-1, 3) - up*.3))
     for (s, sgn), p in zip(lv.tubes, lv.tube_heads):
         if a <= s < b:
             k = int(s/STEP)
