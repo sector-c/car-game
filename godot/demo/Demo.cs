@@ -5,6 +5,8 @@ public partial class Demo : Node3D
 {
     public SlideCar Car { get; private set; } = null!;
     private Camera3D _camera = null!;
+    private bool _simulation;
+    private string _preset = "awd";
     private Label _label = null!;
 
     public override void _Ready()
@@ -71,7 +73,8 @@ public partial class Demo : Node3D
         Vector3 target = Car.GlobalPosition;
         _camera.GlobalPosition = target + Car.GlobalBasis * new Vector3(0, 2.6f, 6.5f);
         _camera.LookAt(target + Vector3.Up * 1.1f);
-        _label.Text = $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
+        _label.Text = $"{(_simulation ? "Tyre simulation (test car, estimated gears/RPM)" : "Original")} / {_preset}    T switch and restart\n"
+            + $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
             + "W/S gas and brake, A/D steer, Space handbrake, R restart, 1/2/3 all, rear or front-wheel drive";
     }
@@ -84,7 +87,14 @@ public partial class Demo : Node3D
             Key.Key1 => "awd", Key.Key2 => "rwd", Key.Key3 => "fwd", _ => null,
         };
         if (preset != null) Car.Tuning = GD.Load<CarTuning>($"res://addons/slide_car/tuning/{preset}.tres");
-        if (preset != null || key.PhysicalKeycode == Key.R) Car.Place(Transform3D.Identity);
+        if (preset != null) _preset = preset;
+        if (key.PhysicalKeycode == Key.T) _simulation = !_simulation;
+        if (preset != null || key.PhysicalKeycode is Key.R or Key.T)
+        {
+            float split = _preset switch { "rwd" => 0f, "fwd" => 1f, _ => .5f };
+            Car.SimulationFrontDrive = _simulation ? split : null;
+            Car.Place(Transform3D.Identity);
+        }
     }
 
     private StaticBody3D Box(Vector3 position, Vector3 size, string color)

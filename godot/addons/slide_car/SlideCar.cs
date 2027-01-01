@@ -38,6 +38,9 @@ public partial class SlideCar : CharacterBody3D
     /// <summary>0 for automatic, otherwise 1 to 4.</summary>
     public int ManualGear { get; set; }
 
+    // Applied on Place. Null keeps the original model.
+    public float? SimulationFrontDrive { get; set; }
+    private TyreSimulation? _tyres;
     public HandlingModel Model { get; private set; } = null!;
     public float SpeedMs => Model.Speed;
     public float Rpm => Model.Rpm;
@@ -45,7 +48,7 @@ public partial class SlideCar : CharacterBody3D
     /// <summary>In radians. Positive in a right-hand slide.</summary>
     public float SlideAngle => HandlingModel.ToRadians(Model.VisibleSlide);
     /// <summary>In radians. Positive to the right.</summary>
-    public float SteerAngle => Steer * Mathf.DegToRad(VisibleSteerDegrees);
+    public float SteerAngle => _tyres?.WheelAngle ?? Steer * Mathf.DegToRad(VisibleSteerDegrees);
     public bool IsBraking => Brake > 0.2f;
     public bool IsHandbrakeOn => Handbrake;
     public bool IsAirborne { get; private set; }
@@ -116,6 +119,7 @@ public partial class SlideCar : CharacterBody3D
     /// <summary>Puts the car somewhere, standing still. Its -Z axis becomes the travel direction.</summary>
     public void Place(Transform3D where)
     {
+        _tyres = SimulationFrontDrive is float split ? new TyreSimulation { FrontDrive = split } : null;
         Vector3 forward = -where.Basis.Z;
         Model = new HandlingModel(Tuning)
         {
@@ -151,14 +155,16 @@ public partial class SlideCar : CharacterBody3D
         _shove *= Tuning.HitFade;
         if (Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
         UpdateBody();
-        Model.Step(new HandlingInput
+        var input = new HandlingInput
         {
             Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, ManualGear = ManualGear,
             FrontLeft = _surface[0], FrontRight = _surface[1],
             RearLeft = _surface[2], RearRight = _surface[3],
             Airborne = IsAirborne, WallPush = _wallPush,
             CarPush = Math.Abs(_shove.X) + Math.Abs(_shove.Z),
-        });
+        };
+        if (_tyres == null) Model.Step(input);
+        else _tyres.Step(Model, input, _grounded, _surface, 2 * WheelOffset.Y, 2 * WheelOffset.X);
         float heading = HandlingModel.ToRadians(Model.Heading);
         var forward = new Vector3(Mathf.Sin(heading), 0, -Mathf.Cos(heading));
         Pose();
@@ -198,6 +204,7 @@ public partial class SlideCar : CharacterBody3D
         PhysicsDirectSpaceState3D space = GetWorld3D().DirectSpaceState;
         float force = 0, pitch = 0, roll = 0;
         float share = Math.Abs(Model.Slide) / Tuning.MaxSlide;
+        if (_tyres != null) share = Math.Min(1, share);
         _rise -= Gravity;
         if (!(_grounded[0] && _grounded[1])) _rise = Math.Min(_rise, 0.03f);
         for (int i = 0; i < 4; i++)
