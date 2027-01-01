@@ -10,6 +10,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 |---|---|
 | `cars/kestrel.py`, `cars/vantir.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
+| `crew.py` | The driver and co-driver behind the glass |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |
 | `fonts/` | Open-source faces for livery lettering, each with its licence |
@@ -32,11 +33,24 @@ Every word on a livery is set in a font file that the car names. The default fac
 
 `fonts/README.md` lists the faces in the folder, where they came from and which car uses them.
 
+## The crew
+
+Every car gets a driver and a co-driver, near black so they read by their outline: helmet with a peak, shoulders, arms on a steering wheel, pace notes. They are placed from the cabin, so a new car needs no setup. `SPEC["cabin"]["crew"]` can change them:
+
+| Key | Meaning |
+|---|---|
+| `drive` | `"left"` (default) or `"right"` |
+| `seats` | `"both"` (default) or `"driver"` |
+| `x`, `head_z`, `drop`, `recline` | Distance from the centre line, middle of the helmet, gap to the roof, how far the hips sit ahead of the shoulders |
+
+`"crew": False` leaves the seats empty. Three things make the outline visible: glass at 50% opacity, a grey `cabin` color behind the figures, and seats that stop at the shoulders. Keep the `suit` and `helmet` colors darker than `cabin`. `build.py` fails if any part of the crew comes within 1 cm of the body or glass above or beside it.
+
 ## What the GLB holds
 
 Metres, Y up, front toward +Z, ground at 0, origin halfway between the axles.
 
 - `body_lod0` to `body_lod3`, `glass_lod*`, `interior_lod*`. Show one level at a time.
+- `crew_lod0` to `crew_lod2`, a separate mesh and material, so the game can hide or recolor the crew.
 - `lamps_head_lod*` and `lamps_brake_lod*` with their own materials, so the game can light them. Everything in `lamps_brake` glows under braking, so indicators belong in `body`.
 - `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`. Move the anchor for suspension, turn it about Y to steer, and turn its children about X to spin.
 

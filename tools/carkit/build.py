@@ -22,7 +22,7 @@ from paint import FontError, Painter
 
 # Polygon budgets, a little wider than the range measured on the eight original cars.
 BUDGET = {"body_lod0": (1100, 1900), "body_lod1": (380, 1070), "body_lod2": (150, 460), "body_lod3": (18, 35),
-          "wheel_lod0": (80, 130)}
+          "wheel_lod0": (80, 130), "crew_lod0": (0, 560), "crew_lod1": (0, 200), "crew_lod2": (0, 60)}
 
 
 def to_blender(p):
@@ -97,9 +97,9 @@ def checks(spec, meshes):
     def say(ok, text):
         out.append((bool(ok), text))
     for k, (lo, hi) in BUDGET.items():
-        n = len(meshes[k].faces)
+        n = len(meshes[k].faces) if k in meshes else 0
         say(lo <= n <= hi, f"{k}: {n} polygons, range {lo} to {hi}")
-    skin = meshes["body_lod0"].faces + meshes["interior_lod0"].faces + meshes["glass_lod0"].faces
+    skin = meshes["body_lod0"].faces + meshes["interior_lod0"].faces + meshes["glass_lod0"].faces + (meshes["crew_lod0"].faces if "crew_lod0" in meshes else [])
     P = np.concatenate([np.array(f[2]) for f in meshes["body_lod0"].faces])
     size = P.max(0) - P.min(0)
     say(abs(size[0] - spec["width"]) < .25, f"width {size[0]:.3f} m with mirrors, spec {spec['width']}")
@@ -127,6 +127,19 @@ def checks(spec, meshes):
             bad.append((np.round(loc, 2), skin[i][0], skin[i][1]))
     share = len(bad)/max(hits, 1)
     say(share < .004, f"{share:.2%} of {hits} outside rays hit the back of a face" + (f", e.g. {[(b[0].tolist(), *b[1:]) for b in bad[:6]]}" if bad else ""))
+    if "crew_lod0" in meshes:          # helmets, hands and elbows must stay under the roof and behind the glass
+        v, f = [], []
+        for _, _, pts in meshes["body_lod0"].faces + meshes["glass_lod0"].faces:
+            f.append(tuple(range(len(v), len(v) + len(pts))))
+            v += [tuple(p) for p in pts]
+        shell, gap, where = BVHTree.FromPolygons(v, f), 9, None
+        for lv in range(3):
+            for p in {tuple(p) for face in meshes[f"crew_lod{lv}"].faces for p in face[2]}:
+                for d in ((0, 1, 0), (1, 0, 0), (-1, 0, 0)):
+                    t = shell.ray_cast(Vector(p), Vector(d))[3]
+                    if (t or 0) < gap:
+                        gap, where = t or 0, np.round(p, 2).tolist()
+        say(gap > .01, f"crew is {gap*1000:.0f} mm or more inside the cabin" + ("" if gap > .01 else f", closest at {where}"))
     thin = [q for part, _, q in meshes["body_lod0"].faces if np.linalg.norm(carkit.newell(q)) < 2e-6]
     say(len(thin) < 12, f"{len(thin)} sliver polygons")
     return out
@@ -264,7 +277,8 @@ def main():
     img = bpy.data.images.load(path + "_livery.png")
     img.pack()
     mats = {"paint": material("paint", img, rough=.32, coat=.6), "interior": material("interior", img, rough=.9),
-            "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.8),
+            "crew": material("crew", img, rough=.5),
+            "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.5),
             "wheel": material("wheel", img, rough=.6),
             "lamps_head": material("lamps_head", img, rough=.1, emit=.6), "lamps_brake": material("lamps_brake", img, rough=.2, emit=.25)}
     root = bpy.data.objects.new(spec["name"], None)
