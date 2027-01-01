@@ -1,7 +1,7 @@
-"""python3 build.py levels/NAME.py OUTDIR [--check]
+"""python3 build.py levels/NAME.py OUTDIR [--check] [--night]
 
 Writes OUTDIR/NAME/ with level.glb, plants.glb, sky.png, level.json and map.png. --check stops after the checks and
-the map, which takes a few seconds. Exits 1 if a check fails.
+the map, which takes a few seconds. --night builds the same level after dark, as NAME_night. Exits 1 if a check fails.
 """
 import argparse
 import importlib.util
@@ -23,6 +23,10 @@ SURFACES = ("Tarmac", "Gravel", "Dirt", "Snow", "Wet", "Water", "Tunnel",
             "Tarmac2", "Gravel2", "Dirt2", "Snow2", "Wet2", "Water2", "Tunnel2")       # the names slide_car reads
 
 
+NIGHT = dict(sky=(7, 11, 26), haze=(14, 23, 27), cloud=(20, 24, 36), clouds=.35, fog=.0035,      # replaces the day palette
+             moon=(.105, .135, .190), lamp=(1.0, .80, .50))                                          # baked light, linear
+
+
 # ---------------------------------------------------------------- checks
 def validate(spec):
     """Names that would stop the build, caught with a readable message."""
@@ -33,6 +37,8 @@ def validate(spec):
     wrong += [f"palette road: no colour for {n!r}" for n in sorted({n.rstrip('2') for n in names(spec["surface"])} - set(spec["palette"]["road"]))]
     wrong += [f"palette leaf: no colours for {n!r}" for n in sorted({*spec["mix"], "bush", "tuft"} - set(spec["palette"]["leaf"]))]
     wrong += [f"line: {seg!r} should be straight, left or right" for seg in spec["line"] if seg[0] not in ("straight", "left", "right")]
+    if spec.get("time", "day") not in ("day", "night"):
+        wrong.append(f"time: {spec['time']!r} should be day or night")
     if wrong:
         sys.exit("FAIL " + "\nFAIL ".join(wrong))
 
@@ -96,6 +102,7 @@ def materials(g, spec, seed):
     m["post"] = g.material("post", tx.concrete(seed + 9, p))
     m["sign_left"] = g.material("sign_left", tx.chevron(False), rough=.6)
     m["sign_right"] = g.material("sign_right", tx.chevron(True), rough=.6)
+    m["lamp"] = g.material("glow_lamp", color=(1, .86, .62, 1))
     m["checker"] = g.material("checker", tx.checker(), rough=.7, double=True)
     m["forest"] = g.material("forest", tx.forest_strip(seed + 10, list(spec["mix"]), p), alpha="MASK", cutoff=.4, double=True)
     return m
@@ -251,7 +258,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
     # leafy shadow over road and verge
     P, U = lv.road_strip(i, across=6, lift=.022, lo=-1.12, hi=1.12)
     Q = P.reshape(-1, 3)
-    s = np.clip(lv.shade(Q, leafy=True)*1.5, 0, 1)
+    s = np.zeros(len(Q)) if lv.night else np.clip(lv.shade(Q, leafy=True)*1.5, 0, 1)      # moonlight casts no leafy shadow
     if s.max() > .05:
         T = strip(P)
         T = T[s[T].max(1) > .04]
@@ -276,10 +283,20 @@ def build_chunk(lv, a, b, far, bag, road, over):
             col = lv.tint(e[None])[0]
             panel(bag, "sign_" + c["side"], e + up*1.35, x*{"rock": .46, "wall": .46}.get(lv.kind[side][k], .62), up*.31, col)
             box(bag, "post", e - back*.07 + up*.52, x*.035, up*.56, back*.035, col)
+    for foot, head, out, f in lv.lamps:
+        k = int(np.argmin(np.linalg.norm(r.pos - foot, axis=1)))*STEP
+        if a <= k < b:
+            col = np.maximum(lv.tint(foot[None])[0], .25)
+            box(bag, "post", foot + up*2.1, out*.055, up*2.25, f*.055, col)
+            box(bag, "post", (foot + up*4.32 + head + up*.02)/2 + up*.02, out*.58, up*.035, f*.035, col)
+            box(bag, "lamp" if lv.night else "post", head - up*.06, out*.26, up*.06, f*.11, (1, 1, 1))
     for V, U, s, off in far:
         if a <= s < b:
             tone = .74 + .1*math.sin(s*.05 + off)
-            bag.add("forest", V, [[0, 1, 2], [0, 2, 3]], U, np.array([[.35]*3, [.35]*3, [tone]*3, [tone]*3]), np.repeat([[0, 1.0, 0]], 4, 0))
+            C = np.array([[.35]*3, [.35]*3, [tone]*3, [tone]*3])
+            if lv.night:
+                C = np.sqrt(C*lv.spec["_night"]["moon"])
+            bag.add("forest", V, [[0, 1, 2], [0, 2, 3]], U, C, np.repeat([[0, 1.0, 0]], 4, 0))
 
 
 def gantry(lv, s, bag):
@@ -289,7 +306,7 @@ def gantry(lv, s, bag):
     w = r.width[k]/2 + 1.0
     for sgn in (-1, 1):
         box(bag, "post", c + x*sgn*w + up*2.6, x*.14, up*2.8, f*.14, (.8, .8, .8))
-    panel(bag, "checker", c + up*5.0, -x*w, up*.42, (1, 1, 1), both="checker")
+    panel(bag, "checker", c + up*5.0, -x*w, up*.42, (.55,)*3 if lv.night else (1, 1, 1), both="checker")
 
 
 def drive(lv, g):
@@ -378,13 +395,18 @@ def write_map(lv, notes, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--check", action="store_true")
+    ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--check", action="store_true"); ap.add_argument("--night", action="store_true")
     o = ap.parse_args()
     m = importlib.util.spec_from_file_location("level_spec", o.spec)
     mod = importlib.util.module_from_spec(m)
     m.loader.exec_module(mod)
     spec = mod.SPEC
+    if o.night and spec.get("time", "day") == "day":
+        spec.update(time="night", name=spec["name"] + "_night", title=spec["title"] + ", night")
     validate(spec)
+    if spec.get("time") == "night":
+        spec["_night"] = {**NIGHT, **spec.get("night", {})}
+        spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
     lv = Level(spec)
     lv.corners = lv.route.corners()
     notes = pace_notes(lv.route)
@@ -428,12 +450,16 @@ def main():
     for name, p in protos.items():
         pg.mesh(name, p.prims(pm))
     pg.save(os.path.join(folder, "plants.glb"))
-    tx.sky(spec["palette"], seed + 60, lv.sun).save(os.path.join(folder, "sky.png"))
+    tx.sky(spec["palette"], seed + 60, lv.sun, night=lv.night, w=4096 if lv.night else 2048).save(os.path.join(folder, "sky.png"))
     # planting, grouped by the chunk it stands next to
     pos = np.array([i[1:4] for i in lv.items])
     names = np.array([i[0] for i in lv.items])
     turn = np.array([i[4:6] for i in lv.items])
-    sun = 1 - lv.shade(pos + [0, 1.5, 0])*.58
+    if lv.night:
+        light = np.sqrt(lv.glow(pos + [0, 1.5, 0]))
+    else:
+        s = 1 - lv.shade(pos + [0, 1.5, 0])*.58
+        light = np.column_stack([s**2, s**2, s**1.7])
     near_i = nearest(pos[:, [0, 2]], r.pos[:, [0, 2]])[1]
     which = np.minimum((near_i*STEP/CHUNK).astype(int), len(chunks) - 1)
     planting = []
@@ -441,10 +467,10 @@ def main():
         for name in sorted(protos):
             k = np.flatnonzero((which == n) & (names == name))
             if len(k):
-                rows = np.round(np.column_stack([pos[k], turn[k], sun[k]]), 3)
+                rows = np.round(np.column_stack([pos[k], turn[k], light[k]]), 3)
                 planting.append(dict(chunk=n, plant=name, at=rows.ravel().tolist()))
                 tris += len(k)*protos[name].tris
-    leaf = sum(len(x["at"])//6*protos[x["plant"]].tris for x in planting)
+    leaf = sum(len(x["at"])//8*protos[x["plant"]].tris for x in planting)
     props = []
     for q in spec.get("props", []):                 # scene, at, offset (metres right of the centre), turn (degrees), scale
         p = r.at(float(q["at"]), float(q["offset"]))
@@ -454,7 +480,8 @@ def main():
         props.append(dict(scene=q["scene"], pos=[round(float(x), 3) for x in p], yaw=round(float(-r.heading[k] + math.radians(q.get("turn", 0))), 4), scale=q.get("scale", 1)))
     pal = spec["palette"]
     data = dict(
-        name=spec["name"], title=spec["title"], length=round(r.length, 1), sun=[round(float(x), 4) for x in lv.sun], fog=pal["fog"], sunlight=pal.get("sunlight", 1.15),
+        name=spec["name"], title=spec["title"], length=round(r.length, 1), sun=[round(float(x), 4) for x in lv.sun], fog=pal["fog"], sunlight=0.0 if lv.night else pal.get("sunlight", 1.15),
+        night=lv.night, lamps=np.round(lv.heads, 3).ravel().tolist() if lv.night else [], lamp_color=(spec["_night"]["lamp"] if lv.night else []),
         haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0,
         route=np.round(np.column_stack([r.pos, r.heading, r.width])[::2], 3).ravel().tolist(), route_step=STEP*2,
         pace_notes=notes, planting=planting, props=props,
@@ -463,7 +490,7 @@ def main():
         json.dump(data, f, separators=(",", ":"))
     km = r.length/1000
     print(f"{spec['title']}: {km:.2f} km, {tris:,} triangles ({tris/km:,.0f} per km, {leaf/tris*100:.0f}% plants), {len(lv.items):,} plants, "
-          f"{solid:,} driving triangles, {len(chunks)} chunks")
+          f"{solid:,} driving triangles, {len(chunks)} chunks, {len(lv.lamps)} lamps")
     for f in sorted(os.listdir(folder)):
         print(f"  {f} {os.path.getsize(os.path.join(folder, f))/1e6:.1f} MB")
 

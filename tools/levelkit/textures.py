@@ -334,8 +334,8 @@ def checker(n=256):
     return image(np.repeat(a, 3, 2))
 
 
-def sky(p, seed, sun, w=2048):
-    """Panorama with a haze band, clouds on a flat layer and two far ridges. sun is a unit vector toward the sun."""
+def sky(p, seed, sun, w=2048, night=False):
+    """Panorama with a haze band, clouds on a flat layer and two far ridges. sun is a unit vector toward the sun, or the moon."""
     h = w//2
     az = (np.arange(w) + .5)/w*2*math.pi                      # Godot's panorama starts at -Z and turns right
     el = (.5 - (np.arange(h) + .5)/h)*math.pi
@@ -349,14 +349,26 @@ def sky(p, seed, sun, w=2048):
     i, j = ((D[..., 0]/y*.10*n).astype(int) % n, (D[..., 2]/y*.10*n).astype(int) % n)
     lo = 1 - p["clouds"]
     cloud = step(f[j, i], lo*.75 + .1, lo*.75 + .42)*step(D[..., 1], .03, .25)
-    a = mix(a, np.array(p["cloud"])*(.86 + .14*f[j, i])[..., None], cloud*.9)
-    s = np.clip(D @ np.asarray(sun), 0, 1)
-    a = a + np.array([255, 236, 200])*(.35*s**24 + .9*s**900)[..., None]
     rng = np.random.default_rng(seed)
+    s = np.clip(D @ np.asarray(sun), 0, 1)
+    if night:
+        # Stars by solid angle, so they do not crowd toward the top of the panorama.
+        m = 3000
+        row, col = ((.5 - np.arcsin(rng.uniform(.04, 1, m))/math.pi)*h).astype(int), rng.integers(0, w - 1, m)
+        bright = 40 + 215*rng.random(m)**5
+        for dx in (0, 1):
+            big = bright > (0 if dx == 0 else 150)
+            a[row[big], col[big] + dx] += bright[big, None]*np.array([.95, .97, 1.0])
+    a = mix(a, np.array(p["cloud"])*(.86 + .14*f[j, i])[..., None], cloud*.9)
+    if night:
+        a = a + np.array([190, 205, 235])*(.10*s**60 + .25*s**1500)[..., None]
+        a = mix(a, (236, 238, 228), step(s, .99978, .99986))
+    else:
+        a = a + np.array([255, 236, 200])*(.35*s**24 + .9*s**900)[..., None]
     for k, (lift, amp) in enumerate(((.075, .05), (.03, .035))):
         r = sum(rng.normal()/m**1.1*np.sin(m*az + rng.random()*6.28) for m in range(1, 60))
         r = lift + amp*r/abs(r).max()
         ridge = step(r[None] - E, 0, .0022)
-        a = mix(a, mix(p["haze"], np.array(p["leaf"]["conifer"][0])*.9, .22 + .25*k)[None, None], ridge)
+        a = mix(a, mix(p["haze"], np.array((3, 5, 8)) if night else np.array(p["leaf"]["conifer"][0])*.9, .22 + .25*k)[None, None], ridge)
     a = np.where((E < 0)[..., None], np.array(p["haze"])*.8, a)
     return image(a)

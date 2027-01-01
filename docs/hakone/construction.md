@@ -52,9 +52,20 @@ Plants come in depth bands: grass and bushes start about 4 m from the centre lin
 
 Sunlight is baked. Vertex colours run from about 250 in the sun to a bluish 30 in the shade. A see-through strip of leafy shadow lies over the road. Together they do most of the work of making it look like a wood.
 
+## The night version
+
+Measured from the settings files of `A_HAKONE_NGT_EXT`. That copy holds no models or textures, so the night lighting itself could not be seen.
+
+- **Same course:** the same six sections, and a model list with the same parts under night names.
+- **No sun:** the sun rays and the leafy road shadow are gone from the list, and the shade areas are empty.
+- **Lamps:** `LampBloom` effects come in groups, and areas along the road say which groups to show. In the daytime models there are about 23 lamps per km close to the road, typically 27 m from the next one, 4.2 m up and 5.3 m from the centre line.
+- **Lamp reflections** on the road have their own layer, `REFR`. There are also four models named `BUGS`, and `meteor` effects on some stretches.
+- **Fog:** almost black with a green-blue tint (0.045, 0.075, 0.072), against pale blue by day.
+
 ## What levelkit does differently
 
 - It creates its own driving surface, at twice the detail of the visible road, and walls that follow the roadside.
 - Plants are placed copies of about 20 models instead of one merged mesh per section.
 - Godot draws the sun, sky and car shadow. The baked shade stays in the vertex colours.
+- Night uses the same level file. Lamp light is baked into the vertex colours, and each lamp gets a halo. Lamp reflections, insects and shooting stars are not included.
 - There is no reflection copy and no hide list. Distance limits do that job.

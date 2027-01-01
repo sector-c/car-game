@@ -35,6 +35,7 @@ public partial class LevelDemo : Node3D
         _car = GD.Load<PackedScene>("res://addons/slide_car/slide_car.tscn").Instantiate<SlideCar>();
         Demo.Dress(_car, "2f5fb3");
         if (!_auto) _car.AddChild(new PlayerDriver());
+        if (_level.IsNight) _car.GetNode("Body").AddChild(new CarLights());
         AddChild(_car);
         _car.Place(_level.Start);
         _level.Follow = _car;

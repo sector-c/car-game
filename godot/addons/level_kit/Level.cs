@@ -35,6 +35,8 @@ public partial class Level : Node3D
     /// <summary>Turn off when the scene brings its own sun and sky.</summary>
     [Export] public bool AddLight { get; set; } = true;
 
+    /// <summary>True when the level was built after dark. The car then needs headlights, such as CarLights.</summary>
+    public bool IsNight { get; private set; }
     public string Title { get; private set; } = "";
     public float Length { get; private set; }
     public float FinishAt { get; private set; }
@@ -50,6 +52,9 @@ public partial class Level : Node3D
     private int _nextCheckpoint, _nextNote;
     private bool _finished;
     private Vector3 _last;
+    private Vector3[] _lamps = Array.Empty<Vector3>();
+    private readonly OmniLight3D[] _near = new OmniLight3D[3];
+    private readonly Dictionary<Material, Material> _dark = new();
 
     public override void _Ready()
     {
@@ -70,6 +75,7 @@ public partial class Level : Node3D
         foreach (MeshInstance3D m in Meshes(world)) Dress(m, seen);
         Plant(d, plants, seen);
         foreach (JsonElement p in d.GetProperty("props").EnumerateArray()) Prop(p);
+        if (IsNight) Lamps(d);
         if (AddLight) Light(d);
     }
 
@@ -140,6 +146,7 @@ public partial class Level : Node3D
 
     private void ReadRoute(JsonElement d)
     {
+        IsNight = d.GetProperty("night").GetBoolean();
         Title = d.GetProperty("title").GetString() ?? "";
         Length = d.GetProperty("length").GetSingle();
         FinishAt = d.GetProperty("finish").GetSingle();
@@ -175,7 +182,12 @@ public partial class Level : Node3D
         }
         m.LodBias = 100;                            // the levels of detail are built in, so Godot must not thin them
         m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;     // shade is baked into the vertex colors
-        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) Tune(m.Mesh.SurfaceGetMaterial(i), seen);
+        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
+        {
+            Tune(m.Mesh.SurfaceGetMaterial(i), seen);
+            if (IsNight) m.Mesh.SurfaceSetMaterial(i, Dark(m.Mesh.SurfaceGetMaterial(i)));
+        }
+        if (IsNight) m.Layers = BakedLayer;
     }
 
     private static void Tune(Material? material, HashSet<Material> seen)
@@ -203,7 +215,11 @@ public partial class Level : Node3D
         var meshes = Meshes(library).ToDictionary(m => (string)m.Name, m => m.Mesh);
         library.QueueFree();
         foreach (Mesh mesh in meshes.Values)
-            for (int i = 0; i < mesh.GetSurfaceCount(); i++) Tune(mesh.SurfaceGetMaterial(i), seen);
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+            {
+                Tune(mesh.SurfaceGetMaterial(i), seen);
+                if (IsNight) mesh.SurfaceSetMaterial(i, Dark(mesh.SurfaceGetMaterial(i)));
+            }
         foreach (JsonElement group in d.GetProperty("planting").EnumerateArray())
         {
             string plant = group.GetProperty("plant").GetString()!;
@@ -217,25 +233,24 @@ public partial class Level : Node3D
         }
     }
 
-    /// <summary>at holds x, y, z, yaw, scale and brightness for each plant.</summary>
+    /// <summary>at holds x, y, z, yaw, scale and the baked light's red, green and blue for each plant.</summary>
     private void Crowd(Mesh mesh, float[] at, float begin, float end)
     {
-        int n = at.Length / 6;
+        int n = at.Length / 8;
         var middle = new Vector3();
-        for (int i = 0; i < n; i++) middle += new Vector3(at[i * 6], at[i * 6 + 1], at[i * 6 + 2]) / n;
+        for (int i = 0; i < n; i++) middle += new Vector3(at[i * 8], at[i * 8 + 1], at[i * 8 + 2]) / n;
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = n };
         for (int i = 0; i < n; i++)
         {
-            int k = i * 6;
+            int k = i * 8;
             var basis = new Basis(Vector3.Up, at[k + 3]).Scaled(Vector3.One * at[k + 4]);
             many.SetInstanceTransform(i, new Transform3D(basis, new Vector3(at[k], at[k + 1], at[k + 2]) - middle));
-            float s = at[k + 5];
-            many.SetInstanceColor(i, new Color(s * s, s * s, Mathf.Pow(s, 1.7f)));
+            many.SetInstanceColor(i, new Color(at[k + 5], at[k + 6], at[k + 7]));
         }
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = many, Position = middle, LodBias = 100, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            VisibilityRangeBegin = begin, VisibilityRangeEnd = end,
+            VisibilityRangeBegin = begin, VisibilityRangeEnd = end, Layers = IsNight ? BakedLayer : 1,
         });
     }
 
@@ -253,9 +268,13 @@ public partial class Level : Node3D
     private void Light(JsonElement d)
     {
         float[] s = Floats(d.GetProperty("sun")), h = Floats(d.GetProperty("haze"));
+        bool night = IsNight;
+        // At night this is the moon. It lights only the cars, because the level's own light is baked.
         var sun = new DirectionalLight3D
         {
-            LightColor = new Color(1, 0.95f, 0.86f), LightEnergy = d.GetProperty("sunlight").GetSingle(), ShadowEnabled = true, DirectionalShadowMaxDistance = 60,
+            LightColor = night ? new Color(0.62f, 0.74f, 1) : new Color(1, 0.95f, 0.86f),
+            LightEnergy = night ? 0.10f : d.GetProperty("sunlight").GetSingle(),
+            ShadowEnabled = !night, DirectionalShadowMaxDistance = 60, LightCullMask = night ? ~BakedLayer : uint.MaxValue,
         };
         AddChild(sun);
         sun.LookAtFromPosition(new Vector3(s[0], s[1], s[2]) * 10, Vector3.Zero);
@@ -266,12 +285,103 @@ public partial class Level : Node3D
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>($"{Folder}/sky.png") } },
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.80f, 0.88f, 1.0f), AmbientLightEnergy = 0.55f,
+                AmbientLightColor = new Color(0.80f, 0.88f, 1.0f), AmbientLightEnergy = night ? 0.05f : 0.55f,
+                GlowEnabled = night, GlowIntensity = 0.5f, GlowBloom = 0.02f, GlowHdrThreshold = 1.0f,
                 TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 3,
                 FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0, FogDensity = d.GetProperty("fog").GetSingle(),
                 FogLightColor = new Color(h[0] / 255, h[1] / 255, h[2] / 255),
             },
         });
+    }
+
+    // ------------------------------------------------------------ night
+    /// <summary>The level sits on its own render layer at night, so that lamps and moon skip what is already baked.</summary>
+    private const uint BakedLayer = 1 << 10;
+
+    /// <summary>
+    /// Baked light goes out as emission, so it needs no light in the scene. Headlights still fall on the plain texture.
+    /// </summary>
+    private Material Dark(Material? from)
+    {
+        if (from is not StandardMaterial3D s) return from!;
+        if (_dark.TryGetValue(s, out Material? made)) return made;
+        string name = s.ResourceName;
+        bool lamp = name.StartsWith("glow_"), leaf = s.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor, over = name.StartsWith("overlay_");
+        string modes = "ambient_light_disabled" + (over ? ", blend_mix, depth_draw_never" : "") + (s.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? ", cull_disabled" : "");
+        string alpha = leaf ? "ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.4; ALPHA_ANTIALIASING_EDGE = 0.25; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(tex, 0));"
+            : over ? "ALPHA = t.a * COLOR.a;" : "";
+        if (leaf) modes += ", alpha_to_coverage";
+        var shader = new Shader
+        {
+            Code = $$"""
+                shader_type spatial;
+                render_mode {{modes}};
+                uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+                uniform vec4 tint : source_color;
+                void fragment() {
+                    vec4 t = texture(tex, UV) * tint;
+                    ALBEDO = t.rgb * {{(lamp ? "0.0" : "0.8")}};
+                    EMISSION = t.rgb * {{(lamp ? "5.0" : "COLOR.rgb * COLOR.rgb * 1.7")}};
+                    ROUGHNESS = {{(name == "rail" || name.StartsWith("sign") ? "0.5" : "0.9")}};
+                    SPECULAR = 0.2;
+                    {{alpha}}
+                }
+                """,
+        };
+        var dark = new ShaderMaterial { Shader = shader, RenderPriority = s.RenderPriority };
+        if (s.AlbedoTexture != null) dark.SetShaderParameter("tex", s.AlbedoTexture);
+        dark.SetShaderParameter("tint", s.AlbedoColor);
+        return _dark[s] = dark;
+    }
+
+    /// <summary>A halo on every lamp, and three real lights that move to the lamps nearest the car.</summary>
+    private void Lamps(JsonElement d)
+    {
+        float[] at = Floats(d.GetProperty("lamps")), c = Floats(d.GetProperty("lamp_color"));
+        _lamps = Enumerable.Range(0, at.Length / 3).Select(i => new Vector3(at[i * 3], at[i * 3 + 1], at[i * 3 + 2])).ToArray();
+        if (_lamps.Length == 0) return;
+        var color = new Color(c[0], c[1], c[2]);
+        var halo = new ShaderMaterial
+        {
+            Shader = new Shader
+            {
+                Code = """
+                    shader_type spatial;
+                    render_mode unshaded, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
+                    uniform vec4 tint : source_color;
+                    void vertex() {
+                        float far = length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+                        mat4 face = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+                        MODELVIEW_MATRIX = VIEW_MATRIX * face;
+                        VERTEX *= 1.0 + far * 0.012;
+                        MODELVIEW_MATRIX[3].xyz *= 1.0 - min(0.5 / far, 0.5);      // in front of its own lamp
+                    }
+                    void fragment() {
+                        float r = length(UV - 0.5) * 2.0;
+                        float glow = pow(max(1.0 - r, 0.0), 2.6) * 0.55 + smoothstep(0.16, 0.0, r);
+                        ALBEDO = tint.rgb * glow;
+                    }
+                    """,
+            },
+        };
+        halo.SetShaderParameter("tint", color);
+        var many = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, InstanceCount = _lamps.Length,
+            Mesh = new QuadMesh { Size = Vector2.One * 3.4f, Material = halo },
+        };
+        for (int i = 0; i < _lamps.Length; i++) many.SetInstanceTransform(i, new Transform3D(Basis.Identity, _lamps[i] + Vector3.Down * 0.12f));
+        AddChild(new MultiMeshInstance3D { Multimesh = many, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = BakedLayer });
+        for (int i = 0; i < _near.Length; i++)
+            AddChild(_near[i] = new OmniLight3D { LightColor = color, LightEnergy = 2.2f, OmniRange = 16, LightCullMask = ~BakedLayer, Position = _lamps[0] });
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Follow == null || _lamps.Length == 0) return;
+        Vector3 car = ToLocal(Follow.GlobalPosition);
+        Vector3[] close = _lamps.OrderBy(l => l.DistanceSquaredTo(car)).Take(_near.Length).ToArray();
+        for (int i = 0; i < close.Length; i++) _near[i].Position = close[i] + Vector3.Down * 0.3f;
     }
 
     private static IEnumerable<MeshInstance3D> Meshes(Node node) => node.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>();
