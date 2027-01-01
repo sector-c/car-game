@@ -14,8 +14,12 @@ public sealed class RacingLine
     /// <summary>How close the middle of a car may come to the edge of the road, in meters.</summary>
     public const float Margin = 1.25f;
 
+    /// <summary>Places across the road a driver can hold, as shares of Room. Left is minus.</summary>
+    public static readonly float[] Lanes = { -1, -0.75f, -0.5f, -0.25f, 0, 0.25f, 0.5f, 0.75f, 1 };
+
     public readonly Level Level;
-    private readonly float[] _offset, _lineBend, _roadBend;
+    private readonly float[] _offset, _lineBend;
+    private readonly float[][] _laneBend;
     private readonly Surface[] _surface;
 
     public RacingLine(Level level)
@@ -42,7 +46,7 @@ public sealed class RacingLine
                 _offset[i] = Math.Clamp((want - middle[i]).Dot(right[i]), -room[i], room[i]);
             }
         _lineBend = Bends(Place);
-        _roadBend = Bends(i => middle[i]);
+        _laneBend = Array.ConvertAll(Lanes, share => Bends(i => middle[i] + right[i] * share * room[i]));
 
         Vector3 Place(int i) => middle[i] + right[i] * _offset[i];
 
@@ -68,9 +72,15 @@ public sealed class RacingLine
     /// Top speed in m/s at every step of the road. commitment is the share of the car's turning it uses in a bend,
     /// braking is in m/s². With racing false it is the speed for following the middle of the road instead of the line.
     /// </summary>
-    public float[] Speeds(CarTuning car, float top, float commitment, float braking, bool racing = true)
+    public float[] Speeds(CarTuning car, float top, float commitment, float braking, bool racing = true) =>
+        Speeds(car, top, commitment, braking, racing ? _lineBend : _laneBend[Lanes.Length / 2]);
+
+    /// <summary>The same for staying at one place across the road, an index into Lanes.</summary>
+    public float[] LaneSpeeds(CarTuning car, float top, float commitment, float braking, int lane) => Speeds(car, top, commitment, braking, _laneBend[lane]);
+
+    private float[] Speeds(CarTuning car, float top, float commitment, float braking, float[] bend)
     {
-        float[] bend = racing ? _lineBend : _roadBend, speed = new float[bend.Length];
+        float[] speed = new float[bend.Length];
         float fastest = car.TopSpeed * 0.278f;
         for (int i = 0; i < speed.Length; i++)
         {

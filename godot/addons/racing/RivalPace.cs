@@ -2,8 +2,11 @@ namespace Racing;
 
 public enum Difficulty { Easy, Medium, Hard }
 
+/// <summary>Racing rivals start on the grid and overtake. Arcade rivals are spread down the road and follow one line, as in Sega Rally 2.</summary>
+public enum RivalStyle { Racing, Arcade }
+
 /// <summary>
-/// How fast a computer driver is. As in the arcade game it is fixed for the whole race: nobody speeds up or waits
+/// How fast a racing driver is. As in the arcade game it is fixed for the whole race: nobody speeds up or waits
 /// because of where you are. TopSpeed is in km/h. Commitment is the share of the car's turning used in bends, 0 to 1.
 /// Braking is in m/s², and Reaction is the seconds between GO and the gas.
 /// </summary>

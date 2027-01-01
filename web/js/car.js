@@ -23,6 +23,14 @@ export class Handling {
     Object.assign(this, { car, speed: 0, rpm: 0, gear: 0, heading, slide: 0, visibleSlide: 0, slideTurn: 0, steer: 0, power: 0, turn: 0, wheelspin: 0, slideShare: 0 });
   }
 
+  /** Skips the handling and just goes that way at that speed, for a car on rails. Radians and m/s. */
+  follow(heading, body, speed) {
+    const was = this.heading, share = speed / (.278 * this.car.TopSpeed) * 4;
+    Object.assign(this, { heading: fromRadians(heading), speed, power: 1, gear: clamp(1 + Math.floor(share), 1, 4), rpm: 4500 + 4000 * (share % 1) });
+    this.turn = this.heading - was;
+    this.slide = this.visibleSlide = fromRadians(body - heading);
+  }
+
   step(i) {
     const c = this.car;
     let steer = clamp(i.steer, -1, 1), brake = clamp(i.brake, 0, 1);
@@ -175,11 +183,13 @@ export class Car {
 
   get speed() { return this.model.speed; }
 
+  /** Set rails to { heading, body, speed } each tick to move the car without the handling: radians and m/s. */
+
   /** Puts the car somewhere, standing still. heading is in radians, positive to the right. */
   place(at, heading) {
     this.model = new Handling(this.tuning, fromRadians(heading));
     this.at.copy(at);
-    Object.assign(this, { rise: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, wallPush: 0, shoveX: 0, shoveZ: 0, contact: null, airborne: false });
+    Object.assign(this, { rise: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, wallPush: 0, rails: null, shoveX: 0, shoveZ: 0, contact: null, airborne: false });
     this.travel = [REST, REST, REST, REST];
     this.grounded = [false, false, false, false];
     this.surface = [0, 0, 0, 0];
@@ -201,7 +211,8 @@ export class Car {
     this.shoveZ *= t.HitFade;
     if (this.contact) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
     this.suspension();
-    this.model.step({ steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) });
+    if (this.rails) this.model.follow(this.rails.heading, this.rails.body, this.rails.speed);
+    else this.model.step({ steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) });
     const h = radians(this.model.heading), x = this.at.x, z = this.at.z;
     this.at.x += Math.sin(h) * this.model.speed / 60 + this.shoveX;
     this.at.z += -Math.cos(h) * this.model.speed / 60 + this.shoveZ;
