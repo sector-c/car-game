@@ -22,7 +22,7 @@ Each folder holds one face and its licence. All came from Google Fonts on 2027-0
 | `daysone` | Days One | SIL OFL 1.1 | Garrivet wordmark |
 | `taviraj` | Taviraj Bold | SIL OFL 1.1 | Silberau wordmark |
 | `russoone` | Russo One | SIL OFL 1.1 | Falcata, Hakuba RS-T and Dachs: numbers |
-| `lilitaone` | Lilita One | SIL OFL 1.1 | Tabi: numbers |
+| `lilitaone` | Lilita One | SIL OFL 1.1 | Tabi and Coyote: numbers |
 | `alfaslabone` | Alfa Slab One | SIL OFL 1.1 | Pronghorn: numbers |
 
 The eleven maker wordmarks and the real makers they stand in for are listed in [makers.md](../makers.md).
