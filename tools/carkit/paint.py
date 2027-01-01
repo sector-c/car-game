@@ -2,8 +2,14 @@
 
 On "side", "left" and "right" a point is (z, y). On "front" and "rear" it is (x, y). On "top" it is (z, x).
 "side" paints both flanks. Shapes mirror, lettering never does.
+
+Lettering uses font files that the car names in SPEC["fonts"], by role: {"number": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", ...}.
+Paths are relative to fonts/ next to this file. text(), badge() and wheel() take font= as a role or a path; without one they
+use the role "text". A named file that is missing or won't load stops the build. Lettering with no font at all falls back to
+Pillow's built-in face and is listed by Painter.builtin, which build.py reports as a failed check.
 """
 import math
+import os
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -12,10 +18,18 @@ SWATCH = {"black": (12, 12, 13), "trim": (34, 35, 38), "suit": (190, 60, 40), "h
           "glass": (22, 30, 36), "head": (236, 240, 244), "brake": (190, 24, 20), "indicator": (240, 140, 30),
           "accent": (230, 60, 40), "accent2": (30, 60, 150), "metal": (150, 152, 156)}
 SUPER = 3
+FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+
+
+class FontError(RuntimeError):
+    pass
 
 
 class Painter:
-    def __init__(self, atlas, base=(235, 235, 232), swatches=None):
+    def __init__(self, atlas, base=(235, 235, 232), swatches=None, fonts=None, font_dir=FONTS):
+        self.fonts, self.font_dir, self._faces, self.builtin = dict(fonts or {}), font_dir, {}, []
+        for role in self.fonts:                  # load every named face now, so a bad path fails before any painting
+            self.face(role, 100)
         self.a, n = atlas, atlas.size*SUPER
         self.im = Image.new("RGB", (n, n), base)
         self.d = ImageDraw.Draw(self.im)
@@ -31,6 +45,30 @@ class Painter:
             self.clip[s] = [int(v*SUPER) for v in (x, y, x + w, y + h)]
 
         self.lamps()
+
+    def face(self, font, size, text=""):
+        """A Pillow font for a role in SPEC["fonts"] or a path under fonts/. None means the role "text"."""
+        if font is None and "text" in self.fonts:
+            font = "text"
+        if font is None:
+            self.builtin.append(text)
+            return ImageFont.load_default(size)
+        path = self.fonts.get(font, font)
+        path = path if os.path.isabs(path) else os.path.join(self.font_dir, path)
+        key = (path, size)
+        if key not in self._faces:
+            if not os.path.isfile(path):
+                raise FontError(f"font {font!r}: no file at {path}")
+            try:
+                self._faces[key] = ImageFont.truetype(path, size)
+            except OSError as e:
+                raise FontError(f"font {font!r}: {path} would not load ({e})") from None
+        return self._faces[key]
+
+    def cap(self, font):
+        """Height of a capital H at size 100, in pixels. Lettering is sized by its capitals."""
+        x0, y0, x1, y1 = self.face(font, 100).getbbox("H")
+        return y1 - y0
 
     def lamps(self, lens=(226, 232, 238), tail=(178, 20, 18)):
         """Round lamp faces: ribbed headlamp, spotlight with a cover pattern, tail lamp with a bright centre."""
@@ -64,10 +102,13 @@ class Painter:
                 self.poly(s, pts, color)
                 self.line(s, pts + pts[:2], color, 2*width)
 
-    def badge(self, sheet, centre, height, text, fg, bg, shape="box", border=None):
-        """Sponsor sticker: lettering on a box, pill or oval. height is the sticker's own height."""
-        font = ImageFont.load_default(100)
-        w = font.getlength(text)/72*height*.56 + height*.7
+    def badge(self, sheet, centre, height, text, fg, bg, shape="box", border=None, font=None, bold=0.0, fill=.56):
+        """Sponsor sticker: lettering on a box, pill or oval. height is the sticker's own height, fill the share of it
+        that a capital takes. A script face wants more, since its lower case is small."""
+        if font is None and "text" not in self.fonts:
+            self.builtin.append(text)
+            font = False
+        w = self._width(font, text)*height*fill + height*.7
         for s in self.sheets(sheet):
             def go(d, t, im):
                 x, y = t(centre)
@@ -79,7 +120,13 @@ class Painter:
                 else:
                     d.rounded_rectangle(box, height*k*(.5 if shape == "pill" else .1), fill=bg, outline=border, width=line)
             self._on(s, go)
-        self.text(sheet, centre, height*.56, text, fg)
+        self.text(sheet, centre, height*fill, text, fg, font=font if font is not False else None, bold=bold, _counted=font is False)
+
+    def _width(self, font, text):
+        """Width of text in units of its cap height."""
+        if font is False:
+            return ImageFont.load_default(100).getlength(text)/72
+        return self.face(font, 100, text).getlength(text)/self.cap(font)
 
     def lens(self, sheet, pts, kind="head", cells=3):
         """Shaped lamp glass drawn on a flat sheet, to sit under Mesh.patch."""
@@ -123,14 +170,26 @@ class Painter:
                 d.ellipse([x-px, y-px, x+px, y+px], fill=color, outline=ring, width=round(ring_width*self.a.density*SUPER) if ring else 1)
             self._on(s, go)
 
-    def text(self, sheet, centre, height, text, color, angle=0, slant=0.0, outline=None):
-        size = max(8, round(height*self.a.density*SUPER*1.35))
-        font = ImageFont.load_default(size)
-        x0, y0, x1, y1 = font.getbbox(text)
-        stroke = max(1, size//28)
+    def text(self, sheet, centre, height, text, color, angle=0, slant=0.0, outline=None, font=None, bold=0.0, width=None, _counted=False):
+        """height is the height of a capital. bold thickens the strokes by that fraction of it.
+        width, in metres, shrinks the lettering until it fits: wide faces need it on a narrow panel."""
+        px = height*self.a.density*SUPER
+        if width and font is not False:
+            w = self._width(font if font is not None or "text" in self.fonts else False, text)*height
+            px *= min(1, width/w)
+        if font is None and "text" not in self.fonts:
+            if not _counted:
+                self.builtin.append(text)
+            size = max(8, round(px*1.35))
+            face, stroke = ImageFont.load_default(size), max(1, size//28)   # the built-in face is thin, so stroke it
+        else:
+            size = max(8, round(px*100/self.cap(font)))
+            face = self.face(font, size, text)
+            stroke = round(bold*px)
+        x0, y0, x1, y1 = face.getbbox(text, stroke_width=stroke)
         pad = size//2
         m = Image.new("L", (x1 - x0 + 2*pad, y1 - y0 + 2*pad), 0)
-        ImageDraw.Draw(m).text((pad - x0, pad - y0), text, 255, font=font, stroke_width=stroke)   # stroke = bolder
+        ImageDraw.Draw(m).text((pad - x0, pad - y0), text, 255, font=face, stroke_width=stroke)
         if slant:
             m = m.transform(m.size, Image.AFFINE, (1, slant, -slant*m.size[1]/2, 0, 1, 0), Image.BICUBIC)
         m = m.rotate(angle, expand=True, resample=Image.BICUBIC)
@@ -150,18 +209,22 @@ class Painter:
             y = lo[1] + (hi[1] - lo[1])*k/bars
             self.line(sheet, [(lo[0] + .02, y), (hi[0] - .02, y)], bar, .006)
 
-    def wheel(self, spokes=8, color=(238, 238, 236), gap=(30, 31, 33), rim_ratio=.72, tyre="NORDGRIP"):
+    def wheel(self, spokes=8, color=(238, 238, 236), gap=(30, 31, 33), rim_ratio=.72, tyre="NORDGRIP", font=None):
         x, y, s = [v*SUPER for v in self.a.rect["wheel"]]
         cx, cy, R = x + s/2, y + s/2, s*.48
         d = self.d
         circle = lambda r, c: d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=c)
         d.rectangle([x, y, x+s, y+s], fill=SWATCH["tyre"])
-        font = ImageFont.load_default(int(R*.15))
+        if font is None and "text" not in self.fonts:
+            self.builtin.append(tyre)
+            font, stroke = ImageFont.load_default(int(R*.15)), max(1, int(R*.008))
+        else:
+            font, stroke = self.face(font, max(8, round(R*.105*100/self.cap(font))), tyre), 0
         for word, turn in ((tyre, 0), (tyre, 180)):            # lettering on the sidewall
             for i, ch in enumerate(word):
                 a = turn + (i - (len(word) - 1)/2)*9.5
                 g = Image.new("L", (int(R*.3),)*2, 0)
-                ImageDraw.Draw(g).text((g.size[0]/2, g.size[1]/2), ch, 255, font=font, anchor="mm", stroke_width=max(1, int(R*.008)))
+                ImageDraw.Draw(g).text((g.size[0]/2, g.size[1]/2), ch, 255, font=font, anchor="mm", stroke_width=stroke)
                 g = g.rotate(-a, resample=Image.BICUBIC)
                 px, py = cx + R*.86*math.sin(math.radians(a)), cy - R*.86*math.cos(math.radians(a))
                 self.im.paste(Image.new("RGB", g.size, (206, 206, 200)), (int(px - g.size[0]/2), int(py - g.size[1]/2)), g)
