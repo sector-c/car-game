@@ -6,6 +6,7 @@ import random
 import sys
 from pathlib import Path
 
+import contact_model as contact
 import handling_model as model
 from verify_vehicle import program
 
@@ -81,6 +82,24 @@ def drives(cars, drag, spin):
     return "\n".join(rows) + "\n"
 
 
+def contacts():
+    rng = random.Random(2)
+    rows = ["position, yaw, pitch, roll and half size of a, then of b, then the push on a"]
+    while len(rows) <= 400:
+        row, boxes = [], []
+        for reach in ((0, 0, 0), (2, .5, 4)):
+            where = [round(rng.uniform(-r, r), 3) for r in reach]
+            turn = [round(rng.uniform(-r, r), 3) for r in (3.1, .15, .15)]
+            half = rng.choice(contact.BOXES)
+            boxes.append(contact.box(where, *turn, half))
+            row += [*where, *turn, *half]
+        push = contact.overlap(*boxes)
+        # Every fourth row is a pair that does not touch.
+        if (push is None) == (len(rows) % 4 == 0):
+            rows.append(",".join(map(number, row + (push or []))))
+    return "\n".join(rows) + "\n"
+
+
 if __name__ == "__main__":
     image = program(sys.argv[1])
     drag, spin = model.tables(image)
@@ -88,3 +107,4 @@ if __name__ == "__main__":
     for name, car in cars.items():
         (GODOT / "addons/slide_car/tuning" / f"{name}.tres").write_text(preset(car, drag, spin))
     (GODOT / "tests/drives.txt").write_text(drives(cars, drag, spin))
+    (GODOT / "tests/contacts.txt").write_text(contacts())
