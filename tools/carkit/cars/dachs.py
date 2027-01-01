@@ -59,6 +59,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# Metallic, as on most saloons of its decade.
+SPEC["paint"] = "metallic"
 # A bookish bold serif for the maker, a square grotesque for numbers, a condensed face for small print and a wide one for the main sponsor.
 SPEC["fonts"] = {"text": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", "number": "russoone/RussoOne-Regular.ttf", "maker": "taviraj/Taviraj-Bold.ttf",
                  "sponsor": "syncopate/Syncopate-Bold.ttf", "script": "yellowtail/Yellowtail-Regular.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}

@@ -12,7 +12,7 @@ using LevelKit;
 /// `layout=NAME` takes another way round, where a level has several, and `open` leaves out the barriers.
 /// `car=NAME` puts a carkit model from res://cars/NAME.glb on the road in place of the blue box.
 /// `look=40` turns the camera of the pictures 40 degrees to the right.
-/// `close` takes the pictures from beside the car's nose. `wet` makes the road look rained on. `plain` turns reflections and glints off, to compare.
+/// `close` takes the pictures from beside the car's nose. `wet` makes the road look rained on. `plain` turns reflections, glints and the angle-based car paint off, to compare.
 /// </summary>
 public partial class LevelDemo : Node3D
 {
@@ -49,7 +49,7 @@ public partial class LevelDemo : Node3D
         string? model = args.FirstOrDefault(a => a.StartsWith("car="))?[4..];
         if (model != null)
         {
-            _visual = new CarVisual { Model = GD.Load<PackedScene>($"res://cars/{model}.glb"), HeadLampsOn = _level.IsNight, Gloss = plain ? 0 : 1 };
+            _visual = new CarVisual { Model = GD.Load<PackedScene>($"res://cars/{model}.glb"), HeadLampsOn = _level.IsNight, Gloss = plain ? 0 : 1, PaintShading = !plain };
             _car.GetNode("Body").AddChild(_visual);
         }
         else Demo.Dress(_car, "2f5fb3");

@@ -54,6 +54,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# Metallic: the colored glow around the sun and the darker flanks show the wedge's planes.
+SPEC["paint"] = "metallic"
 # A squared condensed face for numbers and small print, a wide face for the main sponsors, a period script for the smaller brands.
 SPEC["fonts"] = {"text": "squadaone/SquadaOne-Regular.ttf", "number": "squadaone/SquadaOne-Regular.ttf",
                  "sponsor": "syncopate/Syncopate-Bold.ttf", "script": "yellowtail/Yellowtail-Regular.ttf"}

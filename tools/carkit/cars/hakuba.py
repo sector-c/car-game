@@ -57,6 +57,8 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
+# Metallic, as on most coupes of its decade.
+SPEC["paint"] = "metallic"
 # A heavy wide grotesque for the maker, a square 80s face for numbers, a condensed face for small print and a racing italic for the tyres.
 SPEC["fonts"] = {"text": "barlowcondensed/BarlowCondensed-ExtraBold.ttf", "number": "russoone/RussoOne-Regular.ttf", "maker": "encodesansexpanded/EncodeSansExpanded-ExtraBold.ttf",
                  "sponsor": "syncopate/Syncopate-Bold.ttf", "brand": "racingsansone/RacingSansOne-Regular.ttf"}
