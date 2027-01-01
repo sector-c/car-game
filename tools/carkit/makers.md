@@ -13,7 +13,7 @@ The game's cars come from eleven invented makers. Each one stands in for a real 
 | Bramonti | Lamborghini | Goldman Bold | `goldman/Goldman-Bold.ttf` |
 | Hayado | Honda | Hepta Slab ExtraBold | `heptaslab/HeptaSlab-ExtraBold.ttf` |
 | Nishiro | Nissan | Encode Sans Expanded ExtraBold | `encodesansexpanded/EncodeSansExpanded-ExtraBold.ttf` |
-| Garrivet | Chevrolet | Days One | `daysone/DaysOne-Regular.ttf` |
+| Confidential | Chevrolet | Days One | `daysone/DaysOne-Regular.ttf` |
 | Silberau | Mercedes-Benz | Taviraj Bold | `taviraj/Taviraj-Bold.ttf` |
 
 All eleven are under the SIL Open Font License 1.1. Paths are relative to `fonts/`.
@@ -29,7 +29,7 @@ All eleven are under the SIL Open Font License 1.1. Paths are relative to `fonts
 - **Bramonti:** Lamborghini's wordmark is wide, plain capitals. Goldman Bold is as wide, with squarer corners that suit a wedge.
 - **Hayado:** Honda's wordmark is a heavy, wide slab serif. Hepta Slab ExtraBold has the same slabs at a slightly narrower width.
 - **Nishiro:** Nissan's 1980s and 1990s wordmark is a heavy, wide sans. Encode Sans Expanded ExtraBold matches the weight and width.
-- **Garrivet:** Chevrolet's 1960s lettering is bold, wide capitals with squared rounds. Days One has the same build, a little softer.
+- **Confidential:** Chevrolet's 1960s lettering is bold, wide capitals with squared rounds. Days One has the same build, a little softer.
 - **Silberau:** Mercedes-Benz sets its name in a refined book serif. Taviraj Bold has that contrast and holds up at sticker size.
 
 Set a maker's name in capitals, except Dredge, which is a script and reads best as written.
@@ -42,7 +42,7 @@ Set a maker's name in capitals, except Dredge, which is a script and reads best 
 | Tabi | Motogi | `cars/tabi.py` | flat-nosed service van | Toyota HiAce KDH201V |
 | Suzaku | Hayado | `cars/suzaku.py` | 1990s mid-engined coupe | Honda NSX NA1 |
 | Hakuba RS-T | Nishiro | `cars/hakuba.py` | early 1980s turbo coupe | Nissan Skyline R30 |
-| Pronghorn | Garrivet | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
+| Pronghorn | Confidential | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
 | Dachs | Silberau | `cars/dachs.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
 | Coyote | Confidential | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
 
