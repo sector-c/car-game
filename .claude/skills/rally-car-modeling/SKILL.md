@@ -9,7 +9,7 @@ Build original cars with the construction method measured from Sega Rally 2's ei
 
 ## Setup
 
-The tools are in `sector-c/car-game` under `tools/carkit`. `tools/carkit/README.md` has the details, and `makers.md` lists our makers, cars and wordmarks. If `crew.py` is missing there, look for the pull request that adds runtime drivers (branch `claude/project-thread-m6xu5f`).
+The tools are in `sector-c/car-game` on `main`, under `tools/carkit`, and the Godot script is in `godot/addons/car_visual`. This guide is also there, in `.claude/skills/rally-car-modeling/SKILL.md`. If that copy differs from yours, follow it. `tools/carkit/README.md` is the source of truth for exact spec keys, so read it when this guide and the code disagree.
 
     pip install bpy numpy pillow      # bpy is Blender as a Python module and needs a matching Python version
     cd tools/carkit
@@ -79,7 +79,7 @@ The tables are generated from our own numbers in `paintlut.py`. Never copy, conv
 3. **Block in** `length`, `width`, `height`, `axles`, wheels and the belt line. Look only at the side view until the stance is right.
 4. **Shape** the feature lines, then nose and tail, then the cabin.
 5. **Check and look.** Run the build, open `NAME_sheet.png`, and compare every view with the brief. The checks catch holes, floating parts, budgets and too few crisp edges, not ugliness. Expect three to six rounds.
-6. **Paint** the livery, then add `extras` and `stickers`.
+6. **Paint** the livery, then add `extras` and `stickers`. Choose the car's fonts before the stickers, because wide faces change what fits.
 7. **Finish.** Set `SPEC["paint"]`, then look at levels 1 to 3 on the sheet, run once with `--final` and once with `--plain`. Load the GLB in Godot and look at it from the front and the chase camera: Godot hides the backs of faces, so it shows gaps that the sheet does not. Give the user the sheet, the GLB and `NAME_paint.tres`.
 
 ## Spec reference
@@ -107,7 +107,7 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 
 `extras(m, lv)` adds parts per level with `m.box`, `m.disc`, `m.tube`. `m.surface("front", x, y, out)` returns a point on the finished skin, so use it for lamps on curved panels instead of guessing Z. `m.under(x, z)` returns the lowest point of the body there. Go a centimetre past either point, so the part ends inside the skin. Always hang the flaps with `m.mudflaps(SPEC)`, which finds the floor and flank by itself. Never place them by hand. Give a mirror a stem that ends inside the door. `m.patch(part, side, four corners, out)` lays a shaped lamp or badge on the skin and keeps that side's paint projection. Put lights in the parts `lamps_head` and `lamps_brake`. Everything in `lamps_brake` glows under braking, so keep indicators in `body`. Colors are swatch names such as `black`, `metal`, `accent`. Drop small parts from level 1 and keep the wing and its stems at level 2, or it floats.
 
-`livery(p)` paints in metres: `(z, y)` on `side`, `left`, `right`; `(x, y)` on `front`, `rear`; `(z, x)` on `top`. Use `fill`, `poly`, `line`, `disc`, `grille`, `lens`, `badge`, `text`, `wheel`. All but `grille`, `lens` and `wheel` take `finish=`. An optional `stickers(p)` runs after the window trim, so put all lettering there. On `top`, use angle 90 for words read from the front and -90 from behind. Draw door, bonnet and bumper gaps early. Bands that wrap a corner must reach the same height on both sheets. Main lettering needs at least 5 cm of height to be readable.
+`livery(p)` paints in metres: `(z, y)` on `side`, `left`, `right`; `(x, y)` on `front`, `rear`; `(z, x)` on `top`. Use `fill`, `poly`, `line`, `disc`, `grille`, `lens`, `badge`, `text`, `wheel`. All but `grille`, `lens` and `wheel` take `finish=`. An optional `stickers(p)` runs after the window trim, so put all lettering there. On `top`, use angle 90 for words read from the front and -90 from behind. Draw door, bonnet and bumper gaps early. Bands that wrap a corner must reach the same height on both sheets. Main lettering needs at least 5 cm of height to be readable. Wide fonts take more room, so shrink a sticker or change its case rather than letting it run into an arch.
 
 ## When something looks wrong
 
@@ -128,12 +128,41 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 | Slab sides | Move the middle line out 2 to 4 cm and pull the sill in |
 | Wrong proportions | Wheels too small, cabin too tall or glass too deep. Compare with rule 1 |
 | Paint stretched | The panel faces away from its sheet. Keep lettering off steep curves |
+| The build stops with a font error | A file named in `fonts` is missing or won't load. The message gives the path. Add the font with its licence, or correct the path |
+| "built-in font on ..." fails | That lettering names no font. Add a `text` role to `fonts`, or give the call a role |
 | Paint looks faded or grey in a metallic or pearl | The glow around the highlight is too white for a dark color. Raise `tint` towards 1, or lower `flake` |
 | Flanks too dark in metallic | Lower `flop` |
 | Chrome or a sticker panel shades like body paint | Pass `finish="metal"` or `finish="vinyl"` to the call that draws it |
 | Body plain and satin in Godot, with a warning about a missing table | Copy `NAME_paint.tres` next to the GLB with the same name, or set `PaintTable` on the CarVisual |
 
 To model by hand in Blender instead, import the GLB as a base, keep the node names, symmetry and budgets, and keep each panel on its flat projection.
+
+## Makers
+
+Every car belongs to an invented maker that stands in for a real one. `tools/carkit/makers.md` has the full list, the reason for each wordmark font, and who builds what.
+
+| Maker | Stands in for | Wordmark font |
+|---|---|---|
+| Motogi | Toyota | Archivo Expanded SemiBold |
+| Astario | Lancia | Michroma |
+| Seikaru | Subaru | Saira Expanded Bold |
+| Dredge | Ford | Damion |
+| Sankei | Mitsubishi | Rubik Bold |
+| Raymac | Peugeot | Oxanium Bold |
+| Bramonti | Lamborghini | Goldman Bold |
+| Hayado | Honda | Hepta Slab ExtraBold |
+| Nishiro | Nissan | Encode Sans Expanded ExtraBold |
+| Confidential | Chevrolet | Days One |
+| Silberau | Mercedes-Benz | Taviraj Bold |
+| Sokombi | Volkswagen | Jost Bold |
+
+- Name the wordmark file as the `maker` role in `SPEC["fonts"]`, and use it for the maker's name and badges on the car.
+- Add each new car, and any new maker, to `makers.md`. Let the user choose a new maker's name.
+- None of the names has had a trademark check. All need one before release, Sankei especially, since it is also a Japanese newspaper group.
+
+## Later: wheel swaps
+
+Each car has four wheel anchors: `wheel_fl`, `wheel_fr`, `wheel_rl` and `wheel_rr`. Keep those names and each car's wheel radius fixed, so that wheels can be swapped later. For now, wheels are painted from the car's own sheet.
 
 ## Rules
 
@@ -142,3 +171,4 @@ To model by hand in Blender instead, import the GLB as a base, keep the node nam
 - Paint tables come only from `paintlut.py` and our own numbers. Never ship another game's paint tables or shaders.
 - Letter cars only in open-source fonts (SIL OFL or Apache 2.0) chosen for that car, two or three per car, each with its licence file. Avoid default faces such as Inter, Roboto, Arial and Montserrat.
 - Report what the checks printed, including failures.
+- If you can't run the build, write the spec and tell the user which command to run, then read the sheet and the checks they send back. Never say a car passes before you have seen its output.
