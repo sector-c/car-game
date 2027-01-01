@@ -200,15 +200,27 @@ export class Car {
     this.shoveX *= t.HitFade;
     this.shoveZ *= t.HitFade;
     if (this.contact) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
-    this.suspension();
+    if(this.ride) this.advancedSuspension(); else this.suspension();
     const input = { steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) };
-    if (this.dsf) this.dsf.step(this.model,input,this.grounded,this.surface); else this.model.step(input);
+    if (this.dsf) this.dsf.step(this.model,input,this.grounded,this.surface,1/60,this.ride?.load); else this.model.step(input);
     const h = radians(this.model.heading), x = this.at.x, z = this.at.z;
     this.at.x += Math.sin(h) * this.model.speed / 60 + this.shoveX;
     this.at.z += -Math.cos(h) * this.model.speed / 60 + this.shoveZ;
     const yaw = -radians(this.model.heading + this.model.visibleSlide);
     this.wallPush = this.world.hold(this.at, yaw, x, z);
     this.pose();
+  }
+
+  advancedSuspension(){
+    const h=-radians(this.model.heading+this.model.visibleSlide),c=Math.cos(h),s=Math.sin(h),road=[];
+    for(let i=0;i<4;i++){
+      const [x,z]=this.wheelPositions?.[i]??WHEELS[i];
+      const hit=this.world.below(this.at.x+c*x+s*z,this.at.y+1.2,this.at.y-2,this.at.z-s*x+c*z);
+      if(hit&&hit.ny>.5){road[i]=hit.y;this.surface[i]=hit.surface;}else road[i]=NaN;
+    }
+    this.ride.step(road,this.dsf.longitudinalG,this.dsf.lateralG);
+    this.grounded=this.ride.contact.slice();this.travel=this.ride.deflection.map(v=>REST+v);this.airborne=!this.grounded.some(Boolean);
+    this.pitch=this.ride.pitch;this.roll=this.ride.roll;this.rise=this.ride.verticalSpeed/60;this.at.y=this.ride.height;
   }
 
   /** Springs, gravity, lean and pitch. The handling only uses airborne from this. */

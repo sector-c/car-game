@@ -37,6 +37,33 @@ public sealed class DriverSfSpec
     public float SpringRateReference { get; init; } = 2100;
     public float DamperRateReference { get; init; } = 2300;
     public float SuspensionTravel { get; init; } = .28f;
+    // V2 reference fields. Measured PS3 overrides; omitted fields use documented PC 1.04
+    // defaults provisionally, never a fabricated zero. See DRVSF-STEERING-RIDE.md.
+    public float PitchInertia { get; init; } = 8413.71f;
+    public float RollInertia { get; init; } = 2077.10f;
+    public float SteeringGain { get; init; } = 1.1f;
+    public float CountersteerGain { get; init; } = .4f;
+    public float SlipBlend { get; init; } = 2;
+    public float SteeringFadeSpeed { get; init; } = 20;
+    public float SteeringRate { get; init; } = 3;
+    public float SlidingSteeringRate { get; init; } = 3;
+    public float SlidingRateBlend { get; init; } = 2;
+    public float AxleBalance { get; init; } = .5f;
+    public float BalanceRate { get; init; } = .1f;
+    public float AssistLow { get; init; } = .5f;
+    public float AssistHigh { get; init; } = .5f;
+    public float AssistSlip { get; init; } = .5f;
+    public float BalanceSpeed { get; init; } = 10;
+    public float AssistSpeed { get; init; } = 0;
+    public float HandbrakeExtra { get; init; } = .15f;
+    public float MuScale { get; init; } = 10;
+    public float MuBase { get; init; } = .9f;
+    public float MuExtra { get; init; } = .45f;
+    public float RearSpringScale { get; init; } = 1;
+    public float RearDamperScale { get; init; } = 1.15f;
+    public float ReboundScale { get; init; } = 2.5f;
+    public float SpringProgression { get; init; } = 0;
+    public float MinimumRideCompression { get; init; } = 0;
 
     public static DriverSfSpec Muscle => new();
     public static DriverSfSpec Compact => new() {
@@ -47,7 +74,10 @@ public sealed class DriverSfSpec
         EngineStrength=500,TorqueScale=.23f,TorqueAtRedline=.65f,TorquePeakFraction=.5794f,
         RollingCoefficient=6,DragCoefficient=.004f,LateralStiffness=6000,
         LongitudinalStiffness=6500,Grip=975,RearStiffnessScale=1.5f,
-        SpringRateReference=2300,DamperRateReference=2400,SuspensionTravel=.25f };
+        SpringRateReference=2300,DamperRateReference=2400,SuspensionTravel=.25f,
+        PitchInertia=5914.91f,RollInertia=1683.37f,CountersteerGain=.6f,SteeringFadeSpeed=25,
+        AxleBalance=.49f,AssistLow=0,AssistHigh=.7f,AssistSpeed=10,HandbrakeExtra=0,
+        RearSpringScale=.85f,RearDamperScale=1.2f };
     public static DriverSfSpec Sports => new() {
         Label="GT-R reference (AWD)",Mass=1750,YawInertia=10890,Wheelbase=2.781f,
         Track=1.58f,WheelRadius=.35f,FrontDrive=.3f,FrontWeight=.54f,
@@ -56,7 +86,11 @@ public sealed class DriverSfSpec
         ReverseRatio=.29682f,EngineStrength=750,TorqueScale=.35f,TorqueAtIdle=.65f,TorqueAtRedline=.75f,
         TorquePeakFraction=.4016f,RollingCoefficient=8,DragCoefficient=.035f,
         LateralStiffness=12500,LongitudinalStiffness=12500,Grip=1172.5f,RearStiffnessScale=.96f,
-        SpringRateReference=2800,DamperRateReference=4100,SuspensionTravel=.25f };
+        SpringRateReference=2800,DamperRateReference=4100,SuspensionTravel=.25f,
+        PitchInertia=10800,RollInertia=1971,SteeringGain=1.5f,CountersteerGain=.6f,
+        SteeringFadeSpeed=25,SteeringRate=2.5f,SlidingRateBlend=5,
+        AxleBalance=.51f,AssistLow=.6f,AssistHigh=.4f,BalanceSpeed=20,AssistSpeed=10,
+        HandbrakeExtra=0,RearDamperScale=1,ReboundScale=3,MinimumRideCompression=.05f };
 }
 
 public sealed class DriverSfSimulation
@@ -64,6 +98,10 @@ public sealed class DriverSfSimulation
     public DriverSfSpec Spec { get; }
     public bool Assist { get; set; } = true;
     public bool Reverse { get; set; }
+    public bool Advanced { get; set; }
+    public float SteeringTarget { get; private set; }
+    public float FrontGripBias { get; private set; } = .5f;
+    private float _balance = .5f;
     public float WheelAngle { get; private set; }
     public float YawRate { get; private set; }
     public float LongitudinalG { get; private set; }
@@ -93,7 +131,7 @@ public sealed class DriverSfSimulation
     }
     private float GearRatio => 1/(Spec.RelativeRatioScale*(Reverse?Spec.ReverseRatio:Spec.RelativeGears[_gear-1]));
 
-    public void Step(HandlingModel m,in HandlingInput input,bool[] contact,int[] surfaces,float seconds=1f/60f) {
+    public void Step(HandlingModel m,in HandlingInput input,bool[] contact,int[] surfaces,float seconds=1f/60f, float[]? rideLoads=null) {
         var p=Spec;
         float slip = HandlingModel.ToRadians(m.Slide);
         float body = HandlingModel.ToRadians(m.Heading)+slip;
@@ -111,7 +149,35 @@ public sealed class DriverSfSimulation
             float bodySlip=MathF.Atan2(v,MathF.Max(2,MathF.Abs(u)));
             if(Assist && MathF.Abs(u)>4)
                 steerTarget+=Sat(bodySlip*.32f,-.18f,.18f)*(input.Handbrake ? .35f : 1);
-            WheelAngle+=Sat(steerTarget-WheelAngle,-2.8f*dt,2.8f*dt);
+            float slew=2.8f;
+            if(Advanced) {
+                // Source-grounded structure: interpolate geometric lock and speed/tyre sensitive
+                // steering. The exact native additional terms remain unknown.
+                float lockAngle=p.Lock*MathF.PI/180;
+                float frontPath=MathF.Atan2(v+YawRate*p.Wheelbase*(1-p.FrontWeight),MathF.Max(2,MathF.Abs(u)));
+                float frontSlip=frontPath-WheelAngle;
+                float f=Sat(MathF.Abs(frontSlip)*p.SlipBlend,0,1);
+                float b=Sat((speed-1)/p.SteeringFadeSpeed,0,1);
+                float mu=p.MuBase+p.MuScale*p.MuExtra/(p.MuScale+speed);
+                float high=p.SteeringGain*(p.Grip/p.LateralStiffness)*mu*steering;
+                if(Assist&&!Reverse) high+=p.CountersteerGain*bodySlip*(input.Handbrake ? .45f : 1);
+                float blend=(1-f)*b;
+                // Authored handbrake authority: release speed attenuation during a flick rather
+                // than asking the normal high-speed steering map to initiate the slide.
+                if(input.Handbrake) blend*=.4f;
+                steerTarget=Sat((1-blend)*steering*lockAngle+blend*high,-lockAngle,lockAngle);
+                float t=Sat(MathF.Abs(bodySlip)*p.SlidingRateBlend,0,1);
+                slew=p.SteeringRate+(p.SlidingSteeringRate-p.SteeringRate)*t;
+                // Axle-balance contribution: independently tune redistribution under slip.
+                // p345/p511 support this shape; the remaining native terms are not decoded.
+                float speedFactor=speed*.001f;
+                float requested=p.AxleBalance+p.BalanceSpeed*speedFactor*speedFactor;
+                if(Assist) requested+=Sat(MathF.Abs(bodySlip)*p.AssistSlip,0,.15f)*(input.Handbrake ? 1 : -.5f);
+                _balance+=Sat(requested-_balance,-p.BalanceRate*dt,p.BalanceRate*dt);
+                FrontGripBias=Sat(_balance,.30f,.70f);
+            }
+            SteeringTarget=steerTarget;
+            WheelAngle+=Sat(steerTarget-WheelAngle,-slew*dt,slew*dt);
             float driveOmega=(Omega[0]+Omega[1])*.5f*p.FrontDrive+
                 (Omega[2]+Omega[3])*.5f*(1-p.FrontDrive);
             float coupledRpm=MathF.Abs(driveOmega)*GearRatio*60/MathF.Tau;
@@ -148,16 +214,26 @@ public sealed class DriverSfSimulation
                 float vx=u-YawRate*y,vy=v+YawRate*x;
                 float along=vx*c+vy*s,across=-vx*s+vy*c;
                 float load=p.Mass*gravity*(isFront?front:1-front)*(isLeft?left:1-left);
+                if(Advanced&&rideLoads!=null) load=MathF.Max(0,rideLoads[i]);
                 NormalLoad[i]=contact[i]?load:0;
                 float longitudinal=0,lateral=0;
                 if(contact[i]) {
                     float slipRatio=(Omega[i]*p.WheelRadius-along)/MathF.Max(5,MathF.Abs(along));
                     float slipAngle=MathF.Atan2(across,MathF.Max(3,MathF.Abs(along)));
                     float falloff=.90f+.45f/(1+MathF.Abs(slipRatio)*3+MathF.Abs(slipAngle)*3);
+                    if(Advanced) {
+                        float slipSpeed=MathF.Sqrt(MathF.Pow(Omega[i]*p.WheelRadius-along,2)+across*across);
+                        falloff=input.Handbrake&&!isFront
+                            ? 1+15*p.HandbrakeExtra/(15+slipSpeed)
+                            : p.MuBase+p.MuScale*p.MuExtra/(p.MuScale+slipSpeed);
+                        // A bounded, authored redistribution during cornering; it is not the native force law.
+                        float activity=Sat(MathF.Abs(bodySlip)*2+MathF.Abs(WheelAngle)*2+(input.Handbrake ? .6f :0),0,1);
+                        falloff*=1+activity*(isFront?2*FrontGripBias-1:1-2*FrontGripBias);
+                    }
                     float cap=MathF.Max(0,25*p.Grip * load/(p.Mass*gravity)*SurfaceGrip((Surface)surfaces[i])*falloff);
                     longitudinal=slipRatio*4*p.LongitudinalStiffness;
                     lateral=-slipAngle*5*p.LateralStiffness*(isFront?1:p.RearStiffnessScale);
-                    if(!isFront&&input.Handbrake) lateral*=.6f;
+                    if(!isFront&&input.Handbrake) lateral*=Advanced ? .4f :.6f;
                     float mix=MathF.Sqrt(longitudinal*longitudinal+lateral*lateral);
                     if(mix>cap&&mix>0){longitudinal*=cap/mix;lateral*=cap/mix;}
                 }
@@ -176,7 +252,17 @@ public sealed class DriverSfSimulation
             if(Assist&&grounded>=2&&MathF.Abs(u)>3) {
                 float desired= u*MathF.Tan(WheelAngle)/p.Wheelbase;
                 float amount=input.Handbrake ? .18f : .65f;
-                AssistYawNm=Sat((desired-YawRate)*p.YawInertia*amount,-p.Mass*3,p.Mass*3);
+                float correction=desired-YawRate;
+                if(Advanced) {
+                    // Bounded yaw feedback plus lateral-slip recovery; native exact p352..354
+                    // implementation remains unknown. Never rotate an airborne car artificially.
+                    float level=1+p.AssistSpeed*MathF.Pow(speed*.001f,2);
+                    float severity=Sat(MathF.Abs(bodySlip)*2,0,1);
+                    amount=(.25f+p.AssistLow+(p.AssistHigh-p.AssistLow)*severity)*level;
+                    if(input.Handbrake) amount*=.3f;
+                    correction=(desired-YawRate) + (input.Handbrake? .1f:.8f)*bodySlip;
+                }
+                AssistYawNm=Sat(correction*p.YawInertia*amount,-p.Mass*3,p.Mass*3);
                 moment+=AssistYawNm;
             }
             YawRate=Sat(YawRate+moment*dt/p.YawInertia,-4,4);
@@ -196,5 +282,72 @@ public sealed class DriverSfSimulation
         m.Heading=HandlingModel.FromRadians(MathF.IEEERemainder(body-drift,MathF.Tau));
         m.Turn=MathF.IEEERemainder(m.Heading-oldHeading,65536);
         m.Steer=steering;m.Power=gas;m.Rpm=_rpm;m.Gear=Reverse?-1:_gear;
+    }
+}
+
+/// <summary>Four corner sprung-body approximation in meters and seconds. Road height samples
+/// are independent of rendering. Forces are passed to longitudinal and lateral tyre solver.
+/// Spring scale comes from the PC impulse unit; interpreting damping as compression delta is
+/// provisional. No unsprung mass, continuous 3D contact patch or curb collision yet.</summary>
+public sealed class DriverSfRide
+{
+    private readonly DriverSfSpec _p;
+    private readonly float[] _rest = new float[4];
+    public float Height { get; private set; }
+    public float Pitch { get; private set; }
+    public float Roll { get; private set; }
+    public float VerticalSpeed { get; private set; }
+    public float PitchRate { get; private set; }
+    public float RollRate { get; private set; }
+    public float[] Load { get; } = new float[4];
+    public float[] Compression { get; } = new float[4];
+    public float[] Deflection { get; } = new float[4];
+    public bool[] Contact { get; } = new bool[4];
+    const float Gravity=17f;
+    public DriverSfRide(DriverSfSpec p,float height=0) {
+        _p=p;Height=height;
+        for(int i=0;i<4;i++){
+            bool front=i<2;
+            float target=p.Mass*Gravity*(front?p.FrontWeight:1-p.FrontWeight)*.5f;
+            float lo=0,hi=MathF.Max(.6f,p.SuspensionTravel*2);
+            for(int n=0;n<28;n++){float mid=(lo+hi)*.5f;if(Spring(i,mid)<target)lo=mid;else hi=mid;}
+            _rest[i]=Compression[i]=(lo+hi)*.5f;Load[i]=target;
+        }
+    }
+    private float Spring(int i,float c) {
+        float k=_p.SpringRateReference*25*(i<2?1:_p.RearSpringScale);
+        float travel=_p.SuspensionTravel;
+        float normal=Math.Clamp(c,0,travel);
+        return k*(normal*(1+_p.SpringProgression*normal/travel)+5*MathF.Max(0,c-travel));
+    }
+    public void Step(float[] road,float longitudinalG,float lateralG,float seconds=1f/60f) {
+        int steps=Math.Max(1,(int)MathF.Ceiling(seconds*240));float dt=seconds/steps;
+        var p=_p;
+        for(int n=0;n<steps;n++){
+            float force=0,pitchMoment=0,rollMoment=0;
+            for(int i=0;i<4;i++){
+                float arm=p.Wheelbase*(i<2?1-p.FrontWeight:-p.FrontWeight);
+                float side=p.Track*(i%2==0?-.5f:.5f);
+                float hubHeight=Height+Pitch*arm-Roll*side;
+                float c=float.IsFinite(road[i])?_rest[i]+road[i]-hubHeight:-1;
+                float speed=-(VerticalSpeed+PitchRate*arm-RollRate*side);
+                float damping=p.DamperRateReference*(i<2?1:p.RearDamperScale)*(speed<0?p.ReboundScale:1);
+                float normal=c>0?Math.Clamp(Spring(i,c)+damping*speed,0,p.Mass*Gravity*2):0;
+                Load[i]=normal;Contact[i]=c>0;Compression[i]=Math.Clamp(c,0,p.SuspensionTravel);
+                Deflection[i]=Compression[i]-_rest[i];
+                force+=normal;pitchMoment+=arm*normal;rollMoment-=side*normal;
+            }
+            // Force at road level accelerates the sprung body about its center of mass.
+            if(Contact[0]||Contact[1]||Contact[2]||Contact[3]){
+                pitchMoment+=p.Mass*longitudinalG*9.81f*p.CgHeight;
+                rollMoment-=p.Mass*lateralG*9.81f*p.CgHeight;
+            }
+            VerticalSpeed=Math.Clamp(VerticalSpeed+(force/p.Mass-Gravity)*dt,-30,30);
+            PitchRate=Math.Clamp(PitchRate+pitchMoment/p.PitchInertia*dt,-4,4);
+            RollRate=Math.Clamp(RollRate+rollMoment/p.RollInertia*dt,-4,4);
+            Height+=VerticalSpeed*dt;
+            Pitch=Math.Clamp(Pitch+PitchRate*dt,-.55f,.55f);
+            Roll=Math.Clamp(Roll+RollRate*dt,-.55f,.55f);
+        }
     }
 }

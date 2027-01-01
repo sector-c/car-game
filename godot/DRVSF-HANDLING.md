@@ -1,5 +1,7 @@
 # Driver: San Francisco handling experiment
 
+See [V2 steering, ride and model-matched roster](DRVSF-STEERING-RIDE.md) for the latest experiment; V1 remains selectable.
+
 **Status:** Initial independent driving candidate in the Godot test area. No Driver executable, archive, model, or raw extracted dataset is included. This is not the original DSF solver.
 
 The original Sega Rally 2-inspired handling and [GT6 experiment](https://github.com/sector-c/car-game/tree/experiment/gt6-handling) are separate comparison points. The Driver experiment starts from main rather than modifying either comparison implementation. The goal is vehicle behavior that is physically grounded but responsive and cinematic, particularly on streets, not automatic reproduction of commercial-game code.

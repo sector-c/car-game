@@ -5,5 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../godot/addons/slide_car/DriverSfSimulation.cs" Link="DriverSfSimulation.cs" />
+    <Compile Include="../../godot/addons/slide_car/DriverSfRoster.cs" Link="DriverSfRoster.cs" />
   </ItemGroup>
 </Project>

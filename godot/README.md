@@ -1,4 +1,6 @@
 > **DRVSF experiment:** The test area on this branch defaults to the independent Driver-inspired candidate. Press T to compare the Sega Rally baseline; 1/2/3 select AWD/RWD/FWD, F toggles assists, V selects reverse at rest. See [DRVSF-HANDLING.md](DRVSF-HANDLING.md) for source evidence, verification and limitations. Race and browser modes are unchanged.
+V2 adds a coupled four-corner ride and slip-adaptive steering; T cycles V2/V1/SR2, and N/B cycles model-matched profiles. See [steering and ride research](DRVSF-STEERING-RIDE.md).
+
 
 # Slide Car for Godot
 

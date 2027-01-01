@@ -21,7 +21,7 @@ public static class Program {
             for(int w=0;w<4;w++)Require(float.IsFinite(s.Omega[w])&&s.NormalLoad[w]>=0,"invalid wheel state");
         }
     }
-    static void Main(){
+    static void Main(string[] args){
         foreach(var p in new[]{DriverSfSpec.Muscle,DriverSfSpec.Compact,DriverSfSpec.Sports}){
             var s=new DriverSfSimulation(p);var m=new HandlingModel();
             Run(s,m,new HandlingInput(),120);
@@ -59,6 +59,61 @@ public static class Program {
                 yaw[side]=f.YawRate;
             }
             Require(yaw[0]>0&&yaw[1]<0&&Math.Abs(yaw[0]+yaw[1])<.02,"mirrored steering");
+        }
+        foreach(var p in new[]{DriverSfSpec.Muscle,DriverSfSpec.Compact,DriverSfSpec.Sports}){
+            float[] level={0,0,0,0};
+            var ride=new DriverSfRide(p);
+            for(int j=0;j<120;j++)ride.Step(level,0,0);
+            Require(Math.Abs(ride.Height)<.001f && Math.Abs(ride.Pitch)<.001f && Math.Abs(ride.Roll)<.001f,"stationary ride equilibrium");
+            Require(Math.Abs(ride.Load.Sum()-p.Mass*17)<1,"static weight conserved");
+            for(int j=0;j<120;j++)ride.Step(level,.6f,0);
+            Require(ride.Pitch>0 && ride.Load[2]+ride.Load[3]>ride.Load[0]+ride.Load[1]-4000,"acceleration pitch and load transfer");
+            var fresh=new DriverSfRide(p);for(int j=0;j<120;j++)fresh.Step(level,0,.6f);
+            Require(fresh.Roll<0 && fresh.Load[0]+fresh.Load[2]>fresh.Load[1]+fresh.Load[3],"outside load transfer");
+            ride=new DriverSfRide(p,.7f);
+            float peak=0;bool airborne=false;
+            for(int j=0;j<240;j++){ride.Step(level,0,0);peak=Math.Max(peak,ride.Load.Max());airborne|=!ride.Contact.Any(x=>x);}
+            Require(airborne&&peak>p.Mass*17/4&&Math.Abs(ride.Height)<.03f,"airborne landing and settle");
+            ride=new DriverSfRide(p);
+            for(int j=0;j<15;j++)ride.Step(new[]{.12f,0,0,0},0,0);
+            Require(ride.Roll>0 && ride.Pitch>0,"single front-left bump");
+            var sim=new DriverSfSimulation(p){Advanced=true};var model=new HandlingModel();
+            ride=new DriverSfRide(p);
+            void Tick(HandlingInput i){ride.Step(level,sim.LongitudinalG,sim.LateralG);sim.Step(model,i,ride.Contact,dry,1f/60f,ride.Load);Require(float.IsFinite(model.Speed+model.Slide+ride.Height),"finite coupled state");}
+            for(int j=0;j<600;j++)Tick(new HandlingInput{Gas=1});
+            Console.WriteLine($"V2 {p.Label} 10s {model.Speed*3.6:F1} km/h");
+            Require(model.Speed>20&&Math.Abs(model.Heading)<.1f,"V2 launch and straight symmetry");
+            sim=new DriverSfSimulation(p){Advanced=true};model=new HandlingModel();ride=new DriverSfRide(p);
+            for(int j=0;j<900 && model.Speed<20;j++)Tick(new HandlingInput{Gas=.8f});
+            float entry=model.Speed,entryHeading=model.Heading;
+            for(int j=0;j<36;j++)Tick(new HandlingInput{Gas=.75f,Steer=1,Handbrake=true});
+            var peakSlip=Math.Abs(HandlingModel.ToRadians(model.Slide));
+            float rotation=Math.Abs(HandlingModel.ToRadians(model.Heading+model.Slide-entryHeading))*180/MathF.PI;
+            for(int j=0;j<36;j++)Tick(new HandlingInput{Gas=.6f,Steer=1});
+            float followRotation=Math.Abs(HandlingModel.ToRadians(model.Heading+model.Slide-entryHeading))*180/MathF.PI;
+            for(int j=0;j<72;j++)Tick(new HandlingInput{Gas=.4f,Steer=-.6f});
+            for(int j=0;j<360;j++)Tick(new HandlingInput{Gas=.15f,Steer=0});
+            Console.WriteLine($"V2 {p.Label} flick entry {entry*3.6:F1} km/h rotation {rotation:F1}° follow {followRotation:F1}° slip {peakSlip*180/MathF.PI:F1}° final {Math.Abs(HandlingModel.ToRadians(model.Slide))*180/MathF.PI:F1}°");
+            Require(Math.Abs(HandlingModel.ToRadians(model.Slide))<.25f,"V2 recovery after countersteer");
+            for(int j=0;j<600;j++)Tick(new HandlingInput{Brake=1});
+            Require(model.Speed<.2f,"V2 stop");
+        }
+        foreach(string key in DriverSfRoster.Keys){
+            var p=DriverSfRoster.Get(key);var m=new HandlingModel();
+            var a=new DriverSfSimulation(p){Advanced=true};var ride=new DriverSfRide(p);
+            float[] roads={0,0,0,0};
+            for(int j=0;j<600;j++){ride.Step(roads,a.LongitudinalG,a.LateralG);a.Step(m,new HandlingInput{Gas=1},ride.Contact,dry,1f/60f,ride.Load);}
+            Console.WriteLine($"{key}: {m.Speed*3.6:F1} km/h after 10s");
+            Require(float.IsFinite(m.Speed+ride.Height) && m.Speed>8 && m.Speed<p.SpeedLimit*1.1f && Math.Abs(m.Heading)<.1f,"roster accelerating "+key);
+            for(int j=0;j<600;j++){ride.Step(roads,a.LongitudinalG,a.LateralG);a.Step(m,new HandlingInput{Brake=1},ride.Contact,dry,1f/60f,ride.Load);}
+            Require(m.Speed<.2f,"roster brakes to stop "+key);
+        }
+        if(args.Length>0) {
+            var p=System.Text.Json.JsonSerializer.Deserialize<DriverSfSpec>(System.IO.File.ReadAllText(args[0]))!;
+            var model=new HandlingModel();var sim=new DriverSfSimulation(p){Advanced=true};var ride=new DriverSfRide(p);float[] roads={0,0,0,0};
+            for(int j=0;j<600;j++){ride.Step(roads,sim.LongitudinalG,sim.LateralG);sim.Step(model,new HandlingInput{Gas=1},ride.Contact,dry,1f/60f,ride.Load);}
+            Require(float.IsFinite(model.Speed) && model.Speed>8 && Math.Abs(model.Heading)<.1f,"generated profile moves");
+            Console.WriteLine($"Generated {p.Label} {model.Speed*3.6:F1} km/h in 10s");
         }
         Console.WriteLine("Driver SF candidate regression checks passed.");
     }

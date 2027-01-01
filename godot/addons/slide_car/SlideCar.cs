@@ -42,6 +42,9 @@ public partial class SlideCar : CharacterBody3D
     public DriverSfSpec? DriverSfVehicle { get; set; }
     public DriverSfSimulation? DriverSfModel { get; private set; }
     public bool DriverSfAssist { get; set; } = true;
+    public bool DriverSfAdvanced { get; set; }
+    public DriverSfRide? DriverSfRideModel { get; private set; }
+    private readonly float[] _roadHeight = new float[4];
     public bool DriverSfReverse { get; set; }
     public float SpeedMs => Model.Speed;
     public float Rpm => Model.Rpm;
@@ -72,7 +75,7 @@ public partial class SlideCar : CharacterBody3D
     public Surface WheelSurface(int wheel) => (Surface)_surface[wheel];
 
     /// <summary>How far a wheel sits above its resting place in the body, in meters.</summary>
-    public float WheelTravel(int wheel) => _travel[wheel] - RestTravel;
+    public float WheelTravel(int wheel) => DriverSfRideModel?.Deflection[wheel] ?? (_travel[wheel] - RestTravel);
 
     /// <summary>In radians per second, positive when rolling forward.</summary>
     public float WheelSpinRate(int wheel) =>
@@ -125,7 +128,8 @@ public partial class SlideCar : CharacterBody3D
         {
             Heading = HandlingModel.FromRadians(Mathf.Atan2(forward.X, -forward.Z)),
         };
-        DriverSfModel = DriverSfVehicle is { } profile ? new DriverSfSimulation(profile) : null;
+        DriverSfModel = DriverSfVehicle is { } profile ? new DriverSfSimulation(profile) { Advanced = DriverSfAdvanced } : null;
+        DriverSfRideModel = DriverSfAdvanced && DriverSfVehicle is { } rideProfile ? new DriverSfRide(rideProfile, where.Origin.Y) : null;
         if (DriverSfVehicle is { } spec)
         {
             WheelRadius = spec.WheelRadius;
@@ -162,7 +166,7 @@ public partial class SlideCar : CharacterBody3D
         CarContact.Update();
         _shove *= Tuning.HitFade;
         if (Contact is Vector3 contact) Shove(contact * Tuning.HitPush);
-        UpdateBody();
+        if (DriverSfRideModel != null) UpdateAdvancedBody((float)delta); else UpdateBody();
         var input = new HandlingInput
         {
             Steer = Steer, Gas = Gas, Brake = Brake, Handbrake = Handbrake, ManualGear = ManualGear,
@@ -175,7 +179,7 @@ public partial class SlideCar : CharacterBody3D
         {
             dsf.Assist = DriverSfAssist;
             dsf.Reverse = DriverSfReverse;
-            dsf.Step(Model, input, _grounded, _surface, (float)delta);
+            dsf.Step(Model, input, _grounded, _surface, (float)delta, DriverSfRideModel?.Load);
         }
         else Model.Step(input);
         float heading = HandlingModel.ToRadians(Model.Heading);
@@ -209,6 +213,37 @@ public partial class SlideCar : CharacterBody3D
             motion = rest + normal * blocked;
             motion.Y = 0;
         }
+    }
+
+    /// <summary>V2: sample four ground heights, solve coupled sprung body, and pass loads to tyres.</summary>
+    private void UpdateAdvancedBody(float delta)
+    {
+        var ride = DriverSfRideModel!;
+        var space = GetWorld3D().DirectSpaceState;
+        var heading = HandlingModel.ToRadians(Model.Heading + Model.VisibleSlide);
+        var bodyBasis = new Basis(Vector3.Up, -heading);
+        for(int i=0;i<4;i++)
+        {
+            float x = i%2==0 ? -WheelOffset.X : WheelOffset.X;
+            float z = i<2 ? -WheelOffset.Y : WheelOffset.Y;
+            var foot = GlobalPosition + bodyBasis * new Vector3(x,0,z);
+            _ray.From = foot + Vector3.Up*1.2f;
+            _ray.To = foot + Vector3.Down*2;
+            _ray.CollisionMask=GroundMask;
+            using Godot.Collections.Dictionary hit=space.IntersectRay(_ray);
+            _roadHeight[i]=float.NaN;
+            if(hit.Count>0 && hit["normal"].AsVector3().Y>.5f)
+            {
+                var point=hit["position"].AsVector3();
+                _roadHeight[i]=point.Y;
+                _surface[i]=(int)ReadSurface(hit["collider"].AsGodotObject(),point);
+            }
+        }
+        ride.Step(_roadHeight, DriverSfModel!.LongitudinalG, DriverSfModel.LateralG, delta);
+        for(int i=0;i<4;i++){_grounded[i]=ride.Contact[i];_travel[i]=RestTravel+ride.Deflection[i];}
+        IsAirborne=!(_grounded[0]||_grounded[1]||_grounded[2]||_grounded[3]);
+        _pitch=ride.Pitch;_roll=ride.Roll;_rise=ride.VerticalSpeed/60;
+        GlobalPosition=new Vector3(GlobalPosition.X,ride.Height,GlobalPosition.Z);
     }
 
     /// <summary>Springs, gravity, lean and pitch. The handling only uses IsAirborne from this.</summary>

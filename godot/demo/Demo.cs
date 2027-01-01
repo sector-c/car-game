@@ -9,6 +9,8 @@ public partial class Demo : Node3D
     private DriverSfSpec _profile = DriverSfSpec.Muscle;
     [Export] public bool DriverSfDefault { get; set; } = true;
     private bool _driverMode;
+    private bool _advanced = true;
+    private int _rosterIndex = -1;
 
     public override void _Ready()
     {
@@ -56,6 +58,7 @@ public partial class Demo : Node3D
         if (_driverMode)
         {
             Car.DriverSfVehicle = _profile;
+            Car.DriverSfAdvanced = _advanced;
             Car.WheelRadius = _profile.WheelRadius;
             Car.WheelOffset = new Vector2(_profile.Track * .5f, _profile.Wheelbase * .5f);
             Car.Tuning = GD.Load<CarTuning>("res://addons/slide_car/tuning/rwd.tres");
@@ -86,12 +89,12 @@ public partial class Demo : Node3D
             : Car.GlobalBasis;
         _camera.GlobalPosition = target + cameraBasis * new Vector3(0, 2.6f, 6.5f);
         _camera.LookAt(target + Vector3.Up * 1.1f);
-        _label.Text = $"{(_driverMode ? "DRVSF-inspired" : "Sega Rally 2 baseline")} | {_profile.Label}\n"
+        _label.Text = $"{(_driverMode ? (_advanced?"DRVSF V2 (steering + ride)":"DRVSF V1") : "Sega Rally 2 baseline")} | {_profile.Label}\n"
             + $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
             + $"Assist: {(Car.DriverSfAssist ? "on" : "off")}; gear -1 = reverse\n"
             + "W/S gas/brake, A/D steer, Space handbrake, R reset; 1 AWD / 2 RWD / 3 FWD\n"
-            + "T compare handling modes, F assists, V reverse (stopped).";
+            + "T cycle V2 / V1 / SR2, F assists, V reverse (stopped); N/B car roster.";
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
@@ -103,18 +106,34 @@ public partial class Demo : Node3D
         };
         if (preset != null)
         {
+            _rosterIndex=-1;
             Car.Tuning = GD.Load<CarTuning>($"res://addons/slide_car/tuning/{preset}.tres");
             _profile = preset switch {
                 "awd" => DriverSfSpec.Sports, "fwd" => DriverSfSpec.Compact, _ => DriverSfSpec.Muscle
             };
         }
-        if (key.PhysicalKeycode == Key.T) _driverMode = !_driverMode;
+        bool rosterChange=key.PhysicalKeycode==Key.N||key.PhysicalKeycode==Key.B;
+        if(rosterChange)
+        {
+            int count=DriverSfRoster.Keys.Length;
+            _rosterIndex=_rosterIndex<0?(key.PhysicalKeycode==Key.N?0:count-1):(_rosterIndex+(key.PhysicalKeycode==Key.N?1:count-1))%count;
+            _profile=DriverSfRoster.Get(DriverSfRoster.Keys[_rosterIndex]);
+            string drive=_profile.FrontDrive==0?"rwd":_profile.FrontDrive==1?"fwd":"awd";
+            Car.Tuning=GD.Load<CarTuning>($"res://addons/slide_car/tuning/{drive}.tres");
+        }
+        if (key.PhysicalKeycode == Key.T)
+        {
+            if (_driverMode && _advanced) _advanced=false;
+            else if (_driverMode) _driverMode=false;
+            else { _driverMode=true; _advanced=true; }
+        }
         if (key.PhysicalKeycode == Key.F) Car.DriverSfAssist = !Car.DriverSfAssist;
         if (key.PhysicalKeycode == Key.V && _driverMode && Car.SpeedMs < .3f)
             Car.DriverSfReverse = !Car.DriverSfReverse;
-        if (preset != null || key.PhysicalKeycode == Key.R || key.PhysicalKeycode == Key.T)
+        if (preset != null || rosterChange || key.PhysicalKeycode == Key.R || key.PhysicalKeycode == Key.T)
         {
             Car.DriverSfVehicle = _driverMode ? _profile : null;
+            Car.DriverSfAdvanced = _driverMode && _advanced;
             Car.WheelRadius = _profile.WheelRadius;
             Car.WheelOffset = new Vector2(_profile.Track*.5f, _profile.Wheelbase*.5f);
             Car.Place(Transform3D.Identity);

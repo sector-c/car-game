@@ -21,15 +21,17 @@ public partial class DriverSfSceneCheck : Node
             await Ticks(30);
             Need(car.DriverSfModel != null && !car.IsAirborne,"default candidate on the road");
             car.GetNode("Player").Free();
+            foreach (bool advanced in new[]{true,false})
             foreach (var profile in new[]{DriverSfSpec.Muscle,DriverSfSpec.Compact,DriverSfSpec.Sports})
             {
                 car.DriverSfVehicle=profile;
+                car.DriverSfAdvanced=advanced;
                 car.Gas=car.Steer=car.Brake=0;
                 car.Place(new Transform3D(Basis.Identity,new Vector3(4,0,70)));
                 await Ticks(30);
                 car.Gas=1;
                 await Ticks(240);
-                Need(car.SpeedMs>15 && car.Position.Z < 45 && Math.Abs(car.Position.X-4)<.05, profile.Label+" actual motion");
+                Need(car.SpeedMs>15 && car.Position.Z < 45 && Math.Abs(car.Position.X-4)<.05, (advanced?"V2 ":"V1 ")+profile.Label+" actual motion");
                 Need(car.DriverSfModel!.Omega[0]!=car.DriverSfModel.Omega[2],"independent wheel spin");
                 car.Steer=.35f;car.Gas=.3f;
                 await Ticks(60);
