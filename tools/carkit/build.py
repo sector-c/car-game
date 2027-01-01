@@ -187,6 +187,13 @@ def checks(spec, meshes):
                 if (t or 0) < gap:
                     gap, where = t or 0, np.round(p, 2).tolist()
     say(gap > .01, f"seated figures clear the cabin by {gap*1000:.0f} mm" + ("" if gap > .01 else f", closest at {where}"))
+    # Below the seats, the floor pan must leave room for a figure's hips and thighs.
+    room = 9
+    for hip in carkit.seats(spec).values():
+        for dx in np.linspace(-.2, .2, 9):
+            for dz in np.linspace(-.24, .5, 16):
+                room = min(room, shell.ray_cast(Vector((hip[0] + dx, hip[1], hip[2] + dz)), Vector((0, -1, 0)))[3] or 9)
+    say(room > crew.DEPTH + .005, f"seats are {room*1000:.0f} mm above the floor, a figure needs {crew.DEPTH*1000:.0f}")
     thin = [q for part, _, q in meshes["body_lod0"].faces if np.linalg.norm(carkit.newell(q)) < 2e-6]
     say(len(thin) < 12, f"{len(thin)} sliver polygons")
     loose = floating(meshes)
