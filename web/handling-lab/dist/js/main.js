@@ -3,6 +3,7 @@ import {Car,World,findContacts,DEFAULTS,radians,SURFACES} from './car.js';
 import {DriverSf,DriverSfRide} from './drvsf.js';
 import {profiles as references} from './profiles.js';
 import {roster} from './roster.js';
+import {MODEL_KEYS,loadOriginal,animateOriginal} from './models.js';
 const profiles={...references,...roster};
 import {tunings} from './tunings.js';
 const $=s=>document.querySelector(s),canvas=$('#track');
@@ -29,8 +30,8 @@ for(const x of [-90,210]){walls.push([x,-900,x,100,0,2]);box(scene,[1.5,2,1000],
 for(const z of [-900,100]){walls.push([-90,z,210,z,0,2]);box(scene,[300,2,1.5],[60,1,z],mat.red)}
 for(const x of [15,75]){const z=-200,n=x===15?'Tarmac':'Gravel';quad(n,[[x-5,0,z+9],[x+5,0,z+9],[x+5,1.9,z-9],[x-5,1.9,z-9]],0xc39845);box(scene,[10,.18,.65],[x,1.82,z-9],mat.white)}
 const world=new World({ground,walls});
-const inputs=new Set();let mode='dsf2',profile='rwd',assists=true,paused=false,car=null,elapsed=0,distance=0,parked=null,model=null,parkedMesh=null;
-function makeCar(p,color){
+const inputs=new Set();let mode='dsf2',profile='pronghorn',assists=true,paused=false,car=null,elapsed=0,distance=0,parked=null,model=null,parkedMesh=null;
+function makeCar(p,color,key){
  const group=new THREE.Group();scene.add(group);const body=material(color,.38,.12);
  const width=p.Track+.24,len=p.Wheelbase+1.23,r=p.WheelRadius;
  box(group,[width,.46,len],[0,r+.24,0],body,true);
@@ -44,19 +45,29 @@ function makeCar(p,color){
    const rim=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r*.55,.248,12),mat.rim);rim.rotation.z=Math.PI/2;spin.add(rim);
    box(spin,[.25,.04,r*1.0],[0,0,0],mat.rubber);wheels.push({steer,spin,angle:0});
  }
- return {group,wheels};
+ const visual={group,wheels,original:null};
+ if(MODEL_KEYS.includes(key)){
+  loadOriginal(key,p).then(original=>{
+   if(!group.parent)return;
+   for(const child of group.children)child.visible=false;
+   group.add(original.model);visual.original=original;
+   if(visual===model)$('#modelStatus').textContent='Original Carkit model loaded';
+  }).catch(error=>{console.error(error);if(visual===model)$('#modelStatus').textContent='Original model failed to load — reference mesh shown';});
+ }
+ return visual;
 }
 function updateVisual(c,mesh,p,alpha=1){
  mesh.group.position.lerpVectors(c.before,c.at,alpha);mesh.group.quaternion.copy(c.turnedBefore).slerp(c.turned,alpha);
  for(let j=0;j<4;j++){const w=mesh.wheels[j];w.steer.position.set((j%2?1:-1)*p.Track/2,p.WheelRadius+c.travel[j]-.125,(j<2?-1:1)*p.Wheelbase/2);w.steer.rotation.y=j<2?-(c.dsf?.wheelAngle??c.steer*.56):0;w.spin.rotation.x=w.angle}
+ if(mesh.original)animateOriginal(mesh.original,c,mesh.wheels);
 }
 const tune=k=>{const drive=profiles[k].FrontDrive;return {...DEFAULTS,...tunings[drive===0?'rwd':drive===1?'fwd':'awd']}};
 function setButtons(){$('#roster').value=profile in roster?profile:'';document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.setAttribute('aria-pressed',b.dataset.mode===mode)});document.querySelectorAll('[data-profile]').forEach(b=>{b.classList.toggle('active',b.dataset.profile===profile);b.setAttribute('aria-pressed',b.dataset.profile===profile)});$('#assist').disabled=mode==='sr2';$('#assist').setAttribute('aria-pressed',assists);$('#assist').innerHTML=(assists?'Assists on':'Assists off')+' <kbd>F</kbd>';$('#reverse').disabled=mode==='sr2';$('#reverse').setAttribute('aria-pressed',car?.dsf?.reverse||false)}
 function spawn(){
  const p=profiles[profile];if(model)scene.remove(model.group);
  car=new Car(world,tune(profile));car.wheelPositions=Array.from({length:4},(_,j)=>[(j%2?1:-1)*p.Track/2,(j<2?-1:1)*p.Wheelbase/2]);
- if(mode!=='sr2'){car.dsf=new DriverSf(p);car.dsf.assist=assists;car.dsf.advanced=mode==='dsf2';if(car.dsf.advanced)car.ride=new DriverSfRide(p);}const x=(Number($('#surface').value)-1)*60;car.place(new THREE.Vector3(x,0,35),0);model=makeCar(p,0x396cb9);
- if(!parked){parked=new Car(world,tune('awd'));parkedMesh=makeCar(profiles.awd,0xd9af4a);}
+ if(mode!=='sr2'){car.dsf=new DriverSf(p);car.dsf.assist=assists;car.dsf.advanced=mode==='dsf2';if(car.dsf.advanced)car.ride=new DriverSfRide(p);}const x=(Number($('#surface').value)-1)*60;car.place(new THREE.Vector3(x,0,35),0);model=makeCar(p,0x396cb9,profile);$('#modelStatus').textContent=profile in roster?'Loading original Carkit model…':'Generic benchmark mesh';
+ if(!parked){parked=new Car(world,tune('bubbi'));parked.wheelPositions=Array.from({length:4},(_,j)=>[(j%2?1:-1)*profiles.bubbi.Track/2,(j<2?-1:1)*profiles.bubbi.Wheelbase/2]);parkedMesh=makeCar(profiles.bubbi,0xd9af4a,'bubbi');}
  parked.place(new THREE.Vector3(-12,0,-60),0);elapsed=distance=0;setButtons();notice('Free drive • '+p.Label);cameraSnap=true;
 }
 let noticeUntil=0;function notice(s){$('#notice').textContent=s;$('#notice').style.opacity=1;noticeUntil=performance.now()+3800}
@@ -77,14 +88,14 @@ function tick(){
  const target=(inputs.has('d')||inputs.has('arrowright')?1:0)-(inputs.has('a')||inputs.has('arrowleft')?1:0)|| (Math.abs(axis)>.12?axis:0);
  car.steer+=Math.max(-5/60,Math.min(5/60,target-car.steer));car.gas=Math.max(inputs.has('w')||inputs.has('arrowup')?1:0,pad?.buttons?.[7]?.value??0);car.brake=Math.max(inputs.has('s')||inputs.has('arrowdown')?1:0,pad?.buttons?.[6]?.value??0);car.handbrake=inputs.has(' ')||Boolean(pad?.buttons?.[0]?.pressed);
  findContacts([car,parked]);car.step();parked.step();elapsed+=1/60;distance+=car.speed/60;
- for(let j=0;j<4;j++){model.wheels[j].angle-= (car.dsf?.omega[j]??(car.handbrake&&j>=2?0:car.speed/profiles[profile].WheelRadius))/60;parkedMesh.wheels[j].angle-=parked.speed/profiles.awd.WheelRadius/60}
+ for(let j=0;j<4;j++){model.wheels[j].angle-= (car.dsf?.omega[j]??(car.handbrake&&j>=2?0:car.speed/profiles[profile].WheelRadius))/60;parkedMesh.wheels[j].angle-=parked.speed/profiles.bubbi.WheelRadius/60}
  if(!Number.isFinite(car.at.y)||car.at.y<-8||Math.abs(car.at.x)>230||car.at.z<-930||car.at.z>130){spawn();notice('Car left the test area — reset.')}
 }
 function hud(){const m=car.model,p=profiles[profile],dsf=car.dsf;$('#speed').textContent=Math.round(car.speed*3.6);$('#gear').textContent=m.gear<0?'R':m.gear||'N';$('#rpm').textContent=Math.round(m.rpm)+' RPM';$('#rpmbar').style.width=Math.min(100,100*m.rpm/(dsf?p.Redline:9000))+'%';$('#slip').textContent='SLIDE '+Math.round(radians(m.visibleSlide)*180/Math.PI)+'°';$('#road').textContent=SURFACES[car.surface[2]]+(car.airborne?' • AIR':'');$('#modeName').textContent=dsf?(dsf.advanced?'DRVSF V2':'DRVSF V1'):'SEGA RALLY 2';$('#throttle').style.width=car.gas*100+'%';$('#brake').style.width=car.brake*100+'%';$('#frontG').textContent=dsf?dsf.longitudinalG.toFixed(2)+' g LONG':'LEGACY MODEL';$('#sideG').textContent=dsf?dsf.lateralG.toFixed(2)+' g LAT':'';$('#distance').textContent=Math.round(distance)+' m';$('#time').textContent=elapsed.toFixed(1)+' s'}
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();spawn();
 const target=new THREE.Vector3(),eye=new THREE.Vector3(),look=new THREE.Vector3();let hudTime=0;
 function frame(now){requestAnimationFrame(frame);const delta=Math.min(.10,Math.max(0,(now-last)/1000));last=now;if(!paused){acc+=delta;while(acc>=1/60){tick();acc-=1/60}}
- const alpha=paused?1:Math.min(1,acc*60);updateVisual(car,model,profiles[profile],alpha);updateVisual(parked,parkedMesh,profiles.awd,alpha);
+ const alpha=paused?1:Math.min(1,acc*60);updateVisual(car,model,profiles[profile],alpha);updateVisual(parked,parkedMesh,profiles.bubbi,alpha);
  target.copy(model.group.position);const heading=radians(car.model.heading+(car.dsf?.reverse?car.model.visibleSlide:0));const back=7.8;eye.set(target.x-Math.sin(heading)*back,target.y+3.5,target.z+Math.cos(heading)*back);
  if(cameraSnap){cam.position.copy(eye);cameraSnap=false}else cam.position.lerp(eye,1-Math.exp(-delta*11));look.copy(target).y+=1.05;cam.lookAt(look);
  sun.position.set(target.x-21,target.y+37,target.z+16);sun.target.position.copy(target);sun.target.updateMatrixWorld();renderer.render(scene,cam);if(now-hudTime>40){hud();hudTime=now}if(now>noticeUntil)$('#notice').style.opacity=.28

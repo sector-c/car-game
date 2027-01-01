@@ -38,6 +38,7 @@ def to_blender(p):
 
 def material(name, image=None, color=None, rough=.35, alpha=1, coat=0.0, emit=None):
     m = bpy.data.materials.new(name)
+    m.use_nodes = True
     m.use_backface_culling = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = rough
@@ -62,6 +63,7 @@ def paint_preview(image, lut, sun, strength):
     Cycles gives a material no light direction, so the one sun's direction goes in as a constant. The table's part
     therefore ignores shadows; the clear coat, the sky and the base color are lit by Cycles as usual."""
     m = bpy.data.materials.new("paint_table")
+    m.use_nodes = True
     m.use_backface_culling = True
     nt, L = m.node_tree, Vector(sun).normalized()
     N, link = nt.nodes.new, nt.links.new
