@@ -13,6 +13,8 @@ from collections import defaultdict
 
 import numpy as np
 
+import crew
+
 SHEETS = ("left", "right", "rear", "front", "top")
 
 
@@ -547,31 +549,40 @@ class Skin:
         low = [max(floor_y, (self.arch(z) or 0) + .03) for z in zs]     # stay above the wheel wells
         for i in range(len(side) - 1):
             wall = [belt[i], belt[i+1], belt[i+1]*(1, 0, 1) + (0, low[i+1], 0), belt[i]*(1, 0, 1) + (0, low[i], 0)]
-            m.face("interior", "black", wall, (-1, 0, 0))
-            m.face("interior", "black", [wall[3], wall[2], wall[2]*(0, 1, 1), wall[3]*(0, 1, 1)], (0, 1, 0))
+            m.face("interior", "cabin", wall, (-1, 0, 0))
+            m.face("interior", "cabin", [wall[3], wall[2], wall[2]*(0, 1, 1), wall[3]*(0, 1, 1)], (0, 1, 0))
             lid = [roof[i][0]*(.97, .985, 1), roof[i+1][0]*(.97, .985, 1)]
-            m.face("interior", "black", [lid[0], lid[1], roof[i+1][-1]*(1, .985, 1), roof[i][-1]*(1, .985, 1)], (0, -1, 0))
+            m.face("interior", "cabin", [lid[0], lid[1], roof[i+1][-1]*(1, .985, 1), roof[i][-1]*(1, .985, 1)], (0, -1, 0))
         for k, toward in ((0, (0, 0, 1)), (-1, (0, 0, -1))):
             b = belt[k]
-            m.face("interior", "black", [b, b*(0, 1, 1), np.array((0, low[k], b[2])), np.array((b[0], low[k], b[2]))], toward)
+            m.face("interior", "cabin", [b, b*(0, 1, 1), np.array((0, low[k], b[2])), np.array((b[0], low[k], b[2]))], toward)
         # Pillars seen from inside
         for i in range(len(side) - 1):
             if not any(a - 1e-4 <= zs[i] and zs[i+1] <= b + 1e-4 for a, b in g["windows"]):
                 m.face("interior", "black", [side[i][0]*(.97, 1, 1), side[i+1][0]*(.97, 1, 1), side[i+1][-1]*(.97, .985, 1), side[i][-1]*(.97, .985, 1)], (-1, 0, 0))
+        seat = g.get("seat_z", belt[-1][2] - 1.15)
+        self.seat_nodes(g, seat, floor_y)
         if self.level:
             return
         w, by, front = belt[-1][0], belt[-1][1], belt[-1][2]
         m.box("interior", "trim", (0, by - .22, front - .42), (w*.97, by - .02, front - .05), taper=(1, .7), shift=(0, .05))
-        seat = g.get("seat_z", front - 1.15)
         m.box("interior", "trim", (.17, floor_y, seat - .1), (.57, floor_y + .14, seat + .38))
-        m.box("interior", "trim", (.17, floor_y + .1, seat - .2), (.57, by + .2, seat - .06), taper=(.75, 1), shift=(0, -.1))
+        shoulder = self.seats["seat_driver"][1] + crew.HEIGHT - 2*crew.HELMET[1]      # lower than a helmet, so heads show from behind
+        m.box("interior", "trim", (.17, floor_y + .1, seat - .2), (.57, shoulder, seat - .06), taper=(.75, 1), shift=(0, -.1))
         ry = float(curve(g["roof"], top_mid(roof))[1]) - .05
         m.tube("interior", "trim", (w*.9, floor_y, seat - .4), (w*.72, ry, seat - .42), .02, 5, ends=False)
         m.tube("interior", "trim", (w*.72, ry, seat - .42), (0, ry, seat - .42), .02, 5, ends=False)
         m.tube("interior", "trim", (w*.72, ry, seat - .42), (.0, floor_y + .1, seat - .42), .018, 5, ends=False)
-        if g.get("crew", False):          # cars ship with empty seats; "crew": True in the cabin adds two plain figures
-            m.box("interior", "suit", (.22, by - .18, seat - .08), (.52, by + .1, seat + .16), taper=(.8, .8))
-            m.box("interior", "helmet", (.26, by + .1, seat - .08), (.48, by + .34, seat + .16), taper=(.72, .72))
+        crew.steering_wheel(m, self.seats["seat_driver"])
+
+    def seat_nodes(self, g, seat, floor):
+        """Where a seated figure's hips go. It is set from the roof down, so one figure fits a wedge and a van."""
+        c = g.get("seats", {})
+        z = c.get("z", seat + .18)
+        head = z - .08
+        top = min(float(curve(g["roof"], head)[1]) - c.get("drop", .05), floor + .98)
+        x, side = c.get("x", .33), 1 if c.get("drive", "left") == "right" else -1
+        self.seats = {"seat_driver": (side*x, top - crew.HEIGHT, z), "seat_codriver": (-side*x, top - crew.HEIGHT, z)}
 
 
 def top_mid(roof):
@@ -657,7 +668,7 @@ class Atlas:
         self.rect["wheel"] = (a + g, y, side)
         self.cell = int(size/32)
         self.lens = int(size*.115)
-        self.swatches = ["black", "trim", "suit", "helmet", "tyre", "glass", "head", "brake", "indicator", "accent", "accent2", "metal"]
+        self.swatches = ["black", "trim", "suit", "helmet", "tyre", "glass", "head", "brake", "indicator", "accent", "accent2", "metal", "cabin"]
         if size - self.cell < max(2*(d*H + g) + d*W, y + side*.0):
             raise ValueError("Atlas overflow")
 
@@ -732,6 +743,11 @@ def anchors(spec):
     return {"wheel_fr": (x, r, f), "wheel_fl": (-x, r, f), "wheel_rr": (x, r, b), "wheel_rl": (-x, r, b)}
 
 
+def seats(spec):
+    """Hip points for the driver and co-driver, which the game fills at runtime."""
+    return Skin(spec, 0).seats
+
+
 def report(spec, meshes):
     tri = lambda m: sum(len(f[2]) - 2 for f in m.faces)
     rows = {k: {"polygons": len(m.faces), "triangles": tri(m)} for k, m in sorted(meshes.items()) if k != "openings"}
@@ -740,6 +756,7 @@ def report(spec, meshes):
         "wheelbase": round(max(spec["axles"]) - min(spec["axles"]), 3), "track": spec["track"],
         "physics_track": spec.get("physics_track", round(spec["track"] + .2, 3)), "wheel_radius": spec["wheel_radius"],
         "anchors": {k: [round(v, 4) for v in p] for k, p in anchors(spec).items()},
+        "seats": {k: [round(v, 4) for v in p] for k, p in seats(spec).items()},
         "coordinates": "metres, X right, Y up, Z forward, ground at 0",
         "lod_screen_size": [.09, .018, .0054, .0027], "meshes": rows}
 
