@@ -11,13 +11,13 @@ Re-examined the user's PS3 vehicle spool, authenticated all 29,236 blocks, and j
 | Original model | Intended inspiration | Selected DSF basis | Treatment | Drive |
 |---|---|---|---|---|
 | Okombi Bubbli | VW New Beetle | 258 New Beetle Convertible (2009) | Existing close donor | FWD |
-| Confidental Coyote | Corvette C2 | 161 Corvette (1960) | Existing period C1 analogue, not exact C2 | RWD |
+| Confidential Coyote | Corvette C2 | 161 Corvette (1960) | Existing period C1 analogue, not exact C2 | RWD |
 | Moorlin-Boyd 170F Evo. 3 | 190E homologation saloon | 159 Camaro Z28 (1986) | Generated W201 Evo II-like profile; no 190E; corrects AWD | RWD |
 | Fuslio Arratio | Countach LP400 | 210 Countach LP400S (1980) | Existing close donor | RWD |
 | Ichini Sorako R33 | Skyline R30 turbo | 227 370Z (2009) | Generated older/lighter turbo RWD profile; R33 GT-R (229) rejected as AWD | RWD |
 | Motogi Shellac | Celica 1600GT TA22 | 129 Alfa Romeo Spider Duetto (1966) | Generated light vintage coupe | RWD |
 | Oso Motor Co. Jammer XT | Escort WRC (Sega Rally 2) | 195 Ford RS200 (1985); 142 Audi Sport Quattro comparison | Generated 1,230 kg 6-speed front-engine AWD rally car; corrects FWD | AWD |
-| Confidental Bullit | late-1960s Camaro | 146 Camaro SS (1968) | Replaces 191 Mustang donor with exact period/make family | RWD |
+| Confidential Bullit | late-1960s Camaro | 146 Camaro SS (1968) | Replaces 191 Mustang donor with exact period/make family | RWD |
 | Hontou VXT | Honda NSX NA1 | 213 Jalpa (1986) | Generated 1,350 kg high-revving mid-engine car | RWD |
 | Motogi Tabi | Toyota HiAce diesel van | 259 VW Camper (1965) | Generated cab-over diesel with front-biased mass, heavier and more torquey | RWD |
 | Laconica Latudis | Lancia Stratos HF (Sega Rally 2) | 217 Stratos (1974) | Existing direct road-car donor; optional rally setup later | RWD |

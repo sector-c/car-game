@@ -1,8 +1,8 @@
-"""Confidental Coyote: an original 60s front-engined sports coupe. A long dipped bonnet between sharp wing peaks, a narrow cabin that tapers to a boat tail, and side pipes."""
+"""Confidential Coyote: an original 60s front-engined sports coupe. A long dipped bonnet between sharp wing peaks, a narrow cabin that tapers to a boat tail, and side pipes."""
 
 SPEC = {
     "name": "Coyote",
-    "maker": "Confidental", "model_key": "coyote", "asset_stem": "coyote", "display_name": "Confidental Coyote",
+    "maker": "Confidential", "model_key": "coyote", "asset_stem": "coyote", "display_name": "Confidential Coyote",
     "length": (-2.27, 2.19), "width": 1.80, "height": 1.25,
     "axles": (1.245, -1.245), "track": 1.52, "wheel_radius": .32, "wheel_width": .25, "rim_radius": .215,
     "arch_radius": .385, "flare": .030, "flare_width": .17, "arch_lip": {"width": .05, "out": .022},
@@ -110,19 +110,19 @@ def stickers(p):
         p.disc(s, (.0, .565), .205, CREAM, ring=INK, ring_width=.014)                                             # period roundel
         p.text(s, (.0, .56), .20, "53", INK, font="number")
         p.poly(s, [(-.21, .285), (.21, .285), (.21, .355), (-.21, .355)], INK); p.text(s, (.0, .32), .042, "RALLYTIME", SUN, font="sponsor", width=.38)
-    p.text("side", (-.535, .345), .062, "CONFIDENTAL", INK, font="maker", width=.50)
+    p.text("side", (-.535, .345), .062, "CONFIDENTIAL", INK, font="maker", width=.50)
     p.text("side", (1.86, .735), .075, "Coyote", CREAM, font="script")
     p.poly("side", [(-2.17, .625), (-1.67, .625), (-1.67, .745), (-2.17, .745)], CORAL); p.poly("side", [(-2.155, .638), (-1.685, .638), (-1.685, .732), (-2.155, .732)], CREAM)
-    p.text("side", (-1.92, .685), .062, "CONFIDENTAL", CORAL, width=.44)                                            # a rubber stamp over two struck-out lines
+    p.text("side", (-1.92, .685), .062, "CONFIDENTIAL", CORAL, width=.44)                                            # a rubber stamp over two struck-out lines
     p.poly("side", [(-2.13, .565), (-1.67, .565), (-1.67, .600), (-2.13, .600)], INK); p.poly("side", [(-1.96, .510), (-1.67, .510), (-1.67, .545), (-1.96, .545)], INK)
     p.badge("side", (.36, .73), .052, "ORRIN", CREAM, INK); p.badge("side", (.36, .665), .052, "VELMA", INK, SUN); p.badge("side", (.36, .60), .052, "Caldo", CREAM, CORAL, font="script", fill=.85)
     p.badge("side", (1.84, .345), .066, "NORDGRIP", INK, SUN, font="brand"); p.badge("side", (-1.93, .445), .070, "NORDGRIP", INK, SUN, font="brand")
     p.badge("side", (1.85, .555), .060, "HALDEN", CREAM, CORAL, font="sponsor"); p.badge("side", (-.36, .685), .050, "TAVO", CREAM, DEEP)
     p.text("side", (-.70, .80), .036, "MIRREN FUELS", CREAM)
-    p.poly("top", [(-.06, -.7), (.13, -.7), (.13, .7), (-.06, .7)], INK); p.text("top", (.055, 0), .066, "CONFIDENTAL", CREAM, angle=90, font="maker", width=.72)
+    p.poly("top", [(-.06, -.7), (.13, -.7), (.13, .7), (-.06, .7)], INK); p.text("top", (.055, 0), .066, "CONFIDENTIAL", CREAM, angle=90, font="maker", width=.72)
     p.disc("top", (-.45, 0), .20, CREAM, ring=INK, ring_width=.014); p.text("top", (-.45, 0), .20, "53", INK, angle=-90, font="number")
     p.text("top", (1.55, .42), .050, "HALDEN", CREAM, angle=90, font="sponsor", width=.24); p.text("top", (1.55, -.42), .050, "OSTERO", CREAM, angle=90, font="sponsor", width=.24)
-    p.badge("front", (0, .53), .078, "CONFIDENTAL", SUN, INK, font="maker"); p.badge("front", (0, .385), .075, "CF 053", INK, SUN, border=INK)
-    p.text("rear", (0, .645), .050, "CONFIDENTAL", CREAM, font="maker", width=.40); p.badge("rear", (0, .465), .085, "CF 053", INK, SUN, border=INK)
+    p.badge("front", (0, .53), .078, "CONFIDENTIAL", SUN, INK, font="maker"); p.badge("front", (0, .385), .075, "CF 053", INK, SUN, border=INK)
+    p.text("rear", (0, .645), .050, "CONFIDENTIAL", CREAM, font="maker", width=.40); p.badge("rear", (0, .465), .085, "CF 053", INK, SUN, border=INK)
     p.badge("rear", (.50, .435), .055, "ORRIN", CREAM, INK); p.badge("rear", (-.50, .435), .055, "NORDGRIP", INK, SUN, font="brand")
     p.wheel(spokes=5, color=(206, 208, 212), font="brand")

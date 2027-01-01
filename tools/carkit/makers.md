@@ -13,7 +13,7 @@ The game's cars come from twelve invented makers. Each one stands in for a real 
 | Fuslio | Lamborghini | Goldman Bold | `goldman/Goldman-Bold.ttf` |
 | Hontou | Honda | Hepta Slab ExtraBold | `heptaslab/HeptaSlab-ExtraBold.ttf` |
 | Ichini | Nissan | Encode Sans Expanded ExtraBold | `encodesansexpanded/EncodeSansExpanded-ExtraBold.ttf` |
-| Confidental | Chevrolet | Days One | `daysone/DaysOne-Regular.ttf` |
+| Confidential | Chevrolet | Days One | `daysone/DaysOne-Regular.ttf` |
 | Moorlin-Boyd | Mercedes-Benz | Taviraj Bold | `taviraj/Taviraj-Bold.ttf` |
 | Okombi | Volkswagen | Jost Bold | `jost/Jost-Bold.ttf` |
 
@@ -30,7 +30,7 @@ All twelve are under the SIL Open Font License 1.1. Paths are relative to `fonts
 - **Fuslio:** Lamborghini's wordmark is wide, plain capitals. Goldman Bold is as wide, with squarer corners that suit a wedge.
 - **Hontou:** Honda's wordmark is a heavy, wide slab serif. Hepta Slab ExtraBold has the same slabs at a slightly narrower width.
 - **Ichini:** Nissan's 1980s and 1990s wordmark is a heavy, wide sans. Encode Sans Expanded ExtraBold matches the weight and width.
-- **Confidental:** Chevrolet's 1960s lettering is bold, wide capitals with squared rounds. Days One has the same build, a little softer.
+- **Confidential:** Chevrolet's 1960s lettering is bold, wide capitals with squared rounds. Days One has the same build, a little softer.
 - **Moorlin-Boyd:** Mercedes-Benz sets its name in a refined book serif. Taviraj Bold has that contrast and holds up at sticker size.
 - **Okombi:** Volkswagen's lettering has long been a geometric sans in the Futura style. Jost is an open face drawn from the same 1920s models.
 
@@ -44,10 +44,10 @@ Set a maker's name in capitals on the livery when appropriate; use the exact own
 | Tabi | Motogi | `cars/tabi.py` | flat-nosed service van | Toyota HiAce KDH201V |
 | VXT | Hontou | `cars/suzaku.py` | 1990s mid-engined coupe | Honda NSX NA1 |
 | Sorako R33 | Ichini | `cars/hakuba.py` | early 1980s turbo coupe | Nissan Skyline R30 |
-| Bullit | Confidental | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
+| Bullit | Confidential | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
 | 170F Evo. 3 | Moorlin-Boyd | `cars/dachs.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
 | Bubbli | Okombi | `cars/bubbi.py` | round two-door hatch | Volkswagen New Beetle 2.0 |
-| Coyote | Confidental | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
+| Coyote | Confidential | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
 | Shellac | Motogi | `cars/hibari.py` | early 1970s hardtop coupe | Toyota Celica 1600GT (TA22) |
 | Jammer XT | Oso Motor Co. | `cars/kestrel.py` | front-engined AWD rally hatch | Ford Escort WRC (Sega Rally 2) |
 | Latudis | Laconica | `cars/vantir.py` | mid-engined rally wedge | Lancia Stratos HF (Sega Rally 2) |

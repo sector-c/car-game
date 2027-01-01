@@ -122,4 +122,4 @@ Nothing in this folder contains game data. The paint tables are generated from o
 
 ## Model identifiers and display names
 
-The owner-approved manufacturer/model catalog is [vehicle-identities.json](vehicle-identities.json). Car source names, internal keys, asset stems and wheel/model links remain stable for compatibility; the visible model name, full display name, exported root and livery lettering use the new identity. The previous name is listed for migration. Run `python tools/carkit/verify-identities.py` from the repository root to check both handling rosters.
+The owner-approved manufacturer/model catalog is [vehicle-identities.json](vehicle-identities.json). Car source names, internal keys, asset stems and wheel/model links remain stable for compatibility; the visible model name, full display name, exported root and livery lettering use the new identity. The previous name is listed for migration. Run `python tools/carkit/verify-identities.py` from the repository root to check all model identities and any installed handling rosters.
