@@ -179,7 +179,8 @@ public partial class Level : Node3D
         {
             var body = new StaticBody3D { Name = name + "_body", CollisionLayer = GroundLayer, CollisionMask = 0 };
             if (name.StartsWith("drive_")) body.SetMeta("surface", name.Split('_')[1]);
-            body.AddChild(new CollisionShape3D { Shape = m.Mesh.CreateTrimeshShape() });
+            using Shape3D shape = m.Mesh.CreateTrimeshShape();      // released here, or the engine may find it in use when it closes
+            body.AddChild(new CollisionShape3D { Shape = shape });
             AddChild(body);
             m.QueueFree();
             return;
@@ -200,10 +201,10 @@ public partial class Level : Node3D
         if (material is not StandardMaterial3D s || !seen.Add(s)) return;
         s.VertexColorUseAsAlbedo = true;
         s.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
-        s.MetallicSpecular = 0.25f;
         string name = s.ResourceName;
+        s.MetallicSpecular = name.StartsWith("facade_") ? 0.9f : 0.25f;        // window glass mirrors the sky
         if (name.StartsWith("overlay_"))
-            s.RenderPriority = name.Contains("canopy") ? 3 : name.Contains("skid") ? 2 : name.Contains("paint") ? 1 : 0;
+            s.RenderPriority = name.Contains("canopy") ? 4 : name.Contains("skid") ? 3 : name.Contains("paint") || name.Contains("marks") ? 2 : name.Contains("wear") ? 1 : 0;
         else if (s.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor)
         {
             s.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;     // smooth leaf edges when MSAA is on
@@ -288,9 +289,9 @@ public partial class Level : Node3D
             Environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>($"{Folder}/sky.png") } },
+                Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>($"{Folder}/sky.jpg") } },
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.80f, 0.88f, 1.0f), AmbientLightEnergy = night ? 0.05f : 0.55f,
+                AmbientLightColor = new Color(0.80f, 0.88f, 1.0f), AmbientLightEnergy = night ? 0.05f : d.GetProperty("ambient").GetSingle(),
                 GlowEnabled = night, GlowIntensity = 0.5f, GlowBloom = 0.02f, GlowHdrThreshold = 1.0f,
                 TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 3,
                 FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0, FogDensity = d.GetProperty("fog").GetSingle(),
@@ -394,8 +395,17 @@ public partial class Level : Node3D
     {
         if (Follow == null || _lamps.Length == 0) return;
         Vector3 car = ToLocal(Follow.GlobalPosition);
-        int[] close = Enumerable.Range(0, _lamps.Length).OrderBy(i => _lamps[i].DistanceSquaredTo(car)).Take(_near.Length).ToArray();
-        for (int i = 0; i < close.Length; i++)
+        Span<int> close = stackalloc int[_near.Length];
+        Span<float> far = stackalloc float[_near.Length];
+        far.Fill(float.MaxValue);
+        for (int i = 0; i < _lamps.Length; i++)
+        {
+            int at = i;
+            float d = _lamps[i].DistanceSquaredTo(car);
+            for (int k = 0; k < far.Length; k++)
+                if (d < far[k]) (far[k], d, close[k], at) = (d, far[k], at, close[k]);
+        }
+        for (int i = 0; i < Math.Min(close.Length, _lamps.Length); i++)
         {
             bool tunnel = close[i] >= _street;
             _near[i].Position = _lamps[close[i]] + Vector3.Down * 0.3f;

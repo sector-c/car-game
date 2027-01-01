@@ -16,10 +16,10 @@ SPEC = dict(
     checkpoints=[560],
     verge_surface="Snow",
     palette=dict(
-        road=dict(Tarmac=(88, 92, 98), Snow=(192, 202, 216)), shoulder=(186, 196, 210), earth=(170, 176, 182),
+        road=dict(Tarmac=(66, 69, 74), Snow=(192, 202, 216)), shoulder=(186, 196, 210), earth=(170, 176, 182),
         grass=((178, 190, 208), (222, 230, 242)), rock=((92, 96, 104), (160, 166, 174)), concrete=(150, 154, 160), bark=(84, 70, 60), rail=(170, 176, 182),
         leaf=dict(conifer=((20, 38, 34), (150, 172, 178)), bush=((60, 72, 62), (206, 216, 224)), tuft=((120, 112, 84), (206, 200, 176))),
         sky=(120, 160, 204), haze=(214, 224, 234), cloud=(244, 246, 250), clouds=.6, fog=.0028,
-        sunlight=.72, shadow=.45,
+        sunlight=.56, shadow=.45,
     ),
 )

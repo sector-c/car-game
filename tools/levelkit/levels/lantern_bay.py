@@ -10,7 +10,7 @@ SPEC = dict(
     # Height above the street. Above 4.5 the road stands on piers, below 0 it runs in a cutting.
     heights=[(0, 0), (310, 0), (480, 10), (720, 12.5), (960, 10), (1130, 0), (1250, -7.6), (1440, -7.6), (1560, 0), (1900, 0)],
     surface=[(0, "Tarmac"), (1262, "Tunnel"), (1430, "Tarmac")],
-    left=[(0, "street"), (306, "parapet"), (600, "panel"), (760, "railing"), (930, "parapet"), (1126, "cutting"), (1562, "street")],
+    left=[(0, "street"), (306, "parapet"), (560, "twin"), (900, "fence"), (1010, "parapet"), (1126, "cutting"), (1562, "street")],
     right=[(0, "street"), (306, "parapet"), (500, "railing"), (660, "parapet"), (860, "panel"), (1010, "parapet"), (1126, "cutting"), (1562, "street")],
     trees=.8, mix=dict(broadleaf=1),
     sun=(46, 200),
@@ -20,8 +20,8 @@ SPEC = dict(
     lamps=30,
     buildings=dict(height=22, towers=.07, density=[(0, .95), (330, .86), (1560, .95)]),
     palette=dict(
-        road=dict(Tarmac=(92, 92, 94), Tunnel=(84, 82, 80)), shoulder=(120, 118, 112), concrete=(160, 158, 152), bark=(98, 82, 66), rail=(186, 190, 192),
+        road=dict(Tarmac=(58, 58, 61), Tunnel=(84, 82, 80)), shoulder=(120, 118, 112), concrete=(160, 158, 152), bark=(98, 82, 66), rail=(186, 190, 192),
         leaf=dict(broadleaf=((26, 54, 24), (120, 152, 66))),
-        sky=(78, 132, 192), haze=(190, 204, 214), cloud=(250, 250, 250), clouds=.40, fog=.0012, shadow=.62,
+        sky=(78, 132, 192), haze=(190, 204, 214), cloud=(250, 250, 250), clouds=.40, fog=.0006, shadow=.62,
     ),
 )

@@ -59,7 +59,28 @@ Gradients are mostly under 1%, with ramps of 5 to 12%. Hakone, by comparison, ha
 ## What levelkit does with it
 
 - The height of the road decides what it is: on piers above 4.5 m, in a cutting below 0, and under the city where the surface is `Tunnel`.
-- Facades are six painted patterns of 8 by 8 windows, each with a second picture of its light at night.
-- Building shadows are baked by day. Lamp pools and light from the shops are baked at night.
+- Facades are ten photographed fronts (free, CC0). The builder lights single windows at night, and the furniture in the photos shows against the light. By day the glass mirrors the sky.
+- Shadows of buildings, poles and wires are baked onto the road as a sharp layer by day. Lamp pools and light from the shops are baked at night.
 - Tunnels have orange lamps by day and night. Their roof casts a real shadow, so the sun leaves the car, and real lights follow it inside.
-- Not included: two carriageways, junctions, overpasses, water, traffic, trams, window reflections and wet road.
+- A second carriageway can run beside the road, for show only.
+- Not included: junctions, overpasses, water, traffic, trams and wet road.
+
+## Why the originals looked better than our first city
+
+Pictures from the same kind of place, side by side:
+
+| | Originals | Our first city | Now |
+|---|---|---|---|
+| Typical brightness by day, 0 to 255 | 29 to 75 | 120 to 146 | 46 to 103 |
+| Road texture | photo, 150 to 200 pixels per metre | painted, 110 | photo, 340 |
+| Building textures | photos, 40 to 65 pixels per metre | painted, 40 | photos, 40 to 53 |
+
+The original brightness comes from our own viewer, which has no haze and no tone curve, so compare it loosely.
+
+1. **Photos.** Asphalt, concrete, fronts, trees and skies are all photos. Drawn textures look clean and even up close.
+2. **Darkness.** Roads are nearly black and shade is deep, so sunlit walls and signs stand out. We had haze and pale asphalt.
+3. **Sharp shadows.** They lie on the road as a layer of their own.
+4. **Small things beside the road.** Fences, a second carriageway, wires, rooftop machines, words on the road, joints between spans.
+5. **Building outlines.** Towers step back, curve and lose their corners.
+
+What they still have and we do not: landmarks modeled one by one, hundreds of different signs, petrol stations, people, and junctions.
