@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carkit
+import crew
 from paint import FontError, Painter
 
 # Polygon budgets, a little wider than the range measured on the eight original cars.
@@ -129,6 +130,19 @@ def checks(spec, meshes):
             bad.append((np.round(loc, 2), skin[i][0], skin[i][1]))
     share = len(bad)/max(hits, 1)
     say(share < .004, f"{share:.2%} of {hits} outside rays hit the back of a face" + (f", e.g. {[(b[0].tolist(), *b[1:]) for b in bad[:6]]}" if bad else ""))
+    # A figure in either seat, helmet to elbows, must stay under the roof and behind the glass.
+    v, f = [], []
+    for _, _, pts in meshes["body_lod0"].faces + meshes["glass_lod0"].faces:
+        f.append(tuple(range(len(v), len(v) + len(pts))))
+        v += [tuple(p) for p in pts]
+    shell, gap, where = BVHTree.FromPolygons(v, f), 9, None
+    for name, hip in carkit.seats(spec).items():
+        for p in {tuple(p + hip) for face in crew.figure(name[5:], 0).faces for p in face[2]}:
+            for d in ((0, 1, 0), (1, 0, 0), (-1, 0, 0)):
+                t = shell.ray_cast(Vector(p), Vector(d))[3]
+                if (t or 0) < gap:
+                    gap, where = t or 0, np.round(p, 2).tolist()
+    say(gap > .01, f"seated figures clear the cabin by {gap*1000:.0f} mm" + ("" if gap > .01 else f", closest at {where}"))
     thin = [q for part, _, q in meshes["body_lod0"].faces if np.linalg.norm(carkit.newell(q)) < 2e-6]
     say(len(thin) < 12, f"{len(thin)} sliver polygons")
     return out
@@ -285,7 +299,7 @@ def main():
     img = bpy.data.images.load(path + "_livery.png")
     img.pack()
     mats = {"paint": material("paint", img, rough=.32, coat=.6), "interior": material("interior", img, rough=.9),
-            "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.8),
+            "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.5),
             "wheel": material("wheel", img, rough=.6),
             "lamps_head": material("lamps_head", img, rough=.1, emit=.6), "lamps_brake": material("lamps_brake", img, rough=.2, emit=.25)}
     root = bpy.data.objects.new(spec["name"], None)
@@ -311,6 +325,10 @@ def main():
             obs.append(c)
     for w in wheels.values():
         bpy.data.objects.remove(w)
+    for name, at in carkit.seats(spec).items():
+        e = bpy.data.objects.new(name, None)
+        e.location, e.parent = to_blender(at), root
+        bpy.context.scene.collection.objects.link(e)
     hard = bpy.data.objects["body_lod0"].data["hard"]
     result.append((hard >= .18, f"{hard:.0%} of body edges are crisp, the originals have 18 to 39%"))
     print("ok  " if result[-1][0] else "FAIL", result[-1][1])
