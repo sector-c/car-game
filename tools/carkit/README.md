@@ -13,6 +13,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `cars/falcata.py`, `cars/tabi.py`, `cars/suzaku.py`, `cars/hakuba.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
 | `cars/pronghorn.py`, `cars/dachs.py` | A late 60s pony car and a square 80s saloon |
 | `cars/coyote.py` | A long-nosed 60s sports coupe with side pipes |
+| `cars/hibari.py` | A small early 70s hardtop coupe with four lamps and bolt-on arches |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |

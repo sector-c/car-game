@@ -45,6 +45,7 @@ Set a maker's name in capitals, except Dredge, which is a script and reads best 
 | Pronghorn | Confidential | `cars/pronghorn.py` | late 1960s pony car | Chevrolet Camaro Z28 |
 | Dachs | Silberau | `cars/dachs.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |
 | Coyote | Confidential | `cars/coyote.py` | 1960s sports coupe | Chevrolet Corvette C2 |
+| Hibari | Motogi | `cars/hibari.py` | early 1970s hardtop coupe | Toyota Celica 1600GT (TA22) |
 
 The Kestrel RS and Vantir S4 have no maker yet. Only overall size, axle positions and stance come from the reference cars. The bodies, lamps, windows and liveries are our own.
 
