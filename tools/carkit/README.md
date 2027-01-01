@@ -12,16 +12,26 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `cars/kestrel.py`, `cars/vantir.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
 | `cars/falcata.py`, `cars/tabi.py`, `cars/suzaku.py`, `cars/hakuba.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
 | `cars/pronghorn.py`, `cars/dachs.py` | A late 60s pony car and a square 80s saloon |
+| `cars/bubbi.py` | A domed two-door with big separate fenders and one round lamp on each |
 | `cars/coyote.py` | A long-nosed 60s sports coupe with side pipes |
+| `cars/hibari.py` | A small early 70s hardtop coupe with four lamps and bolt-on arches |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
+| `crew.py` | The driver and co-driver, built as separate models |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |
+| `avatar.py`, `avatars/` | Turns a customizable toybox character into a driver, with three example recipes |
 | `fonts/` | Open-source faces for livery lettering, each with its licence |
 | `measure.py` | Prints the measurements of the eight original cars from your own `srally2.zip` |
 
 ## What keeps a car from looking soft
 
 `crease` on a feature line, `bumper` and `arch_lip` in the spec give crisp edges. `Mesh.patch` lays shaped lamps on the skin. `Painter.lens`, `badge`, `grille` and the automatic window trim carry the small detail. An optional `stickers(p)` in the car file paints after the trim.
+
+`fender` in the spec puts a separate round wing over each wheel, as on a 1940s shape: `x` is its outer face, `inner` where it ends inside the body, `up` its height above the wheel centre, and `nose` and `tail` how far it reaches towards the end of the car and towards the door. `screen_arc` in the `cabin` curves the windscreen and the tail window outward, so the cabin reads as a dome. `cars/bubbi.py` uses both.
+
+## Nothing floats
+
+Every added part has to reach into the body or into another part that does. `build.py` fails a car with a part that hangs in the air and prints where it is. `m.mudflaps(SPEC)` in `extras` hangs the four flaps behind the wheels: it finds the floor and the flank above each flap and runs the flap up into them, so they fit any car without measuring. For other parts, take the height or depth from `m.surface(...)` or `m.under(x, z)` and go a centimetre past it, and give a mirror a stem that ends inside the door.
 
 ## Plain paint for traffic cars
 
@@ -32,9 +42,28 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 
 The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
 
-## Seats
+## Seats and drivers
 
-Cars ship with empty seats. `"crew": True` in the `cabin` adds two plain figures.
+Cars ship with empty seats, a steering wheel, and two nodes, `seat_driver` and `seat_codriver`, at the hip points. People are separate models that the game adds while it runs. [CarVisual](../../godot/addons/car_visual/README.md#drivers) does it in one call, and that page has the rules a custom character must meet.
+
+    python3 crew.py out/        # driver.glb and codriver.glb, in three levels of detail
+
+Both are near black, so they read by their outline: helmet with a peak, shoulders, arms, and pace notes for the co-driver. Glass at 50% opacity, a grey `cabin` color and seats that stop at the shoulders keep that outline visible.
+
+Seats are set from the roof down, so the same figures fit every car. `SPEC["cabin"]["seats"]` can change them: `drive` is `"left"` (default) or `"right"`, `x` the distance from the centre line, `z` the hip point along the car and `drop` the gap under the roof. `build.py` fails if a seated figure comes within 1 cm of the body or glass above or beside it.
+
+## Toybox characters as drivers
+
+`avatar.py` builds a driver from the customizable characters in [toybox-assets](https://github.com/sector-c/toybox-assets), under `_Modular`. It needs a checkout of that repository, numpy and pillow, but not Blender.
+
+    python3 avatar.py avatars/ren.json ../../../toybox-assets out/
+
+- `ren.glb` is the whole character with its skeleton and its Idle and Walk clips, for menus and results.
+- `ren_driver.glb` is the same character seated with both hands on the wheel: one mesh, one material, about 490 to 840 triangles depending on the hair. Seat it with `CarVisual.SetOccupant`.
+
+A recipe is a small JSON file. `body` is any adult folder in `Character-Bases`. `shape` and `face` are passed to the toybox's own head builder. `hair` takes a `style` from its hair catalog, a `color`, and optionally `sideburns`, `facial` and `flip`. `skin` is a color. `suit` has the colors `main`, `side`, `accent`, `gloves` and `boots`, and a `name` for the back. The suit is painted on, since the toybox bodies come undressed.
+
+Every seated figure is scaled so that its hair ends 0.795 m above the hips, so a tall character is no taller in the car. Arms that fall short of the wheel are lengthened. The lower legs are left out, because they can't be seen and would poke through the nose of a van. The pose is fixed, so the arms do not follow the steering, and there is no co-driver pose yet.
 
 ## Lettering
 
@@ -54,6 +83,7 @@ Every word on a livery is set in a font file that the car names. The default fac
 Metres, Y up, front toward +Z, ground at 0, origin halfway between the axles.
 
 - `body_lod0` to `body_lod3`, `glass_lod*`, `interior_lod*`. Show one level at a time.
+- `seat_driver` and `seat_codriver`, empty nodes at the hip points.
 - `lamps_head_lod*` and `lamps_brake_lod*` with their own materials, so the game can light them. Everything in `lamps_brake` glows under braking, so indicators belong in `body`.
 - `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`. Move the anchor for suspension, turn it about Y to steer, and turn its children about X to spin.
 

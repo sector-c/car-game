@@ -36,7 +36,7 @@ def extras(m, lv):
     m.box("body", "accent", (0, 1.03, -2.17), (.70, 1.06, -1.92), taper=(.98, .9), shift=(0, -.01))
     m.box("body", "black", (0, 1.05, -2.21), (.68, 1.085, -2.12), taper=(1, .5), shift=(0, -.03))
     if lv < 2:
-        m.box("body", "accent2", (.78, .90, .50), (.95, .99, .60), taper=(.85, .65)); m.box("body", "black", (.70, .87, .52), (.82, .91, .58))
+        m.box("body", "accent2", (.78, .90, .50), (.95, .99, .60), taper=(.85, .65)); m.box("body", "black", (.64, .875, .52), (.82, .915, .58))
         m.patch("lamps_head", "front", HEAD, .012, 3 if lv == 0 else 1)
         m.patch("lamps_brake", "rear", TAIL, .012, 3 if lv == 0 else 1)
     if lv == 0:
@@ -56,7 +56,7 @@ def extras(m, lv):
         m.box("body", "black", (0, .19, 1.78), (.66, .207, 2.20), taper=(.96, 1))
         m.box("body", "right", (.80, .45, -.80), (.90, .74, -.66), taper=(.8, .7), shift=(-.01, -.03))              # flank intake cheeks
         m.box("body", "black", (.81, .48, -.665), (.885, .70, -.655), taper=(.85, 1))
-        m.box("body", "tyre", (.68, .05, .78), (.90, .21, .80)); m.box("body", "tyre", (.68, .05, -1.77), (.90, .22, -1.75))
+        m.mudflaps(SPEC)
         m.tube("body", "metal", (.36, .33, -1.95), (.36, .33, -2.21), .048, 8); m.disc("body", "black", (.36, .33, -2.211), .039, (0, 0, -1), 8)
         for x in (.10, .22):
             m.box("body", "black", (x, .24, -2.16), (x + .02, .36, -2.02))

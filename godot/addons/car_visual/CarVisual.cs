@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace CarVisuals;
+
+public enum CarSeat { Driver, CoDriver }
 
 /// <summary>
 /// Shows a carkit GLB and moves its wheels, lamps and detail levels. It holds no physics.
@@ -28,6 +31,13 @@ public partial class CarVisual : Node3D
     public float SteerAngle { get; set; }
     public bool HeadLampsOn { get; set; }
     public bool BrakeLampsOn { get; set; }
+
+    /// <summary>How tall a seated figure may be from its hips up, in meters, to fit under every car's roof.</summary>
+    public const float SeatHeight = 0.80f;
+
+    private static readonly string[] SeatNames = { "seat_driver", "seat_codriver" };
+    private static StandardMaterial3D? _shade;
+    private readonly Node3D?[] _seats = new Node3D?[2], _occupants = new Node3D?[2];
 
     private readonly Wheel[] _wheels = new Wheel[4];
     private StandardMaterial3D? _head, _brake, _paint, _glass;
@@ -80,20 +90,87 @@ public partial class CarVisual : Node3D
         }
         foreach (var node in car.FindChildren("*", nameof(MeshInstance3D), true, false))
             SetUpMesh((MeshInstance3D)node);
+        for (int i = 0; i < 2; i++)
+        {
+            _seats[i] = car.FindChild(SeatNames[i], true, false) as Node3D;
+            Sit(i);
+        }
         _ready = true;
+    }
+
+    /// <summary>
+    /// Puts a figure in a seat, at any time, in place of whoever is there. The old figure is freed;
+    /// call TakeOccupant first to keep it. The figure's origin is its hips and it faces +Z, as imported characters do.
+    /// silhouette paints all of it near black, for a character with its own colors.
+    /// </summary>
+    public void SetOccupant(CarSeat seat, Node3D figure, bool silhouette = false)
+    {
+        int i = (int)seat;
+        if (_occupants[i] != figure) TakeOccupant(seat)?.QueueFree();
+        _occupants[i] = figure;
+        if (silhouette)
+            foreach (var part in Parts(figure))
+                part.MaterialOverride = _shade ??= new StandardMaterial3D { AlbedoColor = new Color(0.006f, 0.006f, 0.007f), Roughness = 0.5f };
+        if (_ready) Sit(i);
+    }
+
+    /// <summary>The same for a model file, such as carkit's driver.glb. Returns the new figure.</summary>
+    public Node3D SetOccupant(CarSeat seat, PackedScene figure, bool silhouette = false)
+    {
+        var node = figure.Instantiate<Node3D>();
+        SetOccupant(seat, node, silhouette);
+        return node;
+    }
+
+    public Node3D? Occupant(CarSeat seat) => _occupants[(int)seat];
+
+    /// <summary>Empties a seat and frees the figure.</summary>
+    public void ClearOccupant(CarSeat seat) => TakeOccupant(seat)?.QueueFree();
+
+    /// <summary>Empties a seat and hands over the figure, for example to put it in another car.</summary>
+    public Node3D? TakeOccupant(CarSeat seat)
+    {
+        var figure = _occupants[(int)seat];
+        _occupants[(int)seat] = null;
+        figure?.GetParent()?.RemoveChild(figure);
+        return figure;
+    }
+
+    private void Sit(int i)
+    {
+        if (_occupants[i] is not { } figure) return;
+        if (_seats[i] is not { } place)
+        {
+            GD.PushError($"{Name}: the model has no {SeatNames[i]} node. Build it again with the current carkit.");
+            return;
+        }
+        if (figure.GetParent() is null) place.AddChild(figure);
+        else if (figure.GetParent() != place) figure.Reparent(place, false);
+        foreach (var part in Parts(figure)) SetRange(part);
+    }
+
+    private static IEnumerable<GeometryInstance3D> Parts(Node3D figure)
+    {
+        if (figure is GeometryInstance3D self) yield return self;
+        foreach (var node in figure.FindChildren("*", nameof(GeometryInstance3D), true, false)) yield return (GeometryInstance3D)node;
+    }
+
+    /// <summary>Shows a mesh only at its own level's distances. A figure without levels shows until the car turns into a solid box.</summary>
+    private void SetRange(GeometryInstance3D mesh)
+    {
+        float End(int k) => k >= 0 && k < LevelDistances.Length ? LevelDistances[k] : 0f;
+        string name = mesh.Name;
+        int at = name.LastIndexOf("_lod", StringComparison.Ordinal);
+        bool leveled = int.TryParse(at < 0 ? "" : name.AsSpan(at + 4), out int level);
+        mesh.VisibilityRangeBegin = leveled ? End(level - 1) : 0f;
+        mesh.VisibilityRangeEnd = End(leveled ? level : 2);
+        mesh.LodBias = 128f;             // the levels are hand built, so keep Godot from simplifying them further
     }
 
     private void SetUpMesh(MeshInstance3D mesh)
     {
         string name = mesh.Name;
-        int at = name.LastIndexOf("_lod", StringComparison.Ordinal);
-        if (at >= 0 && int.TryParse(name.AsSpan(at + 4), out int level))
-        {
-            float End(int k) => k < LevelDistances.Length ? LevelDistances[k] : 0f;
-            mesh.VisibilityRangeBegin = level == 0 ? 0f : End(level - 1);
-            mesh.VisibilityRangeEnd = End(level);
-        }
-        mesh.LodBias = 128f;             // the levels are hand built, so keep Godot from simplifying them further
+        if (name.Contains("_lod", StringComparison.Ordinal)) SetRange(mesh);
 
         // Each car gets its own lamp material. Otherwise one car braking would light up every car.
         if (name.StartsWith("lamps_head", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _head ??= Own(mesh));

@@ -1,0 +1,121 @@
+---
+name: "rally-car-modeling"
+description: "Model original low-poly rally cars for car-game the way Sega Rally 2 built its cars. Use when designing, modeling, painting, changing or checking a car, its livery, detail levels, drivers or Godot setup."
+---
+
+# Rally car modeling
+
+Build original cars with the construction method measured from Sega Rally 2's eight cars. The output is a GLB with livery, glass, cabin, wheels on anchors and four detail levels.
+
+## Setup
+
+The tools are in `sector-c/car-game` under `tools/carkit`. `tools/carkit/README.md` has the details, and `makers.md` lists our makers, cars and wordmarks. If `crew.py` is missing there, look for the pull request that adds runtime drivers (branch `claude/project-thread-m6xu5f`).
+
+    pip install bpy numpy pillow      # bpy is Blender as a Python module and needs a matching Python version
+    cd tools/carkit
+    python3 build.py cars/kestrel.py /tmp/out            # preview, about 20 s
+    python3 build.py cars/mine.py /tmp/out --no-render   # checks only, about 6 s
+    python3 build.py cars/mine.py /tmp/out --plain       # no livery, for traffic
+
+`measure.py srally2.zip` reprints the reference numbers from the user's own dump.
+
+## Godot with C#
+
+The game uses Godot 4.8 with C#. Copy the GLB into the project, add a `CarVisual` node (`godot/addons/car_visual/CarVisual.cs`), set `Model` to the GLB, and feed it from the physics: `SteerAngle` (radians, positive right), `SetWheel(i, travel, spinRate)` with the order front left, front right, rear left, rear right, `HeadLampsOn` and `BrakeLampsOn`. It turns the model so the nose faces -Z, switches detail levels by distance and stops Godot from simplifying them.
+
+**Drivers are separate models, never part of a car.** Cars ship with empty seats, a steering wheel and two nodes, `seat_driver` and `seat_codriver`. `python3 crew.py OUT` writes `driver.glb` and `codriver.glb`, near-black figures that read by their outline. The game seats them while it runs with `SetOccupant(CarSeat.Driver, scene)`, and `ClearOccupant` or `TakeOccupant` empties the seat. Any other character works if it is posed sitting, faces +Z, has its origin at the hips and is at most 0.80 m from there to the top of the head. The full rules are in `godot/addons/car_visual/README.md`.
+
+## How the original cars are built
+
+Follow these unless the user asks for another style.
+
+1. **Real size, in metres.** 3.7 to 4.4 long, bodies about 1.77 wide, wheelbase 2.15 to 2.61, visible track 1.48 to 1.58, wheel radius 0.28 to 0.31.
+2. **One continuous mirrored skin.** 87 to 98% of the body polygons are a single welded surface, and the vertices mirror left to right. Only wings, mirrors, lamps and similar parts are separate.
+3. **Polygons go where the silhouette is.** The nose and tail are dense, doors are a few long strips. Half are quads. Median edge is 8 to 10 cm, with 2 cm at details and 30 cm on flat panels.
+4. **Wheel arches are part of the mesh flow.** The arch edge is a row of body vertices on a circle about 1.2 to 1.5 times the wheel radius, flared outward, with a black well behind it.
+5. **Windows are real holes.** Glass is a separate mesh. A grey cabin with empty seats, a steering wheel and a roll cage sits behind it. The underside is flat black.
+6. **Paint carries the small detail.** Door gaps, grilles, vents, badges and soft shading are drawn, not modeled. Lamps and deep intakes get geometry.
+7. **Five flat projections, no unwrapping.** Left and right by Z and Y, front and rear by X and Y, top by X and Z. About 120 texels per metre on the sides, 140 on the front and rear, 70 on top. The two flanks have separate sheets so lettering never mirrors.
+8. **Wheels are about 116 quads**, 18 segments around, with the spokes painted on. One left and one right model serve both axles.
+9. **Detail levels are remodeled, not decimated.** About 1,600 to 1,850, then 890 to 1,070, then 220 to 450, then 20 to 31 polygons.
+10. **Shine is a second mesh** of 159 to 269 polygons, a few centimetres off the body, with the scenery sphere-mapped onto it. In Godot use the sky, a reflection probe and clear coat instead.
+11. **Visual wheels and physics contacts are separate.** On the Celica the physics track is 0.20 m wider.
+
+## What makes them look good
+
+The originals beat smoother, cleaner models. Smoothness is not the goal. A first pass almost always comes out too soft and too plain, so build these in from the start:
+
+1. **Crisp edges, chosen by hand.** 18 to 39% of body edges are hard, and about a quarter of those are too shallow for an automatic angle rule to find. Give the shoulder, waist and bonnet edge a `crease`. Leave broad panels between them nearly flat.
+2. **Parts read as separate volumes.** Step the bumper out from the body with `bumper`, put a raised `arch_lip` around each wheel, add a splitter, and sink the grille and intake with `recess`. A car with separate round wings gets `fender` instead of `arch_lip`.
+3. **Shaped lamps with something in them.** Use `m.patch` with a lens painted underneath, or a `lens`, `spot` or `tail` disc. Never a plain white circle.
+4. **Busy paint.** One large graphic that crosses several panels, a big emblem on each flank, then 10 to 15 small sponsor stickers per side, driver names, a windscreen banner and a number plate. Vary their size and color.
+5. **Dark surrounds.** Black window trim (automatic), black intakes, smoked glass and dark gaps make the paint look brighter.
+6. **Drawn light.** The paint is lighter just above a crease and darker below it and around the arches. `finish` does this along every line with a `crease`.
+7. **Full arches.** Wheels nearly fill the opening, with lettering on the tyre and visible bolts and rim edge.
+8. **Nothing floats.** Every mirror, flap, exhaust, splitter and wing reaches into the body or into a part that does. People notice a gap of 3 cm at once.
+
+Before calling a car done, compare its three-quarter view with these eight points and fix the weakest two.
+
+## Workflow
+
+1. **Brief.** Settle the class (hatch, saloon, wedge, truck), era, drivetrain layout and mood. If the user gave none, choose and say so. If they gave reference pictures, read side proportions in wheel diameters: wheelbase, overhangs, belt height, roof height, screen angles. Then name the two or three shapes that make the car recognisable, such as three arcs or a wedge nose, and get those right before anything else.
+2. **Copy the nearest spec.** `cars/kestrel.py` for an upright front-engined car, `cars/vantir.py` for a low car with a rear deck, `cars/bubbi.py` for a round one with separate wings.
+3. **Block in** `length`, `width`, `height`, `axles`, wheels and the belt line. Look only at the side view until the stance is right.
+4. **Shape** the feature lines, then nose and tail, then the cabin.
+5. **Check and look.** Run the build, open `NAME_sheet.png`, and compare every view with the brief. The checks catch holes, floating parts, budgets and too few crisp edges, not ugliness. Expect three to six rounds.
+6. **Paint** the livery, then add `extras` and `stickers`.
+7. **Finish.** Look at levels 1 to 3 on the sheet, run once with `--final` and once with `--plain`. Load the GLB in Godot and look at it from the front and the chase camera: Godot hides the backs of faces, so it shows gaps that the sheet does not. Give the user the sheet and the GLB.
+
+## Spec reference
+
+Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the axles. Only the right half is written.
+
+| Key | Meaning |
+|---|---|
+| `lines` | Feature lines from `sill` to `belt`, each with `(z, x, y)` points. Must include `sill`, `shoulder` and `belt`. `split` adds rows above a line, `round` curves them, `until` drops the line from that level on, `crease` keeps it crisp (True or a Z range) |
+| `crown` | `(z, height)`: how far the bonnet and deck rise at the centre. Negative dips them between the arches |
+| `stations` | Extra cross-sections as `(z, level)`: the level from which one is dropped, 0 to keep it always |
+| `arch_radius`, `flare`, `flare_width` | Wheel opening and how far the body swells around it |
+| `arch_lip` | `width` and `out` of the raised band around the opening. It needs that much height below the shoulder |
+| `fender` | A separate round wing over each wheel. `x`: outer face. `inner`: where it ends inside the body. `up`: height above the wheel centre. `nose`, `tail`: `(reach towards the end of the car, reach towards the door)`. Keep the doors about 9 cm narrower than `x`, set `flare` to 0 and leave `arch_lip` out |
+| `bumper` | `line` it reaches up to and how far it stands `out`, in front of and behind the wheels |
+| `nose`, `rump` | `rake`: `(height 0 to 1, Z offset)`, positive pushes outward. `bulge`: centre ahead of the corners. `corner`, `tuck`: rounding seen from above. `recess`: `(y0, y1, half width, depth)`, with whatever is painted there showing at the bottom |
+| `cabin.pillars` | `(z at belt, z at roof)` for each pillar. First and last set the screen angles |
+| `cabin.windows` | `(z0, z1)` ranges along the belt that are glass. The gaps between them are the pillars |
+| `cabin.roof` | `(z, half width, height, crown)` along the roof edge |
+| `cabin.banner` | Height, 0 to 1, where the painted strip on the windscreen begins |
+| `cabin.screen_arc` | `(windscreen, tail window)`: how far each curves outward in metres, .05 to .07 for a dome |
+| `cabin.seats` | Optional. `drive`: "left" or "right". `x`, `z`, `drop` move the hip points. They are set from the roof down by default |
+| `fonts` | Font file per role, such as `text`, `number`, `sponsor`. See Lettering in `tools/carkit/README.md` |
+
+`extras(m, lv)` adds parts per level with `m.box`, `m.disc`, `m.tube`. `m.surface("front", x, y, out)` returns a point on the finished skin, so use it for lamps on curved panels instead of guessing Z. `m.under(x, z)` returns the lowest point of the body there. Go a centimetre past either point, so the part ends inside the skin. Always hang the flaps with `m.mudflaps(SPEC)`, which finds the floor and flank by itself. Never place them by hand. Give a mirror a stem that ends inside the door. `m.patch(part, side, four corners, out)` lays a shaped lamp or badge on the skin and keeps that side's paint projection. Put lights in the parts `lamps_head` and `lamps_brake`. Everything in `lamps_brake` glows under braking, so keep indicators in `body`. Colors are swatch names such as `black`, `metal`, `accent`. Drop small parts from level 1 and keep the wing and its stems at level 2, or it floats.
+
+`livery(p)` paints in metres: `(z, y)` on `side`, `left`, `right`; `(x, y)` on `front`, `rear`; `(z, x)` on `top`. Use `fill`, `poly`, `line`, `disc`, `grille`, `lens`, `badge`, `text`, `wheel`. An optional `stickers(p)` runs after the window trim, so put all lettering there. On `top`, use angle 90 for words read from the front and -90 from behind. Draw door, bonnet and bumper gaps early. Bands that wrap a corner must reach the same height on both sheets. Main lettering needs at least 5 cm of height to be readable.
+
+## When something looks wrong
+
+| Symptom | Fix |
+|---|---|
+| "Arch top reaches the shoulder" | Raise the shoulder there or shrink `arch_radius` |
+| Outside rays hit the back of a face | 0.4% or more fails. The message gives the spot, usually a crossed line or a part poking through |
+| "Parts float free of the car" | The message gives the spot of each loose part. Run it into the skin, or add a stem or bracket that does |
+| Lamp half buried | Raise `out` in `m.surface`, or face it forward on a fixed Z. Beside a nose that bulges, also make the nose narrower there |
+| Dark slits at the corners of the bonnet, in Godot only | The skin folds over itself. Lower `tuck` or `bulge` on the `nose` |
+| Dark flecks along the bonnet lip | The nose reaches past the livery sheet. Keep `bulge` plus `rake` under 0.10 m |
+| Boxy nose | More `corner` and `bulge`, and a more negative `rake` at height 1 |
+| Looks soft or like a toy | Add creases, the bumper step and arch lips, then more stickers. Adding polygons does not help |
+| Lettering cut off | It runs into an arch or a panel edge. Move or shrink it |
+| "seated figures clear the cabin" fails | Raise `drop`, or move `z` in `cabin.seats` back from the windscreen |
+| Driver hard to see in the game | Keep the figure darker than the `cabin` color and the glass near 50% opacity, and move `z` clear of the door pillar |
+| Slab sides | Move the middle line out 2 to 4 cm and pull the sill in |
+| Wrong proportions | Wheels too small, cabin too tall or glass too deep. Compare with rule 1 |
+| Paint stretched | The panel faces away from its sheet. Keep lettering off steep curves |
+
+To model by hand in Blender instead, import the GLB as a base, keep the node names, symmetry and budgets, and keep each panel on its flat projection.
+
+## Rules
+
+- Cars must be original. Never copy ROM meshes or textures into the repository or a build, and don't trace them. Use the measurements only.
+- Invent car names, sponsors and logos. Don't use real brands unless the user says they have the rights.
+- Letter cars only in open-source fonts (SIL OFL or Apache 2.0) chosen for that car, two or three per car, each with its licence file. Avoid default faces such as Inter, Roboto, Arial and Montserrat.
+- Report what the checks printed, including failures.
