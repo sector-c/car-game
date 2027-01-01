@@ -37,7 +37,8 @@ BOARDS = (("MURMEL RING", "slab", (178, 32, 34), (250, 246, 236)), ("SILBERAU", 
 
 
 class Alpine(Level):
-    sides, tile = SIDES, {**TILE, "pave": 2.4, "cliff": 14.0}
+    sides, tile = SIDES, {**TILE, "pave": 2.4, "cliff": 14.0, "grass": 40.0}
+    along = 32.0                                       # metres of loose road in one picture
 
     # ------------------------------------------------------------ ground
     def _rim(self, x, z):
@@ -96,7 +97,7 @@ class Alpine(Level):
         x = (np.arange(n) - n/2 + .5)*FAR
         X, Z = np.meshgrid(x + self.mid[0], x + self.mid[1])
         ridge = lambda scale, k: 1 - np.abs(2*noise(n, scale, seed + k, 2.3) - 1)
-        rough = .62*ridge(.16, 1)**1.6 + .26*ridge(.07, 2)**1.5 + .09*ridge(.03, 3) + .03*noise(n, .012, seed + 4, 1.0)
+        rough = .80*ridge(.22, 1)**1.2 + .15*ridge(.08, 2)**1.3 + .04*ridge(.03, 3) + .01*noise(n, .012, seed + 4, 1.0)
         F = self._rim(X, Z) + 260*(noise(n, .25, seed + 5) - .45)
         tops = np.zeros_like(F)
         for bearing, far, height, width in self.spec["peaks"]:
@@ -111,6 +112,10 @@ class Alpine(Level):
         out = np.hypot(X - qx, Z - qz)
         # a last ring of hills, so that no flat horizon shows
         F = F + step(np.hypot(X - self.mid[0], Z - self.mid[1]), 3500, 4700)*(300 + 420*rough)
+        for lean in (1.8, 1.3):                              # rock falls off what is too steep, which wears needles down to peaks
+            for _ in range(70):
+                low = np.minimum.reduce([np.roll(F, way, ax) for ax in (0, 1) for way in (-1, 1)])
+                F = np.minimum(F, low + FAR*lean*(.72 + .7*rough))
         t = step(out, 0, 420)
         F = self.grid(self.H, np.stack([qx, qz], -1))*(1 - t) + F*t
         return X, Z, F, out
@@ -121,25 +126,28 @@ class Alpine(Level):
         n, p, big = AROUND, self.spec["palette"], 4096
         pic = lambda a: np.asarray(Image.fromarray(a.astype("f4")).resize((big, big), Image.BICUBIC))
         broad = lambda scale, k, beta: pic(noise(big//4, scale, seed + k, beta))                       # big blotches, drawn small and enlarged
-        small = lambda scale, k, beta: np.tile(noise(big//4, scale*4, seed + k, beta), (4, 4))         # little ones, repeated
-        fine = small(.02, 1, 1.5)
-        H = pic(F) + 16*(fine - .5)
+        small = lambda scale, k, beta: np.tile(noise(big//2, scale*2, seed + k, beta), (2, 2))         # little ones, repeated once
+        ribs = lambda scale, k: 1 - np.abs(2*small(scale, k, 1.9) - 1)                                 # sharp crests between gullies
+        k, sun, fine = self.spec, np.array(self.sun), small(.006, 1, 1.0)
+        H = pic(F)
         gz, gx = np.gradient(H, FAR*n/big)
         steep = np.hypot(gx, gz)
-        H2 = H + 130*(broad(.05, 2, 1.6) - .5)
-        k = self.spec
-        sun = np.array(self.sun)
-        lit = np.clip((-gx*sun[0] + sun[1] - gz*sun[2])/np.sqrt(1 + steep**2)/max(.2, sun[1]), .30, 1.15)
-        stone = np.asarray(Image.fromarray(toned("cliff", (1, 1, 1), 1024, 1.0, .12).mean(2).astype("f4")), float)
-        stone = np.tile(stone, (4, 4))*.5 + np.tile(stone[::2, ::2], (8, 8))*.5
-        bands = .88 + .24*small(.008, 3, .8)*step(np.sin(H*.11 + 5*fine), -.4, .6)
-        rock = mix(np.array(p["rock"][0]), np.array(p["rock"][1]), np.clip(stone*bands - .35, 0, 1))*(stone*bands)[..., None]
-        grass = mix(np.array(p["grass"][0])*.9, np.array(p["grass"][1]), broad(.06, 4, 1.4))
-        wood = np.array(p["leaf"]["conifer"][0])*.8 + 34*(small(.004, 5, .2)**2)[..., None]*np.array([.5, .8, .4])
+        H2 = H + 150*(broad(.05, 2, 1.6) - .5)
+        bare = step(steep + .5*(fine - .5) + .5*(broad(.03, 9, 1.4) - .5) + .9*step(H2, k["treeline"] - 60, k["treeline"] + 420), 1.15, 1.5)
+        # relief too fine for the mesh is painted: ribs and ledges catch the sun as if they were there
+        cut = ribs(.05, 10)**2*60 + ribs(.016, 11)**2*9 + ribs(.006, 12)*4 + 4*fine
+        dz, dx = np.gradient(H + cut*(.12 + .88*bare), FAR*n/big)
+        lit = np.clip((-dx*sun[0] + sun[1] - dz*sun[2])/np.sqrt(1 + dx**2 + dz**2)/max(.2, sun[1]), .16, 1.3)
+        tone = (.52 + .50*broad(.07, 8, 1.6) + .35*(ribs(.012, 11) - .5))*(.86 + .22*step(np.sin(H*.075 + 7*broad(.1, 3, 1.5)), -.3, .5))
+        rock = mix(np.array(p["rock"][0]), np.array(p["rock"][1]), np.clip(tone, 0, 1))
+        grass = mix(np.array(p["grass"][0])*.80, np.array(p["grass"][1])*.86, np.clip(.6*broad(.06, 4, 1.4) + .4*fine, 0, 1))
+        wood = np.array(p["leaf"]["conifer"][0])*(.45 + .75*small(.003, 5, .3)[..., None])
         a = mix(grass, wood, step(broad(.05, 6, 1.5) + .22*step(H2, k["treeline"], k["treeline"] - 250), .52, .60)*(H2 < k["treeline"]))
-        a = mix(a, np.array(p["earth"])*.55 + np.array(p["rock"][0])*.45, step(H2, k["treeline"] + 60, k["treeline"] + 330)*.7)
-        a = mix(a, rock, step(steep + .35*(fine - .5), .62, .95))
-        snow = step(H2, k["snowline"] - 60, k["snowline"] + 90)*(1 - step(steep + .5*(fine - .5), .70, 1.15))
+        a = mix(a, np.array(p["earth"])*.55 + np.array(p["rock"][0])*.45, step(H2, k["treeline"] + 60, k["treeline"] + 330)*.6)
+        a = mix(a, rock, bare)
+        # snow lies on what is gentle enough to hold it, and fills the gullies further up
+        hold = steep + .022*(cut - 32) + 1.3*(broad(.045, 7, 1.4) - .5)
+        snow = step(H2, k["snowline"] - 80, k["snowline"] + 160)*(1 - step(hold, 1.42, 1.64))
         # shadows that the mountains throw on each other, on a coarser grid
         shade, flat = np.zeros_like(F), sun[[0, 2]]/FAR
         v, u = np.mgrid[:n, :n].astype(float)
@@ -147,8 +155,10 @@ class Alpine(Level):
             j, i = np.clip(np.round(v + flat[1]*t).astype(int), 0, n - 1), np.clip(np.round(u + flat[0]*t).astype(int), 0, n - 1)
             shade = np.maximum(shade, np.clip((F[j, i] - F - sun[1]*t)/25, 0, 1))
         s = pic(shade)[..., None]
-        a = mix(a*(.10 + .56*lit[..., None]), np.array([236, 241, 250])*(.42 + .48*lit[..., None]), np.clip(snow, 0, 1)*.96)
-        a = a*(1 - s*np.array([.62, .55, .44]))
+        soft = .30 + .34*lit[..., None]                                    # light from the sky alone still shows the ribs
+        full = .12 + .74*lit[..., None]
+        light = full*(1 - s) + soft*np.array([.66, .76, .92])*s
+        a = mix(a*light*(1 - .46*bare[..., None]), np.array([226, 233, 244])*np.clip(.16 + .84*light, 0, 1), np.clip(snow, 0, 1)*.96)
         mat = g.material("peaks", image(a), rough=1)
         # the mesh: every second height, without the part that the near ground covers
         q = slice(0, n, 2)
@@ -282,6 +292,14 @@ class Alpine(Level):
         hold = self.grid(steep, xz) < 1.0
         self.items = [i for i, good in zip(self.items, hold) if good or i[0] in ("tuft", "bush")]
         self.tree_xy = self.tree_xy[self.grid(steep, self.tree_xy) < 1.0]
+        # turf: many small tufts close together instead of few big ones
+        if self.spec.get("event"):
+            few = [i for i in self.items if i[0] != "tuft"]
+            for n, x, y, z, yaw, size in (i for i in self.items if i[0] == "tuft"):
+                few.append((n, x, y, z, yaw, size*.52))
+                q = np.array([x, z]) + rng.uniform(-.9, .9, 2)
+                few.append((n, q[0], self.ground(q)[0] - .03, q[1], rng.random()*6.28, size*rng.uniform(.32, .6)))
+            self.items = few
         # nothing grows through a house or a gallery
         if self.houses:
             at, size = np.array([h["at"][[0, 2]] for h in self.houses]), np.array([max(h["size"][:2]) for h in self.houses])
@@ -304,6 +322,7 @@ class Alpine(Level):
         r = self.route
         self._fences(a, b, bag)
         self._kerbs(a, b, bag)
+        self._boulders(a, b, bag)
         self._boards(a, b, bag)
         for g0, g1, side in self.spec.get("galleries", []):
             self._gallery(max(a, g0), min(b, g1), g0, g1, side, bag, roof)
@@ -329,7 +348,15 @@ class Alpine(Level):
         """Rough wooden fences along the meadows."""
         r, i = self.route, self.rows(a, b)
         for side, sign in (("left", -1), ("right", 1)):
-            on = (self.kind[side][i] == "alp") & (self.room[side][i] > 3) & ~self.cut[side][i]
+            kind, free = self.kind[side][i], (self.room[side][i] > 3) & ~self.cut[side][i]
+            on = (kind == "alp") & free
+            if self.spec.get("event"):
+                turn = r.curv[i]*sign
+                out = free & np.isin(kind, ("alp", "verge", "bank")) & (turn < -1/95)                # nets where cars slide to
+                taped = free & np.isin(kind, ("alp", "verge", "bank", "drop")) & np.array([self.surface[k].rstrip("2") not in tx.HARD for k in i]) & ~out
+                self._ribbon(i, side, sign, bag, "net", out, 1.02, .05)
+                self._ribbon(i, side, sign, bag, "tape", taped, .26, .68)
+                on &= ~(out | taped)
             for k in np.flatnonzero(on[:-1] & on[1:]):
                 off, h = self.prof[side]
                 ends = [self._edge[side][q] + r.right[q]*sign*2.45 + up*np.interp(2.45, off[q], h[q]) for q in i[k:k + 2]]
@@ -340,6 +367,55 @@ class Alpine(Level):
                     box(bag, "timber", ends[0] + way*q + up*.45, n*.055, up*.62, way/np.linalg.norm(way)*.055, col*.9)
                 for y in (.40, .82):
                     box(bag, "timber", (ends[0] + ends[1])/2 + up*y + n*.07, way/2, up*.055, n*.025, col)
+
+    def _ribbon(self, i, side, sign, bag, mat, on, tall, foot):
+        """What the organisers put up for the day: printed tape, or netting, from stake to stake."""
+        r, (off, h) = self.route, self.prof[side]
+        for k in np.flatnonzero(on[:-1] & on[1:]):
+            o = [{"bank": 1.35, "drop": 1.5}.get(self.kind[side][q], 1.75) for q in i[k:k + 2]]
+            e = np.array([self._edge[side][q] + r.right[q]*sign*x + up*np.interp(x, off[q], h[q]) for q, x in zip(i[k:k + 2], o)])
+            n = 4
+            t = np.linspace(0, 1, n + 1)
+            line = e[0] + (e[1] - e[0])*t[:, None]
+            sag = .07*np.sin(np.pi*t) + .025*np.sin(t*9 + k*1.7)*(t > 0)*(t < 1)
+            lean = r.right[i[k]]*(.05*np.sin(t*7 + k))[:, None]
+            P = np.stack([line + up*(foot - sag*(mat == "tape"))[:, None], line + lean*(mat == "net") + up*(foot + tall - sag)[:, None]], 1)
+            long = np.linalg.norm(e[1] - e[0])
+            s = r.s[i[k]] + long*t
+            size = 6.0 if mat == "tape" else 1.0
+            U = np.stack([np.repeat(-s[:, None]/size*sign, 2, 1), np.tile([1.0, 0.0], (n + 1, 1))], -1)
+            bag.add(mat, P, strip(P, sign), U, np.repeat(self.tint(line + up), 2, 0))
+            box(bag, "timber" if mat == "net" else "stake", e[0] + up*(foot + tall)*.5, r.right[i[k]]*.022, up*((foot + tall)*.5 + .06), r.forward[i[k]]*.022, self.tint(e[:1])[0]*.95)
+
+    def _boulders(self, a, b, bag):
+        """Rocks lying in the open meadows: a few big ones, more small ones, half sunk."""
+        r, rng = self.route, np.random.default_rng(self.seed + 500 + int(a) + 7919*list(self.routes).index(self.name))
+        for _ in range(rng.poisson(self.spec.get("boulders", 0)*(b - a)/100)):
+            s, o = rng.uniform(a, b), rng.choice((-1, 1))*rng.uniform(7, 70)
+            k, side = min(int(s/STEP), r.n - 1), "left" if o < 0 else "right"
+            if self.kind[side][k] not in ("alp", "verge", "bank", "drop"):
+                continue
+            p = r.at(s, o)
+            size = .35 + 1.5*rng.random()**3
+            if nearest(p[None, [0, 2]], self.all.pos[:, [0, 2]])[0][0] < r.width[k]/2 + size + 3:
+                continue
+            p[1] = self.ground(p[None, [0, 2]])[0]
+            la, lo = np.meshgrid(np.linspace(-.25, 1, 5)*math.pi/2, np.linspace(0, 2*math.pi, 9))
+            d = np.stack([np.cos(la)*np.cos(lo), np.sin(la), np.cos(la)*np.sin(lo)], -1)
+            w = rng.normal(0, 1, (4, 3))
+            d = d*(1 + .13*np.sin(d@w[0]*2.2) + .11*np.sin(d@w[1]*3.1 + 1) + .07*np.sin(d@w[2]*5.3))[..., None]
+            P = p + d*size*np.array([1.25, .8, 1.0])
+            Q = P.reshape(-1, 3)
+            T = strip(P)
+            N = normals(Q, T)
+            if (N*(Q - p)).sum() < 0:
+                T, N = T[:, ::-1], -N
+            sun = np.clip(N@np.array(self.sun), 0, 1)[:, None]
+            dark = self.shade(Q + up*.5)[:, None]
+            C = (.34 + .78*sun*(1 - dark))*np.array([1, 1, 1]) + (1 - sun)*np.array([0, .02, .05])
+            if self.night:
+                C = self.tint(Q)
+            bag.add("boulder", P, T, np.stack([lo*size/4, la*size/2.5], -1), C*(.6 + .4*np.clip(d[..., 1:2].reshape(-1, 1)*3, 0, 1)), N)
 
     def _kerbs(self, a, b, bag):
         """Red and white kerbs on the inside of tarmac corners, and on the way out of the quick ones."""
@@ -619,6 +695,10 @@ def materials(g, spec, seed, m):
     photo = lambda name, tone, keep=.5, contrast=1.05: image(toned(name, tone, 1024, contrast, keep))
     m["cliff"] = g.material("cliff", photo("cliff", (np.array(p["rock"][0]) + np.array(p["rock"][1]))*.47, .15, 1.15))
     m["turf"] = g.material("turf", tx.grass(seed + 3, p), double=True)
+    m["grass"] = g.material("grass", tx.hillside(seed + 3, p))
+    m["tape"] = g.material("tape", tape(), rough=.5, double=True)
+    m["net"] = g.material("net", net(), alpha="MASK", cutoff=.4, rough=.6, double=True)
+    m["boulder"] = g.material("boulder", photo("cliff", (np.array(p["rock"][0])*.4 + np.array(p["rock"][1])*.9), .4, 1.2))
     m["pave"] = g.material("pave", photo("paving", (104, 101, 95), .4))
     m["boards"] = g.material("boards", photo("boards", p.get("boards", (122, 78, 48)), .6, 1.1), rough=.85)
     m["timber"] = g.material("timber", photo("boards", np.array(p.get("boards", (122, 78, 48)))*.85 + 18, .3), rough=.9)
@@ -626,6 +706,7 @@ def materials(g, spec, seed, m):
     m["plaster"] = g.material("plaster", photo("plaster", (168, 161, 145), .3, 1.0), rough=.9)
     m["slab"] = g.material("slab", photo("concrete", np.array(p["concrete"])*.86, .4, 1.15), rough=.9, double=True)
     m["steel"] = g.material("steel", color=(.36, .38, .40, 1), rough=.5)
+    m["stake"] = g.material("stake", color=(.62, .62, .60, 1), rough=.6)
     m["rope"] = g.material("rope", color=(.05, .05, .06, 1), rough=.6)
     m["sheet"] = g.material("sheet", color=(.16, .17, .19, 1), rough=.5)
     m["gold"] = g.material("gold", color=(.75, .52, .14, 1), rough=.35)
@@ -660,6 +741,28 @@ def adverts(w=1024, h=256):
         box_ = d.textbbox((0, 0), text, font=face(role, size))
         d.text(((w - box_[0] - box_[2])/2, k*h + (h - box_[1] - box_[3])/2), text, font=face(role, size), fill=ink)
     return im
+
+
+def tape(w=2048, h=96):
+    """Barrier tape: white, red edges, and the circuit's own name over and over."""
+    im = Image.new("RGB", (w, h), (232, 232, 228))
+    d = ImageDraw.Draw(im)
+    for k, (text, ink) in enumerate((("MURMEL RING", (178, 32, 34)), ("MOTOGI", (40, 42, 48)), ("MURMEL RING", (178, 32, 34)), ("BRAMONTI", (20, 92, 62)))):
+        f = face("autobahn", 52)
+        x = d.textbbox((0, 0), text, font=f)
+        d.text((w*(k + .5)/4 - (x[0] + x[2])/2, h/2 - (x[1] + x[3])/2), text, font=f, fill=ink)
+        d.rectangle([w*k//4, 0, w*k//4 + 54, h], fill=(198, 40, 36))
+    return im
+
+
+def net(n=256):
+    """Orange plastic netting, one metre square, slots between its strands."""
+    a = np.zeros((n, n, 4)) + np.array([226, 92, 40, 0])
+    y, x = np.mgrid[:n, :n]
+    hold = ((y % 32) < 13) | ((x + 16*((y//32) % 2)) % 32 < 9)
+    a[..., 3] = 255*hold
+    a[..., :3] *= (.86 + .14*noise(n, .1, 5))[..., None]
+    return image(a)
 
 
 def panes(seed, night, n=512):

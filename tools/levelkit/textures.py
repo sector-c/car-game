@@ -78,6 +78,38 @@ def grass(seed, p, n=1024):
     return image(mix(a, toned("earth", p["earth"], n, 1.1, .6), step(noise(n, .2, seed + 3), .70, .92)*.7))
 
 
+def hillside(seed, p, n=2048):
+    """Forty metres of mountain meadow in one picture: short turf, damp hollows, worn earth and scattered stones, all close in tone."""
+    lo, hi = np.array(p["grass"][0], float), np.array(p["grass"][1], float)
+    mean = (lo + hi)/2
+    near = lambda name, tone, times, contrast, keep: np.tile(toned(name, tone, n//times, contrast, keep), (times, times, 1))
+    lumps, blots, big = noise(n, .035, seed, 1.1), noise(n, .10, seed + 1, 1.3), noise(n, .5, seed + 2, 1.8)
+    a = mix(near("grass", mean, 8, .85, .20), near("moss", mean*[1.0, .96, .86], 4, .85, .35), step(blots, .42, .74)*.75)
+    a = a*(.80 + .22*lumps + .18*big)[..., None]
+    a = mix(a, near("earth", np.array(p["earth"])*.80, 8, .9, .5), step(.6*blots + .4*noise(n, .012, seed + 3, .6), .62, .78)*.6)
+    stones = step(noise(n, .006, seed + 4, .25)*.7 + .3*blots, .70, .78)
+    return image(mix(a, near("rock", np.array(p["rock"][1])*1.05, 4, 1.0, .3), stones*.65))
+
+
+def track(surface, seed, p, n=1024, m=4096):
+    """A loose road, its full width across and 32 m along, with its own ragged edges: packed stones between the wheels, smooth ruts,
+    dust at the sides, then turf that grows in. One long picture, so that no pothole comes back before the next bend."""
+    base = np.array({k.rstrip("2"): v for k, v in p["road"].items()}[surface], float)
+    long = lambda scale, k, beta: noise(m, scale, seed + k, beta)[:, :n]
+    fine, mid, big = long(.004, 1, .5), long(.03, 2, 1.2), long(.16, 3, 1.7)
+    u = np.abs((np.arange(n) + .5)/n - .5)[None]*2 + .05*(big - .5)
+    near = lambda name, tone, times, contrast, keep: np.tile(toned(name, tone, n//times, contrast, keep), (times*m//n, times, 1))
+    rut = np.exp(-((u - .42)/.15)**2)
+    a = mix(near("gravel", base*.98, 2, .95, .45), near("earth", base*1.06, 2, .9, .45), np.clip(.35 + .9*rut + .7*(mid - .5), 0, 1))
+    a = a*(.80 + .22*big + .20*mid)[..., None]
+    a = mix(a, base*[.70, .66, .58], step(.55*mid + .45*big, .62, .78)*.45*(.4 + rut))                       # damp, darker patches
+    a = mix(a, base*1.28, step(fine*.75 + .25*mid, .72, .84)*(1 - .8*np.clip(rut, 0, 1))*.55)              # loose stones, out of the wheel tracks
+    turf = np.tile(np.asarray(hillside(seed + 5, p, 1024), float), (m//1024, 1, 1))
+    edge = u + .16*(mid - .5) + .10*(fine - .5)
+    a = mix(a, np.array(p["earth"])*.62, step(edge, .84, .93)*.55)
+    return image(mix(a, turf[:, :n]*.92, step(edge, .92, 1.0)*.95))
+
+
 def shoulder(seed, p, n=1024):
     a = toned("earth", p["shoulder"], n, 1.25, .5)
     g = np.asarray(grass(seed + 5, p, n), float)

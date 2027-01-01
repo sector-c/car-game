@@ -85,9 +85,11 @@ Set `place="alpine"`. Everything of a country level works, and three more roadsi
 | `galleries` | `(from, to, side of the hill)`: a roof against avalanches. Use `wall` on the hill side and `drop` on the other |
 | `cableways` | `dict(start=(distance, offset), end=(distance, offset), cabins=6, gap=210)` |
 | `bales`, `flags`, `boards` | `(distance, offset)`, distances, and `(distance, side)`. Quick corners get boards by themselves |
+| `event` | `True` dresses the road for a race: printed tape on stakes along loose roads, orange netting outside corners under 95 m radius, and two small tufts of grass in place of each large one |
+| `boulders` | Boulders per 100 m of road, 0 unless set |
 | `fast` | `True` allows straights up to 500 m, and only 15% corners |
 
-Keep `fog` near .00013, or the peaks disappear, and give the game's camera a `Far` of about 7000. Tarmac corners under 130 m radius get kerbs. The names on the flags and boards are set in `alpine.py`.
+Keep `fog` between .00007 and .00013, or the peaks disappear, and give the game's camera a `Far` of about 7000. Tarmac corners under 130 m radius get kerbs. The names on the flags, boards and tapes are set in `alpine.py`.
 
 ## Roads that branch off
 
