@@ -32,35 +32,42 @@ TAIL = [(.04, .625), (.70, .625), (.72, .735), (.04, .735)]
 
 
 def extras(m, lv):
-    # The wing: uprights that continue the rear wings, joined by a blade with a raised lip
-    m.box("body", "accent", (.64, .86, -2.17), (.70, 1.045, -1.74), taper=(.8, .62), shift=(-.01, -.06))
-    m.box("body", "accent", (0, 1.03, -2.17), (.70, 1.06, -1.92), taper=(.98, .9), shift=(0, -.01))
-    m.box("body", "black", (0, 1.05, -2.21), (.68, 1.085, -2.12), taper=(1, .5), shift=(0, -.03))
+    with m.part("wing", "rally"):                                                                                # uprights that continue the rear wings, joined by a blade with a raised lip
+        m.box("body", "accent", (.64, .86, -2.17), (.70, 1.045, -1.74), taper=(.8, .62), shift=(-.01, -.06))
+        m.box("body", "accent", (0, 1.03, -2.17), (.70, 1.06, -1.92), taper=(.98, .9), shift=(0, -.01))
+        m.box("body", "black", (0, 1.05, -2.21), (.68, 1.085, -2.12), taper=(1, .5), shift=(0, -.03))
     if lv < 2:
-        m.box("body", "accent2", (.78, .90, .50), (.95, .99, .60), taper=(.85, .65)); m.box("body", "black", (.64, .875, .52), (.82, .915, .58))
+        with m.part("mirrors", "stock"):
+            m.box("body", "accent2", (.78, .90, .50), (.95, .99, .60), taper=(.85, .65)); m.box("body", "black", (.64, .875, .52), (.82, .915, .58))
         m.patch("lamps_head", "front", HEAD, .012, 3 if lv == 0 else 1)
         m.patch("lamps_brake", "rear", TAIL, .012, 3 if lv == 0 else 1)
     if lv == 0:
-        for x in (.11, .30):
-            y = .66
-            m.disc("lamps_head", "spot", (x, y, 2.08 - .10*x), .075, (0, .04, 1), 12, .09)
-        m.box("body", "black", (0, .575, 1.98), (.34, .60, 2.07))
-        m.box("body", "accent2", (0, 1.155, -.10), (.15, 1.215, -.50), taper=(.85, .45), shift=(0, -.10))          # roof scoop
-        m.box("body", "black", (.015, 1.16, -.10), (.13, 1.195, -.097))
+        with m.part("lamps", "rally"):
+            for x in (.11, .30):
+                y = .66
+                m.disc("lamps_head", "spot", (x, y, 2.08 - .10*x), .075, (0, .04, 1), 12, .09)
+            m.box("body", "black", (0, .575, 1.98), (.34, .60, 2.07))
+        with m.part("roof", "rally"):                                                                            # roof scoop
+            m.box("body", "accent2", (0, 1.155, -.10), (.15, 1.215, -.50), taper=(.85, .45), shift=(0, -.10))
+            m.box("body", "black", (.015, 1.16, -.10), (.13, 1.195, -.097))
         for k in range(4):                                                                                       # engine lid louvres
             z = -1.58 - .085*k
             y = m.surface("top", .2, z)[1]
             m.box("body", "black", (0, y + .002, z - .035), (.36, y + .022, z + .02), shift=(0, -.02))
-        for x0 in (.18,):                                                                                         # bonnet exits
-            y = m.surface("top", .30, 1.42)[1]
-            m.box("body", "black", (x0, y - .012, 1.37), (x0 + .26, y + .010, 1.45), taper=(.95, .3), shift=(0, -.03))
-        m.box("body", "black", (0, .19, 1.78), (.66, .207, 2.20), taper=(.96, 1))
+        with m.part("hood", "stock"):                                                                            # bonnet exits
+            for x0 in (.18,):
+                y = m.surface("top", .30, 1.42)[1]
+                m.box("body", "black", (x0, y - .012, 1.37), (x0 + .26, y + .010, 1.45), taper=(.95, .3), shift=(0, -.03))
+        with m.part("front", "rally"):
+            m.box("body", "black", (0, .19, 1.78), (.66, .207, 2.20), taper=(.96, 1))
         m.box("body", "right", (.80, .45, -.80), (.90, .74, -.66), taper=(.8, .7), shift=(-.01, -.03))              # flank intake cheeks
         m.box("body", "black", (.81, .48, -.665), (.885, .70, -.655), taper=(.85, 1))
         m.mudflaps(SPEC)
-        m.tube("body", "metal", (.36, .33, -1.95), (.36, .33, -2.21), .048, 8); m.disc("body", "black", (.36, .33, -2.211), .039, (0, 0, -1), 8)
-        for x in (.10, .22):
-            m.box("body", "black", (x, .24, -2.16), (x + .02, .36, -2.02))
+        with m.part("exhaust", "stock"):
+            m.tube("body", "metal", (.36, .33, -1.95), (.36, .33, -2.21), .048, 8); m.disc("body", "black", (.36, .33, -2.211), .039, (0, 0, -1), 8)
+        with m.part("rear", "rally"):
+            for x in (.10, .22):
+                m.box("body", "black", (x, .24, -2.16), (x + .02, .36, -2.02))
 
 
 SPEC["extras"] = extras

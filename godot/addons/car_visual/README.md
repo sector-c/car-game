@@ -19,6 +19,28 @@ A car built with a paint finish other than `standard` comes with `NAME_paint.tre
 
 The shader replaces Godot's own lighting for the body's direct light, and keeps Godot's sky, reflection probes and clear coat for the rest. It has been run in the Compatibility renderer; the demo project uses Forward+, where it has not yet been looked at.
 
+## Trims and parts
+
+carkit builds every car in several trims, one GLB each: `oso_motor_co_jammer_xt.glb` is the rally car, `oso_motor_co_jammer_xt_stock.glb` the road car, and `_street`, `_sport`, `_track` and `_attack` tuned ones ([carkit](../../../tools/carkit/README.md#trims-and-parts)). Keep them side by side with their `_paint.tres` files, set `Model` to any of them and set `Trim` to the one to show:
+
+```csharp
+var traffic = new CarVisual { Model = GD.Load<PackedScene>("res://cars/oso_motor_co_jammer_xt.glb"), Trim = "stock" };
+```
+
+`TrimName` says which trim is shown. If the trim's file is missing, CarVisual warns and shows `Model`.
+
+Each detachable part is its own node, so the game can take one off while it runs, such as a wing lost in a crash, or hide slots when the car loads:
+
+```csharp
+visual.ShowPart("wing", false);
+bool lamps = visual.IsPartShown("lamps");
+foreach (var (slot, option) in visual.FittedParts) GD.Print($"{slot}: {option}");
+```
+
+`HiddenSlots` hides slots when the car loads. Only parts the GLB was built with can be shown. Carbon panels, rims and ride height are baked into a trim's GLB and livery, so swapping those means another trim.
+
+This part of the script has not been compiled yet: no .NET SDK could be installed where it was written. Build the project once and report any error.
+
 `LevelDistances` sets where each detail level takes over. The default distances are guesses to tune, not values from the original game.
 
 ## Drivers

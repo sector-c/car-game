@@ -34,10 +34,11 @@ TAIL = [[(.31, y), (.685, y), (.685, y + .062), (.31, y + .062)] for y in (.64, 
 
 
 def extras(m, lv):
-    # Ducktail: one low blade that kicks up off the boot
-    m.box("body", "accent", (0, .945, -2.33), (.70, 1.035, -2.04), taper=(.99, .30), shift=(0, -.08))
+    with m.part("wing", "stock"):                                                                       # ducktail: one low blade that kicks up off the boot
+        m.box("body", "accent", (0, .945, -2.33), (.70, 1.035, -2.04), taper=(.99, .30), shift=(0, -.08))
     if lv < 2:
-        m.box("body", "black", (.79, .96, .42), (.95, 1.06, .51), taper=(.9, .7)); m.box("body", "black", (.72, .935, .44), (.84, .97, .50))
+        with m.part("mirrors", "stock"):
+            m.box("body", "black", (.79, .96, .42), (.95, 1.06, .51), taper=(.9, .7)); m.box("body", "black", (.72, .935, .44), (.84, .97, .50))
         n = 14 if lv == 0 else 8
         for x, r in ((.56, .088), (.37, .075)):                                                         # two round lamps each side, sunk in the grille
             z = m.surface("front", x, .645)[2]
@@ -45,20 +46,25 @@ def extras(m, lv):
         for q in TAIL:
             m.patch("lamps_brake", "rear", q, .010, 1)
     if lv == 0:
-        for k, x in enumerate((.10, .295)):                                                             # cowl-fed bonnet scoop with two mouths
-            y = m.surface("top", x, 1.10)[1]
-            m.box("body", "top", (x - .09, y - .03, .98), (x + .09, y + .075, 1.50), taper=(.92, .55), shift=(0, -.10))
-            m.box("body", "black", (x - .075, y - .005, 1.40), (x + .075, y + .040, 1.49), taper=(.95, .6), shift=(0, -.035))
-        for x in (.15, .44):                                                                            # lamps hung below the bumper
-            m.disc("lamps_head", "spot", (x, .435, 2.49), .080, (0, .03, 1), 12, .09)
-        m.box("body", "metal", (0, .495, 2.36), (.70, .535, 2.47), taper=(.97, 1))                       # slim metal bumper blades
+        with m.part("hood", "stock"):                                                                   # cowl-fed bonnet scoop with two mouths
+            for k, x in enumerate((.10, .295)):
+                y = m.surface("top", x, 1.10)[1]
+                m.box("body", "top", (x - .09, y - .03, .98), (x + .09, y + .075, 1.50), taper=(.92, .55), shift=(0, -.10))
+                m.box("body", "black", (x - .075, y - .005, 1.40), (x + .075, y + .040, 1.49), taper=(.95, .6), shift=(0, -.035))
+        with m.part("lamps", "rally"):                                                                  # lamps hung below the bumper
+            for x in (.15, .44):
+                m.disc("lamps_head", "spot", (x, .435, 2.49), .080, (0, .03, 1), 12, .09)
+        m.box("body", "metal", (0, .495, 2.30), (.70, .535, 2.47), taper=(.97, 1))                       # slim metal bumper blades, reaching back into the nose
         m.box("body", "metal", (0, .53, -2.42), (.70, .57, -2.28), taper=(.97, 1))
-        m.box("body", "black", (0, .275, 1.98), (.68, .295, 2.34), taper=(.97, 1))
-        for k in range(3):                                                                              # slats on the quarter window
-            m.box("body", "black", (.655, 1.045 + .05*k, -1.07 + .05*k), (.725 - .022*k, 1.06 + .05*k, -.68))
+        with m.part("front", "rally"):
+            m.box("body", "black", (0, .275, 1.98), (.68, .295, 2.34), taper=(.97, 1))
+        with m.part("louvres", "rally"):                                                                # slats on the quarter window
+            for k in range(3):
+                m.box("body", "black", (.655, 1.045 + .05*k, -1.07 + .05*k), (.725 - .022*k, 1.06 + .05*k, -.68))
         m.mudflaps(SPEC)
-        for s in (.50,):
-            m.tube("body", "metal", (s, .30, -2.08), (s, .30, -2.38), .045, 8); m.disc("body", "black", (s, .30, -2.381), .036, (0, 0, -1), 8)
+        with m.part("exhaust", "stock"):
+            for s in (.50,):
+                m.tube("body", "metal", (s, .30, -2.08), (s, .30, -2.38), .045, 8); m.disc("body", "black", (s, .30, -2.381), .036, (0, 0, -1), 8)
 
 
 SPEC["extras"] = extras

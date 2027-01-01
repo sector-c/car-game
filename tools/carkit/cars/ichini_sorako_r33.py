@@ -33,28 +33,34 @@ TAIL = [((.34, .63), (.50, .63), (.50, .79), (.34, .79)), ((.52, .63), (.70, .63
 
 
 def extras(m, lv):
-    # Boot-lid spoiler: a low box that kicks up, with a clear gap under the outer ends
-    m.box("body", "accent", (0, 1.035, -2.25), (.72, 1.065, -1.98), taper=(.99, .8), shift=(0, -.03)); m.box("body", "accent", (0, 1.06, -2.30), (.71, 1.10, -2.20), taper=(1, .5), shift=(0, -.03))
-    m.box("body", "accent", (.52, .94, -2.20), (.60, 1.04, -2.02), shift=(0, -.03))
+    with m.part("wing", "stock"):                                                                     # boot-lid spoiler: a low box that kicks up, with a clear gap under the outer ends
+        m.box("body", "accent", (0, 1.035, -2.25), (.72, 1.065, -1.98), taper=(.99, .8), shift=(0, -.03)); m.box("body", "accent", (0, 1.06, -2.30), (.71, 1.10, -2.20), taper=(1, .5), shift=(0, -.03))
+        m.box("body", "accent", (.52, .94, -2.20), (.60, 1.04, -2.02), shift=(0, -.03))
     if lv < 2:
-        m.box("body", "black", (.80, .97, .48), (.95, 1.07, .57), taper=(.9, .75)); m.box("body", "black", (.72, .95, .50), (.84, .985, .56))
+        with m.part("mirrors", "stock"):
+            m.box("body", "black", (.80, .97, .48), (.95, 1.07, .57), taper=(.9, .75)); m.box("body", "black", (.72, .95, .50), (.84, .985, .56))
         for q in HEAD:
             m.patch("lamps_head", "front", q, .010, 1)
         for q in TAIL:
             m.patch("lamps_brake", "rear", q, .010, 1)
     if lv == 0:
-        for x in (.14, .40):                                                                          # four lamps in covers on the bumper bar
-            m.disc("lamps_head", "spot", (x, .865, 2.17), .095, (0, .03, 1), 12, .10)
-        m.box("body", "black", (0, .755, 2.03), (.50, .785, 2.14))
-        m.box("body", "top", (-.34, .90, 1.56), (.06, .965, 1.16), taper=(.9, .5), shift=(0, -.10), mirror=False)   # off-centre turbo scoop
-        m.box("body", "black", (-.315, .915, 1.49), (.035, .945, 1.563), mirror=False)
-        for k in range(4):                                                                            # rear window slats
-            z, y = -1.06 - .115*k, 1.262 - .078*k
-            m.box("body", "black", (0, y, z - .055), (.50 + .02*k, y + .016, z + .035), shift=(0, -.01))
-        m.box("body", "black", (0, .205, 1.88), (.74, .225, 2.25), taper=(.98, 1))
+        with m.part("lamps", "rally"):                                                                # four lamps in covers on the bumper bar
+            for x in (.14, .40):
+                m.disc("lamps_head", "spot", (x, .865, 2.17), .095, (0, .03, 1), 12, .10)
+            m.box("body", "black", (0, .755, 2.03), (.50, .785, 2.14))
+        with m.part("hood", "stock"):                                                                 # off-centre turbo scoop
+            m.box("body", "top", (-.34, .90, 1.56), (.06, .965, 1.16), taper=(.9, .5), shift=(0, -.10), mirror=False)
+            m.box("body", "black", (-.315, .915, 1.49), (.035, .945, 1.563), mirror=False)
+        with m.part("louvres", "rally"):                                                              # rear window slats
+            for k in range(4):
+                z, y = -1.06 - .115*k, 1.262 - .078*k
+                m.box("body", "black", (0, y, z - .055), (.50 + .02*k, y + .016, z + .035), shift=(0, -.01))
+        with m.part("front", "rally"):
+            m.box("body", "black", (0, .205, 1.88), (.74, .225, 2.25), taper=(.98, 1))
         m.mudflaps(SPEC)
-        for x in (-.50, -.38):
-            m.tube("body", "metal", (x, .27, -2.06), (x, .27, -2.35), .042, 8, mirror=False); m.disc("body", "black", (x, .27, -2.351), .034, (0, 0, -1), 8, mirror=False)
+        with m.part("exhaust", "stock"):
+            for x in (-.50, -.38):
+                m.tube("body", "metal", (x, .27, -2.06), (x, .27, -2.35), .042, 8, mirror=False); m.disc("body", "black", (x, .27, -2.351), .034, (0, 0, -1), 8, mirror=False)
 
 
 SPEC["extras"] = extras
