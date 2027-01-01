@@ -4,6 +4,8 @@ The Sega Rally 2 style handling as a car you can drive in Godot 4.8 with C# (.NE
 
 Open this folder in Godot, press Build, then Play. The demo has a strip of each surface, two jumps, walls and a parked car. Drive with WASD or a gamepad, Space or A for the handbrake, R to restart, and 1, 2 or 3 to switch between all, rear and front-wheel drive.
 
+Levels from [tools/levelkit](../tools/levelkit/README.md) load with the [level kit](addons/level_kit/README.md). Build one into `levels/` and play `demo/level_demo.tscn`.
+
 ## Put it in your game
 
 1. Copy `addons/slide_car` into your project and build.

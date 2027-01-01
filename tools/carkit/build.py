@@ -1,7 +1,9 @@
-"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final]
+"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final] [--plain [COLOR]]
 
 Writes NAME.glb, NAME.json (anchors and budgets), NAME_livery.png and, unless told not to,
 NAME_sheet.png with four paint views, the wireframe and the detail levels. Exits 1 if a check fails.
+--plain builds the same car with no livery graphics or lettering, in COLOR (#rrggbb or r,g,b) or, without one,
+the car's own base color. Its files end in _plain, so both versions can sit in one OUTDIR.
 """
 import argparse
 import importlib.util
@@ -18,11 +20,12 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carkit
+import crew
 from paint import FontError, Painter
 
 # Polygon budgets, a little wider than the range measured on the eight original cars.
 BUDGET = {"body_lod0": (1100, 1900), "body_lod1": (380, 1070), "body_lod2": (150, 460), "body_lod3": (18, 35),
-          "wheel_lod0": (80, 130), "crew_lod0": (0, 560), "crew_lod1": (0, 200), "crew_lod2": (0, 60)}
+          "wheel_lod0": (80, 130)}
 
 
 def to_blender(p):
@@ -97,9 +100,9 @@ def checks(spec, meshes):
     def say(ok, text):
         out.append((bool(ok), text))
     for k, (lo, hi) in BUDGET.items():
-        n = len(meshes[k].faces) if k in meshes else 0
+        n = len(meshes[k].faces)
         say(lo <= n <= hi, f"{k}: {n} polygons, range {lo} to {hi}")
-    skin = meshes["body_lod0"].faces + meshes["interior_lod0"].faces + meshes["glass_lod0"].faces + (meshes["crew_lod0"].faces if "crew_lod0" in meshes else [])
+    skin = meshes["body_lod0"].faces + meshes["interior_lod0"].faces + meshes["glass_lod0"].faces
     P = np.concatenate([np.array(f[2]) for f in meshes["body_lod0"].faces])
     size = P.max(0) - P.min(0)
     say(abs(size[0] - spec["width"]) < .25, f"width {size[0]:.3f} m with mirrors, spec {spec['width']}")
@@ -127,19 +130,19 @@ def checks(spec, meshes):
             bad.append((np.round(loc, 2), skin[i][0], skin[i][1]))
     share = len(bad)/max(hits, 1)
     say(share < .004, f"{share:.2%} of {hits} outside rays hit the back of a face" + (f", e.g. {[(b[0].tolist(), *b[1:]) for b in bad[:6]]}" if bad else ""))
-    if "crew_lod0" in meshes:          # helmets, hands and elbows must stay under the roof and behind the glass
-        v, f = [], []
-        for _, _, pts in meshes["body_lod0"].faces + meshes["glass_lod0"].faces:
-            f.append(tuple(range(len(v), len(v) + len(pts))))
-            v += [tuple(p) for p in pts]
-        shell, gap, where = BVHTree.FromPolygons(v, f), 9, None
-        for lv in range(3):
-            for p in {tuple(p) for face in meshes[f"crew_lod{lv}"].faces for p in face[2]}:
-                for d in ((0, 1, 0), (1, 0, 0), (-1, 0, 0)):
-                    t = shell.ray_cast(Vector(p), Vector(d))[3]
-                    if (t or 0) < gap:
-                        gap, where = t or 0, np.round(p, 2).tolist()
-        say(gap > .01, f"crew is {gap*1000:.0f} mm or more inside the cabin" + ("" if gap > .01 else f", closest at {where}"))
+    # A figure in either seat, helmet to elbows, must stay under the roof and behind the glass.
+    v, f = [], []
+    for _, _, pts in meshes["body_lod0"].faces + meshes["glass_lod0"].faces:
+        f.append(tuple(range(len(v), len(v) + len(pts))))
+        v += [tuple(p) for p in pts]
+    shell, gap, where = BVHTree.FromPolygons(v, f), 9, None
+    for name, hip in carkit.seats(spec).items():
+        for p in {tuple(p + hip) for face in crew.figure(name[5:], 0).faces for p in face[2]}:
+            for d in ((0, 1, 0), (1, 0, 0), (-1, 0, 0)):
+                t = shell.ray_cast(Vector(p), Vector(d))[3]
+                if (t or 0) < gap:
+                    gap, where = t or 0, np.round(p, 2).tolist()
+    say(gap > .01, f"seated figures clear the cabin by {gap*1000:.0f} mm" + ("" if gap > .01 else f", closest at {where}"))
     thin = [q for part, _, q in meshes["body_lod0"].faces if np.linalg.norm(carkit.newell(q)) < 2e-6]
     say(len(thin) < 12, f"{len(thin)} sliver polygons")
     return out
@@ -238,6 +241,18 @@ def render(spec, obs, path, final):
         os.remove(f"{path}_{n}.png")
 
 
+def color(text):
+    """#rrggbb, rrggbb or r,g,b."""
+    t = text.strip().lstrip("#")
+    try:
+        c = tuple(int(v) for v in t.split(",")) if "," in t else tuple(int(t[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        c = ()
+    if len(c) != 3 or len(t) < 5 or not all(0 <= v <= 255 for v in c):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a color: use #rrggbb or r,g,b")
+    return c
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("car")
@@ -245,22 +260,26 @@ def main():
     ap.add_argument("--atlas", type=int, default=1024)
     ap.add_argument("--final", action="store_true", help="larger, cleaner preview sheet")
     ap.add_argument("--no-render", action="store_true")
+    ap.add_argument("--plain", nargs="?", const=True, type=color, metavar="COLOR",
+                    help="no livery graphics or lettering, in COLOR or the car's base color, for traffic cars")
     a = ap.parse_args()
     mod = importlib.util.spec_from_file_location("car", a.car)
     car = importlib.util.module_from_spec(mod)
     mod.loader.exec_module(car)
     spec = car.SPEC
     os.makedirs(a.out, exist_ok=True)
-    path = os.path.join(os.path.abspath(a.out), spec["name"].lower().replace(" ", "_"))
+    path = os.path.join(os.path.abspath(a.out), spec["name"].lower().replace(" ", "_") + ("_plain" if a.plain else ""))
 
     meshes = carkit.assemble(spec)
     atlas = carkit.Atlas(spec, a.atlas)
     try:
-        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"))
+        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"), plain=a.plain)
         car.livery(p)
         p.trim(meshes["openings"])
         if hasattr(car, "stickers"):
             car.stickers(p)
+        if a.plain and not p.wheel_done:
+            p.wheel()
     except FontError as e:
         print("FAIL", e)
         sys.exit(1)
@@ -268,8 +287,11 @@ def main():
     carkit.save_report(spec, meshes, path + ".json")
     result = checks(spec, meshes)
     loose = sorted(set(p.builtin))
-    result.append((not loose, f"lettering uses the car's fonts: {', '.join(spec.get('fonts', {})) or 'none named'}" if not loose
-                   else f"built-in font on {', '.join(loose)}: name a font in SPEC['fonts']"))
+    if a.plain:
+        result.append((not loose, "plain paint in #%02x%02x%02x, no lettering" % p.body_color()))
+    else:
+        result.append((not loose, f"lettering uses the car's fonts: {', '.join(spec.get('fonts', {})) or 'none named'}" if not loose
+                       else f"built-in font on {', '.join(loose)}: name a font in SPEC['fonts']"))
     for ok, text in result:
         print("ok  " if ok else "FAIL", text)
 
@@ -277,7 +299,6 @@ def main():
     img = bpy.data.images.load(path + "_livery.png")
     img.pack()
     mats = {"paint": material("paint", img, rough=.32, coat=.6), "interior": material("interior", img, rough=.9),
-            "crew": material("crew", img, rough=.5),
             "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.5),
             "wheel": material("wheel", img, rough=.6),
             "lamps_head": material("lamps_head", img, rough=.1, emit=.6), "lamps_brake": material("lamps_brake", img, rough=.2, emit=.25)}
@@ -304,6 +325,10 @@ def main():
             obs.append(c)
     for w in wheels.values():
         bpy.data.objects.remove(w)
+    for name, at in carkit.seats(spec).items():
+        e = bpy.data.objects.new(name, None)
+        e.location, e.parent = to_blender(at), root
+        bpy.context.scene.collection.objects.link(e)
     hard = bpy.data.objects["body_lod0"].data["hard"]
     result.append((hard >= .18, f"{hard:.0%} of body edges are crisp, the originals have 18 to 39%"))
     print("ok  " if result[-1][0] else "FAIL", result[-1][1])

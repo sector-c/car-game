@@ -5,12 +5,16 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
     pip install bpy numpy pillow
     python3 build.py cars/kestrel.py out/           # about 20 seconds, --no-render takes 3
     python3 build.py cars/kestrel.py out/ --final   # cleaner preview, about a minute
+    python3 build.py cars/kestrel.py out/ --plain '#2f5d8a'   # the same car with no livery, for traffic
 
 | File | Purpose |
 |---|---|
 | `cars/kestrel.py`, `cars/vantir.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
+| `cars/falcata.py`, `cars/tabi.py`, `cars/suzaku.py`, `cars/hakuba.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
+| `cars/pronghorn.py`, `cars/dachs.py` | A late 60s pony car and a square 80s saloon |
+| `cars/coyote.py` | A long-nosed 60s sports coupe with side pipes |
 | `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
-| `crew.py` | The driver and co-driver behind the glass |
+| `crew.py` | The driver and co-driver, built as separate models |
 | `paint.py` | Livery painter that works in metres |
 | `build.py` | Checks, GLB export and the preview sheet |
 | `fonts/` | Open-source faces for livery lettering, each with its licence |
@@ -19,6 +23,25 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 ## What keeps a car from looking soft
 
 `crease` on a feature line, `bumper` and `arch_lip` in the spec give crisp edges. `Mesh.patch` lays shaped lamps on the skin. `Painter.lens`, `badge`, `grille` and the automatic window trim carry the small detail. An optional `stickers(p)` in the car file paints after the trim.
+
+## Plain paint for traffic cars
+
+`--plain` builds any car with no livery: one body color, no stickers, no lettering, and blank tyre walls. What makes it read as a real car stays: panel gaps, vents, grilles, lamps and lenses, the window trim and the near-black surrounds and bumpers. Give a color as `#rrggbb` or `r,g,b`, or leave it out to use the color of the car's first `fill()`. The wing and other `accent` parts take the body color too. The files end in `_plain`, so a plain build and the full livery can share one output folder.
+
+    python3 build.py cars/vantir.py out/ --plain            # the Vantir in its cream base
+    python3 build.py cars/vantir.py out/ --plain 160,30,28  # a red one
+
+The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
+
+## Seats and drivers
+
+Cars ship with empty seats, a steering wheel, and two nodes, `seat_driver` and `seat_codriver`, at the hip points. People are separate models that the game adds while it runs. [CarVisual](../../godot/addons/car_visual/README.md#drivers) does it in one call, and that page has the rules a custom character must meet.
+
+    python3 crew.py out/        # driver.glb and codriver.glb, in three levels of detail
+
+Both are near black, so they read by their outline: helmet with a peak, shoulders, arms, and pace notes for the co-driver. Glass at 50% opacity, a grey `cabin` color and seats that stop at the shoulders keep that outline visible.
+
+Seats are set from the roof down, so the same figures fit every car. `SPEC["cabin"]["seats"]` can change them: `drive` is `"left"` (default) or `"right"`, `x` the distance from the centre line, `z` the hip point along the car and `drop` the gap under the roof. `build.py` fails if a seated figure comes within 1 cm of the body or glass above or beside it.
 
 ## Lettering
 
@@ -33,24 +56,12 @@ Every word on a livery is set in a font file that the car names. The default fac
 
 `fonts/README.md` lists the faces in the folder, where they came from and which car uses them.
 
-## The crew
-
-Every car gets a driver and a co-driver, near black so they read by their outline: helmet with a peak, shoulders, arms on a steering wheel, pace notes. They are placed from the cabin, so a new car needs no setup. `SPEC["cabin"]["crew"]` can change them:
-
-| Key | Meaning |
-|---|---|
-| `drive` | `"left"` (default) or `"right"` |
-| `seats` | `"both"` (default) or `"driver"` |
-| `x`, `head_z`, `drop`, `recline` | Distance from the centre line, middle of the helmet, gap to the roof, how far the hips sit ahead of the shoulders |
-
-`"crew": False` leaves the seats empty. Three things make the outline visible: glass at 50% opacity, a grey `cabin` color behind the figures, and seats that stop at the shoulders. Keep the `suit` and `helmet` colors darker than `cabin`. `build.py` fails if any part of the crew comes within 1 cm of the body or glass above or beside it.
-
 ## What the GLB holds
 
 Metres, Y up, front toward +Z, ground at 0, origin halfway between the axles.
 
 - `body_lod0` to `body_lod3`, `glass_lod*`, `interior_lod*`. Show one level at a time.
-- `crew_lod0` to `crew_lod2`, a separate mesh and material, so the game can hide or recolor the crew.
+- `seat_driver` and `seat_codriver`, empty nodes at the hip points.
 - `lamps_head_lod*` and `lamps_brake_lod*` with their own materials, so the game can light them. Everything in `lamps_brake` glows under braking, so indicators belong in `body`.
 - `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`. Move the anchor for suspension, turn it about Y to steer, and turn its children about X to spin.
 

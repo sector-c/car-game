@@ -96,7 +96,7 @@ def livery(p):
     p.grille("front", [(-.47, .235), (.47, .235), (.47, .375), (-.47, .375)], 5)
     for s in (1, -1):
         p.lens("rear", [(s*x, y) for x, y in TAIL], "tail", 4)
-        p.poly("rear", [(s*.62, .685), (s*.755, .685), (s*.75, .745), (s*.62, .745)], (238, 144, 40))
+        p.poly("rear", [(s*.62, .685), (s*.755, .685), (s*.75, .745), (s*.62, .745)], (238, 144, 40), detail=True)
         p.badge("front", (s*.60, .32), .058, "HALDEN", WHITE, NAVY, font="sponsor", bold=.06)
         p.badge("rear", (s*.60, .41), .075, "NORDGRIP", INK, GOLD, font="brand")
 

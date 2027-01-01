@@ -1,37 +1,43 @@
-"""The driver and co-driver behind the glass: dark figures that read by their outline, not by detail.
+"""The driver and co-driver: separate models that the game puts in a car's seats while it runs.
 
-They go in their own part, `crew`, so a game can hide or recolor them. Each level is built by hand. Everything is placed from
-the cabin, and SPEC["cabin"]["crew"] can override it:
+    python3 crew.py OUTDIR        # writes driver.glb and codriver.glb
 
-    "crew": {"drive": "right", "seats": "driver", "x": .34, "head_z": -.12, "drop": .05, "recline": .10}
+Every car has a `seat_driver` and a `seat_codriver` node. A figure's origin is its hip point, it faces the same way as the car
+(+Z in the GLB) and it is at most HEIGHT tall from there. The same two models therefore fit every car, and so does any other
+character that is posed sitting to the same rule. The steering wheel belongs to the car and always sits at WHEEL from the
+driver's seat node, so hands modeled there meet it.
 
-drive: side the driver sits on, "left" by default. seats: "both" (default) or "driver". x: distance from the centre line.
-head_z: middle of the helmet. drop: gap between helmet and roof. recline: how far the hips sit ahead of the shoulders.
-"crew": False leaves the seats empty.
+Ours are near black and made to be read by their outline. They come in the same levels of detail as the cars.
 """
 import math
+import os
+import sys
 
 import numpy as np
 
-PART = "crew"
+PART = "body"
+HEIGHT = .80                       # hip point to the top of the helmet
+WHEEL = (.40, .42)                 # steering wheel centre, above and ahead of the driver's hip point
+WHEEL_RADIUS, WHEEL_LEAN = .165, .42
 HELMET = (.125, .135, .155)        # half width, half height, half length
+COLORS = {"suit": (11, 11, 12), "helmet": (20, 21, 23), "black": (12, 12, 13), "trim": (34, 35, 38)}
 # Helmet outline from the chin up: height, width and length as shares of the half sizes, and how far the ring slides forward
 SHELL = [(-1, .62, .66, .10), (-.62, .88, .94, .08), (-.12, 1, 1, .02), (.38, .95, .95, -.02), (.78, .66, .68, -.05), (1, .22, .24, -.06)]
 
 
-def loft(m, sheet, rings, caps=True):
+def loft(m, sheet, rings, caps=True, part=PART):
     """Joins closed rings of equal length. sheet is a name or a function of (row, column)."""
     for i, (a, b) in enumerate(zip(rings, rings[1:])):
         mid = (np.mean(a, axis=0) + np.mean(b, axis=0))/2
         for k in range(len(a)):
             q = [a[k], a[(k+1) % len(a)], b[(k+1) % len(a)], b[k]]
-            m.face(PART, sheet(i, k) if callable(sheet) else sheet, q, np.mean(q, axis=0) - mid, False)
+            m.face(part, sheet(i, k) if callable(sheet) else sheet, q, np.mean(q, axis=0) - mid, False)
     if caps:
         for r, other in ((rings[0], rings[1]), (rings[-1], rings[-2])):
-            m.face(PART, sheet(-1, 0) if callable(sheet) else sheet, r, np.mean(r, axis=0) - np.mean(other, axis=0), False)
+            m.face(part, sheet(-1, 0) if callable(sheet) else sheet, r, np.mean(r, axis=0) - np.mean(other, axis=0), False)
 
 
-def limb(m, sheet, path, n):
+def limb(m, sheet, path, n, part=PART):
     """A bent tube through (point, radius) pairs."""
     pts = [np.array(p, float) for p, _ in path]
     rings = []
@@ -41,7 +47,7 @@ def limb(m, sheet, path, n):
         u /= np.linalg.norm(u)
         v = np.cross(d/np.linalg.norm(d), u)
         rings.append([p + r*(math.cos(2*math.pi*k/n)*u + math.sin(2*math.pi*k/n)*v) for k in range(n)])
-    loft(m, sheet, rings)
+    loft(m, sheet, rings, part=part)
 
 
 def helmet(m, centre, pitch, yaw, lv):
@@ -65,64 +71,110 @@ def helmet(m, centre, pitch, yaw, lv):
         loft(m, "helmet", [a, b])
 
 
-def figure(m, x, head, hips, recline, lv, pitch=0.0, yaw=0.0):
-    """Helmet and torso. Returns the shoulder points, left then right."""
-    top, z = head
-    w, h, _ = HELMET
+def torso(m, lv, top=HEIGHT, lean=.10, pitch=0.0, yaw=0.0):
+    """Helmet and body, hips at the origin and the shoulders lean metres behind them. Returns the shoulders, left then right."""
+    h = HELMET[1]
     cy = top - h
-    helmet(m, (x, cy, z), pitch, yaw, lv)
+    helmet(m, (0, cy, -lean + .02), pitch, yaw, lv)
     n = (10, 6, 4)[lv]
     neck = cy - h*.9
-    # height, half width, half depth, distance back from the head
-    rows = [(neck + .03, .065, .065, .01), (neck - .025, .12, .075, .02), (neck - .065, .205, .095, .03), (neck - .17, .20, .115, .02), (hips, .165, .12, -recline)]
+    # height, half width, half depth, position along the car
+    rows = [(neck + .03, .065, .065, .01), (neck - .025, .12, .075, 0), (neck - .065, .205, .095, -.01), (neck - .17, .20, .115, 0), (0, .165, .12, lean)]
     if lv:
         rows = [rows[0], rows[2], rows[4]]
-    loft(m, "suit", [[np.array((x + a*math.sin(t), y, z - back + b*math.cos(t))) for t in ((k + .5)*2*math.pi/n for k in range(n))] for y, a, b, back in rows])
-    return [np.array((x + s*.185, neck - .095, z - .025)) for s in (-1, 1)]
+    ring = lambda y, a, b, z: [np.array((a*math.sin(t), y, z - lean + b*math.cos(t))) for t in ((k + .5)*2*math.pi/n for k in range(n))]
+    loft(m, "suit", [ring(*r) for r in rows])
+    return [np.array((s*.185, neck - .095, -lean - .005)) for s in (-1, 1)]
 
 
-def build(m, g, belt, floor, roof, cowl, seat, lv):
-    """g: the cabin spec. belt(z) and roof(z): heights. cowl: foot of the windscreen.
+def rim(a, r=WHEEL_RADIUS):
+    """A point on the steering wheel, a radians right of the top. The top leans away from the driver."""
+    up = np.array((0, math.cos(WHEEL_LEAN), math.sin(WHEEL_LEAN)))
+    return np.array((r*math.sin(a), *WHEEL)) + up*(r*math.cos(a))
 
-    Returns the shoulder height, so the seats can stop there and leave the helmets clear from behind."""
-    c = g.get("crew", True)
-    if not c:
-        return
-    c = c if isinstance(c, dict) else {}
-    z, x = c.get("head_z", seat + .10), c.get("x", .33)
-    top = min(roof(z) - c.get("drop", .05), floor + .98)
-    side = 1 if c.get("drive", "left") == "right" else -1
-    lean, hips, arm = c.get("recline", .10), floor + .04, (6, 4)[min(lv, 1)]
-    # Driver: looks ahead, hands at ten to two
-    shoulders = figure(m, side*x, (top, z), hips, lean, lv)
-    if lv < 2:
-        r = .165
-        hub = np.array((side*x, max(shoulders[0][1] - .10, belt(z) - .02), min(z + .42, cowl - .22)))
-        up = np.array((0, math.cos(.42), math.sin(.42)))       # the rim leans away at the top
-        rim = lambda a, r=r: hub + (r*math.sin(a), 0, 0) + up*(r*math.cos(a))
-        for s, at in zip((-1, 1), shoulders):
-            hand = rim(s*1.0) - (0, 0, .012)
-            elbow = (at + hand)/2 + (s*.05, -.085, -.02)
-            limb(m, "suit", [(at, .058), (elbow, .047), (hand, .036)], arm)
-            if lv == 0:
-                limb(m, "helmet", [(hand - (0, .028, .005), .034), (hand + (0, .036, .008), .030)], 6)   # gloves
+
+def steering_wheel(m, hip, part="interior"):
+    """Part of the car, so an empty seat still has its wheel."""
+    hip, k = np.array(hip, float), 12
+    out = np.array((0, -math.sin(WHEEL_LEAN), math.cos(WHEEL_LEAN)))*.014
+    section = lambda a: [hip + p for p in (rim(a, WHEEL_RADIUS + .014), rim(a) + out, rim(a, WHEEL_RADIUS - .014), rim(a) - out)]
+    loft(m, "trim", [section(2*math.pi*i/k) for i in range(k + 1)], caps=False, part=part)
+    for a in (math.pi/2, -math.pi/2, math.pi):
+        limb(m, "trim", [(hip + rim(0, 0), .014), (hip + rim(a, WHEEL_RADIUS - .008) + (0, 0, .002), .012)], 4, part)
+
+
+def driver(m, lv):
+    """Looks ahead, hands at ten to two."""
+    shoulders, n = torso(m, lv), (6, 4)[min(lv, 1)]
+    for s, at in zip((-1, 1), shoulders):
+        if lv > 1:
+            continue
+        hand = rim(s*1.0) - (0, 0, .012)
+        limb(m, "suit", [(at, .058), ((at + hand)/2 + (s*.05, -.085, -.02), .047), (hand, .036)], n)
         if lv == 0:
-            k = 12
-            section = lambda a: [rim(a, r + .014), rim(a) + np.cross((1, 0, 0), up)*.014, rim(a, r - .014), rim(a) - np.cross((1, 0, 0), up)*.014]
-            rings = [section(2*math.pi*i/k) for i in range(k + 1)]
-            loft(m, "trim", rings, caps=False)
-            for a in (math.pi/2, -math.pi/2, math.pi):
-                limb(m, "trim", [(hub, .014), (rim(a, r - .008) + (0, 0, .002), .012)], 4)
-    if c.get("seats", "both") == "driver":
-        return top - 2*HELMET[1]
-    # Co-driver: head down over the pace notes
-    shoulders = figure(m, -side*x, (top - .02, z - .03), hips, lean, lv, pitch=.32, yaw=side*.10)
-    if lv < 2:
-        book = np.array((-side*x, shoulders[0][1] - .07, z + .27))
-        for s, at in zip((-1, 1), shoulders):
-            hand = book + (s*.085, -.01, -.02)
-            limb(m, "suit", [(at, .058), ((at + hand)/2 + (s*.06, -.10, -.01), .047), (hand, .036)], arm)
-        lo, hi = book - (.10, 0, 0), book + (.10, 0, 0)
-        face = [lo + (0, -.05, -.05), hi + (0, -.05, -.05), hi + (0, .07, .07), lo + (0, .07, .07)]
-        loft(m, "trim", [face, [p + (0, -.012, .012) for p in face]])
-    return top - 2*HELMET[1]
+            limb(m, "helmet", [(hand - (0, .028, .005), .034), (hand + (0, .036, .008), .030)], 6)   # gloves
+
+
+def codriver(m, lv):
+    """Head down over the pace notes."""
+    shoulders, n = torso(m, lv, top=HEIGHT - .02, lean=.13, pitch=.32), (6, 4)[min(lv, 1)]
+    if lv > 1:
+        return
+    book = np.array((0, shoulders[0][1] - .07, .17))
+    for s, at in zip((-1, 1), shoulders):
+        hand = book + (s*.085, -.01, -.02)
+        limb(m, "suit", [(at, .058), ((at + hand)/2 + (s*.06, -.10, -.01), .047), (hand, .036)], n)
+    lo, hi = book - (.10, 0, 0), book + (.10, 0, 0)
+    face = [lo + (0, -.05, -.05), hi + (0, -.05, -.05), hi + (0, .07, .07), lo + (0, .07, .07)]
+    loft(m, "trim", [face, [p + (0, -.012, .012) for p in face]])
+
+
+FIGURES = {"driver": driver, "codriver": codriver}
+
+
+def figure(name, lv):
+    from carkit import Mesh
+    m = Mesh()
+    FIGURES[name](m, lv)
+    return m
+
+
+class Swatches:
+    """Stands in for a car's atlas: one flat color per name in a strip of 16 pixel squares."""
+    names = list(COLORS)
+
+    def uv(self, sheet, p, r):
+        return ((self.names.index(sheet) + .5)/len(self.names), .5)
+
+
+def main(out):
+    import bpy
+    from PIL import Image
+    import build
+    os.makedirs(out, exist_ok=True)
+    for name in FIGURES:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        png = os.path.join(os.path.abspath(out), name + "_colors.png")
+        im = Image.new("RGB", (16*len(COLORS), 16))
+        for i, c in enumerate(COLORS.values()):
+            im.paste(c, (16*i, 0, 16*i + 16, 16))
+        im.save(png)
+        img = bpy.data.images.load(png)
+        img.pack()
+        os.remove(png)
+        root = bpy.data.objects.new(name, None)
+        bpy.context.scene.collection.objects.link(root)
+        mats = {"paint": build.material(name, img, rough=.5)}
+        for lv in range(3):
+            mesh = figure(name, lv)
+            build.make(f"{name}_lod{lv}", mesh, Swatches(), {"wheel_radius": 0}, mats).parent = root
+            print(f"{name} level {lv}: {len(mesh.faces)} polygons")
+        path = os.path.join(os.path.abspath(out), name + ".glb")
+        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True)
+        print("wrote", path)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])
