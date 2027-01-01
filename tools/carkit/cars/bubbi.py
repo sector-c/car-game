@@ -1,8 +1,9 @@
-"""Sokombi Bubbi: an original round little two-door drawn with three arcs: a domed cabin over two big separate fenders, with one upright round lamp on each."""
+"""Okombi Bubbli: an original round little two-door drawn with three arcs: a domed cabin over two big separate fenders, with one upright round lamp on each."""
 import math
 
 SPEC = {
-    "name": "Bubbi",
+    "name": "Bubbli",
+    "maker": "Okombi", "model_key": "bubbi", "asset_stem": "bubbi", "display_name": "Okombi Bubbli",
     "length": (-1.96, 2.00), "width": 1.81, "height": 1.51,
     "axles": (1.255, -1.255), "track": 1.55, "wheel_radius": .315, "wheel_width": .24, "rim_radius": .215,
     "arch_radius": .375, "flare": .0,
@@ -112,17 +113,17 @@ def stickers(p):
         p.disc(s, (.14, .625), .225, CREAM, INK, .014)
         p.text(s, (.14, .625), .21, "40", PLUM, font="number")
         p.poly(s, [(-.10, .335), (.38, .335), (.38, .405), (-.10, .405)], PLUM); p.text(s, (.14, .37), .040, "RALLYTIME", SUN, font="sponsor", width=.42)
-    p.text("side", (.12, .255), .050, "SOKOMBI", CREAM, font="maker", width=.60)
-    p.text("side", (-.36, .765), .085, "Bubbi", CREAM, font="script")
+    p.text("side", (.12, .255), .050, "OKOMBI", CREAM, font="maker", width=.60)
+    p.text("side", (-.36, .765), .085, "Bubbli", CREAM, font="script")
     p.badge("side", (.55, .84), .052, "ORRIN", CREAM, INK); p.badge("side", (.60, .36), .046, "VELMA", INK, MINT)
     p.badge("side", (.60, .43), .050, "TAVO", INK, SUN); p.badge("side", (-.34, .40), .050, "HALDEN", CREAM, PLUM, font="sponsor")
     p.badge("side", (1.74, .35), .050, "MIRREN", INK, SUN); p.badge("side", (-1.80, .425), .058, "NORDGRIP", INK, SUN, font="brand")
     p.badge("side", (1.75, .53), .056, "Brisa", CREAM, PLUM, font="script", fill=.85); p.badge("side", (-.56, .33), .040, "OSTERO", PLUM, CREAM, font="sponsor")
     p.text("side", (.14, .905), .036, "L. AMSEL   T. OKORO", CREAM)
-    p.poly("top", [(.14, -.7), (.36, -.7), (.36, .7), (.14, .7)], INK); p.text("top", (.275, 0), .066, "SOKOMBI", CREAM, angle=90, font="maker", width=.80)
+    p.poly("top", [(.14, -.7), (.36, -.7), (.36, .7), (.14, .7)], INK); p.text("top", (.275, 0), .066, "OKOMBI", CREAM, angle=90, font="maker", width=.80)
     p.disc("top", (-.78, 0), .22, CREAM, INK, .014); p.text("top", (-.78, 0), .20, "40", PLUM, angle=-90, font="number")
-    p.text("front", (0, .60), .060, "SOKOMBI", CREAM, font="maker", width=.46); p.badge("front", (0, .300), .070, "SK 040", INK, SUN, border=INK)
-    p.text("rear", (0, .735), .060, "SOKOMBI", CREAM, font="maker", width=.62); p.badge("rear", (0, .425), .080, "SK 040", INK, SUN, border=INK)
-    p.text("rear", (0, .625), .080, "Bubbi", MINT, font="script")
+    p.text("front", (0, .60), .060, "OKOMBI", CREAM, font="maker", width=.46); p.badge("front", (0, .300), .070, "SK 040", INK, SUN, border=INK)
+    p.text("rear", (0, .735), .060, "OKOMBI", CREAM, font="maker", width=.62); p.badge("rear", (0, .425), .080, "SK 040", INK, SUN, border=INK)
+    p.text("rear", (0, .625), .080, "Bubbli", MINT, font="script")
     p.badge("rear", (.46, .33), .060, "ORRIN", CREAM, INK); p.badge("rear", (-.46, .33), .060, "NORDGRIP", INK, SUN, font="brand")
     p.wheel(spokes=6, color=(236, 234, 226), font="brand")

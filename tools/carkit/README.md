@@ -119,3 +119,7 @@ The JSON next to it repeats the anchors in the modeling axes, where X points to 
 For Godot with C#, use [CarVisual](../../godot/addons/car_visual/README.md). It turns the car to face -Z and drives all of the above.
 
 Nothing in this folder contains game data. The paint tables are generated from our own numbers.
+
+## Model identifiers and display names
+
+The owner-approved manufacturer/model catalog is [vehicle-identities.json](vehicle-identities.json). Car source names, internal keys, asset stems and wheel/model links remain stable for compatibility; the visible model name, full display name, exported root and livery lettering use the new identity. The previous name is listed for migration. Run `python tools/carkit/verify-identities.py` from the repository root to check all model identities and any installed handling rosters.

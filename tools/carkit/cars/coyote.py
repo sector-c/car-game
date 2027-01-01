@@ -2,6 +2,7 @@
 
 SPEC = {
     "name": "Coyote",
+    "maker": "Confidential", "model_key": "coyote", "asset_stem": "coyote", "display_name": "Confidential Coyote",
     "length": (-2.27, 2.19), "width": 1.80, "height": 1.25,
     "axles": (1.245, -1.245), "track": 1.52, "wheel_radius": .32, "wheel_width": .25, "rim_radius": .215,
     "arch_radius": .385, "flare": .030, "flare_width": .17, "arch_lip": {"width": .05, "out": .022},

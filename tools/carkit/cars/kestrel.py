@@ -1,7 +1,8 @@
-"""Kestrel RS: an original three-door rally hatch. Any likeness to a real car is generic to the class."""
+"""Oso Motor Co. Jammer XT: an original three-door rally hatch. Any likeness to a real car is generic to the class."""
 
 SPEC = {
-    "name": "Kestrel RS",
+    "name": "Jammer XT",
+    "maker": "Oso Motor Co.", "model_key": "kestrel", "asset_stem": "kestrel_rs", "display_name": "Oso Motor Co. Jammer XT",
     "length": (-1.96, 2.04), "width": 1.77, "height": 1.42,
     "axles": (1.27, -1.27), "track": 1.50, "wheel_radius": .31, "wheel_width": .25, "rim_radius": .225,
     "arch_radius": .375, "flare": .012, "flare_width": .16, "arch_lip": {"width": .085, "out": .026},
@@ -111,18 +112,18 @@ def stickers(p):
         p.poly(s, [(.02, .40), (.44, .40), (.44, .46), (.02, .46)], GOLD); p.text(s, (.23, .43), .04, "HALDEN OILS", INK, width=.38)
         p.text(s, (.23, .60), .22, "27", INK, font="number")
     p.disc("side", (-.58, .63), .20, WHITE); p.disc("side", (-.58, .63), .183, RED); p.disc("side", (-.58, .63), .14, WHITE)
-    p.text("side", (-.58, .63), .13, "K", NAVY, font="brand")
-    p.text("side", (-.50, .315), .07, "KESTREL", WHITE, font="brand")
-    p.text("side", (-1.60, .80), .085, "RS", GOLD, font="brand")
+    p.text("side", (-.58, .63), .13, "J", NAVY, font="brand")
+    p.text("side", (-.50, .315), .07, "JAMMER XT", WHITE, font="brand", width=.72)
+    p.text("side", (-1.60, .80), .085, "XT", GOLD, font="brand")
     p.badge("side", (1.02, .775), .062, "NORTHPASS", WHITE, NAVY, font="sponsor", bold=.06); p.badge("side", (1.72, .69), .055, "HALDEN", WHITE, RED, font="sponsor", bold=.06)
     p.badge("side", (1.80, .32), .085, "NORDGRIP", INK, GOLD, font="brand"); p.badge("side", (-1.80, .38), .085, "NORDGRIP", INK, GOLD, font="brand")
     p.text("side", (.585, .60), .05, "ORRIN", NAVY); p.text("side", (.575, .53), .045, "TAVO", RED); p.text("side", (.56, .465), .045, "VELMA", NAVY)
     p.badge("side", (.48, .215), .055, "ORRIN BRAKES", WHITE, INK)
     p.text("side", (-.62, 1.10), .05, "L. MARSH", WHITE); p.text("side", (-.62, 1.03), .05, "A. OKORO", WHITE)
-    p.poly("top", [(.17, -.7), (.34, -.7), (.34, .7), (.17, .7)], NAVY); p.text("top", (.262, 0), .085, "KESTREL", WHITE, angle=90, font="brand")
+    p.poly("top", [(.17, -.7), (.34, -.7), (.34, .7), (.17, .7)], NAVY); p.text("top", (.262, 0), .070, "OSO MOTOR CO.", WHITE, angle=90, font="brand", width=1.18)
     p.text("top", (1.62, 0), .07, "HALDEN", RED, angle=90, font="sponsor", bold=.06, width=1.1)
     p.text("top", (-1.02, 0), .26, "27", WHITE, angle=-90, font="number")
-    p.disc("front", (0, .60), .052, RED, WHITE); p.text("front", (0, .60), .05, "K", WHITE, font="brand")
-    p.text("rear", (0, .82), .085, "KESTREL", WHITE, font="brand"); p.badge("rear", (.24, .72), .05, "HALDEN", WHITE, RED, font="sponsor", bold=.06)
+    p.disc("front", (0, .60), .052, RED, WHITE); p.text("front", (0, .60), .05, "O", WHITE, font="brand")
+    p.text("rear", (0, .82), .085, "JAMMER XT", WHITE, font="brand", width=.67); p.badge("rear", (.24, .72), .05, "HALDEN", WHITE, RED, font="sponsor", bold=.06)
     p.badge("rear", (0, .41), .10, "RT 027", INK, GOLD, border=INK, font="number")
     p.wheel(spokes=12, color=(236, 236, 232), font="brand")

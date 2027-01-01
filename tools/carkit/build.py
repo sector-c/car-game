@@ -419,7 +419,7 @@ def main():
     mod.loader.exec_module(car)
     spec = car.SPEC
     os.makedirs(a.out, exist_ok=True)
-    path = os.path.join(os.path.abspath(a.out), spec["name"].lower().replace(" ", "_") + ("_plain" if a.plain else ""))
+    path = os.path.join(os.path.abspath(a.out), spec.get("asset_stem", spec["name"].lower().replace(" ", "_")) + ("_plain" if a.plain else ""))
 
     paint = a.paint or spec.get("paint", "standard")
     try:
@@ -481,7 +481,7 @@ def main():
             "glass": material("glass", color=(.02, .03, .035), rough=.04, alpha=.5),
             "wheel": material("wheel", img, rough=.6),
             "lamps_head": material("lamps_head", img, rough=.1, emit=.6), "lamps_brake": material("lamps_brake", img, rough=.2, emit=.25)}
-    root = bpy.data.objects.new(spec["name"], None)
+    root = bpy.data.objects.new(spec.get("display_name", spec["name"]), None)
     bpy.context.scene.collection.objects.link(root)
     obs, hubs = [], {}
     for name, m in sorted(meshes.items()):

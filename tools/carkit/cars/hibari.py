@@ -1,8 +1,9 @@
-"""Motogi Hibari: an original early 70s Japanese hardtop coupe. A short rounded nose with four lamps in one dark oval, a waist that kicks up over the rear wheel, and bolt-on arches."""
+"""Motogi Shellac: an original early 70s Japanese hardtop coupe. A short rounded nose with four lamps in one dark oval, a waist that kicks up over the rear wheel, and bolt-on arches."""
 import math
 
 SPEC = {
-    "name": "Hibari",
+    "name": "Shellac",
+    "maker": "Motogi", "model_key": "hibari", "asset_stem": "hibari", "display_name": "Motogi Shellac",
     "length": (-2.08, 1.96), "width": 1.72, "height": 1.31,
     "axles": (1.215, -1.215), "track": 1.47, "wheel_radius": .30, "wheel_width": .24, "rim_radius": .19,
     "arch_radius": .365, "flare": .040, "flare_width": .13, "arch_lip": {"width": .065, "out": .028},
@@ -120,7 +121,7 @@ def stickers(p):
         p.text(s, (.0, .60), .19, "72", INK, font="number")
         p.poly(s, [(-.24, .325), (.24, .325), (.24, .395), (-.24, .395)], CREAM); p.text(s, (.0, .36), .040, "RALLYTIME", RED, font="sponsor", width=.42)
     p.text("side", (-.03, .278), .040, "MOTOGI", CREAM, font="maker", width=.5)
-    p.text("side", (-1.87, .70), .095, "Hibari", CREAM, font="script")
+    p.text("side", (-1.87, .70), .095, "Shellac", CREAM, font="script")
     p.badge("side", (.37, .745), .050, "ORRIN", CREAM, INK); p.badge("side", (-.40, .715), .050, "VELMA", CREAM, NIGHT)
     p.badge("side", (.37, .665), .050, "NORDGRIP", INK, CREAM, font="brand")
     p.badge("side", (1.74, .405), .050, "TAVO", INK, CREAM); p.badge("side", (-1.89, .42), .058, "NORDGRIP", INK, CREAM, font="brand")
@@ -129,7 +130,7 @@ def stickers(p):
     p.badge("side", (.70, .715), .052, "Caldo", CREAM, RED, font="script", fill=.85); p.text("side", (-.05, .845), .034, "H. SORA   E. LINDQVIST", INK)
     p.poly("top", [(-.10, -.7), (.09, -.7), (.09, .7), (-.10, .7)], INK); p.text("top", (.005, 0), .070, "MOTOGI", CREAM, angle=90, font="maker")
     p.disc("top", (-.68, 0), .20, CREAM, INK, .014); p.text("top", (-.68, 0), .19, "72", INK, angle=-90, font="number")
-    p.text("top", (1.32, 0), .13, "Hibari", YOLK, angle=90, font="script")
+    p.text("top", (1.32, 0), .13, "Shellac", YOLK, angle=90, font="script")
     p.badge("front", (0, .60), .062, "MOTOGI", CREAM, RED, font="maker"); p.badge("front", (0, .415), .075, "MT 072", INK, YOLK, border=INK)
     p.text("rear", (0, .69), .050, "MOTOGI", CREAM, font="maker", width=.40); p.badge("rear", (0, .43), .080, "MT 072", INK, YOLK, border=INK)
     p.badge("rear", (.46, .40), .060, "ORRIN", CREAM, INK); p.badge("rear", (-.46, .40), .060, "NORDGRIP", INK, CREAM, font="brand")
