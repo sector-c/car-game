@@ -16,6 +16,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
+| `stores.py` | The 48 stores of a city: names, fronts, and the signs they hang out. Lettered with the faces in [signkit](../signkit/README.md) |
 | `photos/`, `photos.py` | Free photo textures (CC0, public domain) from ambientCG and Poly Haven, and the script that fetches and prepares them. [SOURCES.md](photos/SOURCES.md) lists every one |
 | `textures.py`, `citytex.py` | Brings the photos to the level's colours, and paints what has no photo: wear, road paint, signs, glow at night |
 | `shadow.py` | Sharp shadows of buildings, poles and wires, baked onto the road of a city by day |
@@ -59,9 +60,9 @@ Set `place="city"`. The ground is flat at height 0, and the road's `heights` dec
 | Key | Meaning |
 |---|---|
 | `buildings` | `dict(height=22, spread=.42, towers=.06, density=.86, signs=.30, shops=True, styles=[...], walls={style: colour})`. `height` is the usual height in metres, `towers` the share of very tall ones. `density` can be a list along the road |
-| `route_signs` | `(distance, "straight on", "turn off")`: direction signs over the road |
+| `route_signs` | `(distance, "straight on", "turn off")`: direction signs over the road. `"港\|Harbour"` sets the Japanese name over the Latin one |
 | `crossings` | Distances of zebra crossings with signals. Put them on streets |
-| `signs_names` | Sixteen invented names for the billboards |
+| `signs_names` | Up to sixteen names for the billboards, in any script. A name from `BILLBOARDS` in `citytex.py` keeps its design. Leave it out for all sixteen |
 | `lamps` | 30 by day and night unless set |
 
 Facade styles: `glass`, `ribbon`, `office`, `fins`, `piers`, `slab`, `flats`, `punched`, `stone`, `brick`. `walls` sets the colour of their solid parts. The palette needs no grass, rock, bush or tuft colours, but `road` needs a colour for `Tunnel` if there is one. Keep 50 m or more between stretches of road, so that buildings fit.
@@ -78,3 +79,7 @@ Optional: `seed`, `heading`, `easing` (metres to ease into a corner), `camber`, 
 - `sky.jpg` and `map.png`.
 
 [Level.cs](../../godot/addons/level_kit/README.md) loads the folder. Nothing in this folder contains game data.
+
+## Stores
+
+`STORES` in `stores.py` lists every store: its name in both scripts with a face for each, trade, colours, hours, `shape` (`flat`, `box`, `tall`, `awning`), `layout` of the board and `extra` (`disc`, `stand`, `lantern`, `noren`). They follow one another along each side of the road, so a store comes back only after the other 47. Keep the list at 48, or change `ACROSS` and `DOWN` with it. All names are invented, and phone numbers start with 00, which no real Japanese number does.
