@@ -120,7 +120,7 @@ public partial class Demo : Node3D
     };
 
     /// <summary>A placeholder body with four wheels.</summary>
-    private static void Dress(SlideCar car, string color)
+    public static void Dress(SlideCar car, string color)
     {
         var body = car.GetNode<Node3D>("Body");
         MeshInstance3D hull = Mesh(new Vector3(1.7f, 0.5f, 4), color);
