@@ -1,0 +1,12 @@
+{
+  "name": "drvsf-handling-lab",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "three": "0.186.0"
+  },
+  "scripts": {
+    "setup": "node copy-lib.mjs",
+    "test": "node check.mjs"
+  }
+}
