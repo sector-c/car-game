@@ -34,6 +34,7 @@ TILE = {"shoulder": 3.0, "gutter": 1.2, "grass": 4.0, "rock": 7.0, "wall": 4.5} 
 
 class Level:
     sides, tile = SIDES, TILE
+    along = 8.0                                        # metres of road in one picture
 
     def __init__(self, spec):
         self.spec, self.seed = spec, spec.get("seed", 1)
@@ -507,7 +508,7 @@ class Level:
                 if name == self.name:
                     break
                 P[..., 1] -= .09*np.clip(-outside(P.reshape(-1, 3)[:, [0, 2]], other)/.3, 0, 1).reshape(P.shape[:2])
-        uv = np.stack([np.broadcast_to((u + 1)/2, P.shape[:2]), np.repeat(r.s[i][:, None]/8, len(u), 1)], -1)
+        uv = np.stack([np.broadcast_to((u + 1)/2, P.shape[:2]), np.repeat(r.s[i][:, None]/self.along, len(u), 1)], -1)
         return P, uv
 
     def terrain_tiles(self, size=32):

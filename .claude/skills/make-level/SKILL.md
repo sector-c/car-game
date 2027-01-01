@@ -47,6 +47,19 @@ Follow these unless the user asks for another style. Details are in `docs/hakone
 - At night, windows and signs give off their own light. Lamp pools are painted onto the road.
 - Tunnels are orange by day and night, and so is the car inside them.
 
+**High mountains and event roads**
+
+Measured from a modern console circuit. This is the level of finish to aim for outdoors.
+
+- **Spend on what is beside the road.** Triangles there went 38% to buildings and props, 24% to trees, 18% to tapes, nets and barriers, 8% to road and verge, and 4% to ground. Ground is a few large triangles with a good picture.
+- **Match the sharpness of a picture to how close you get.** Pixels per metre: props and signs 200, tarmac 120, dirt road 80, verge 45, meadow 30, rock 6 to 15, far slopes under 1.
+- **Make repeats long.** A meadow picture should cover 40 m or more, and a dirt road 30 m or more in one picture, with its ragged grass edge painted in.
+- **Keep the ground dull and even.** Meadow near (69, 79, 48), dirt (107, 106, 89), tarmac (62, 64, 63), spruce (54, 57, 39). Strong contrast belongs to rock, snow and signs.
+- **Keep grass small.** Tufts .2 to 1 m wide and up to .45 m tall, many and close to the road.
+- **Pick one main tree.** Nearly all spruce looks more like a real place than an even mix. Real models near the road, flat photos behind.
+- **Dress it as an event.** Printed tape on thin stakes 6 to 7 m from the middle, orange netting and arrow boards outside corners, a few boulders, then open meadow.
+- **Make far mountains dark and clear.** Dark rock, crisp snow only on gentle ground and in gullies, green lower slopes, hardly any haze.
+
 ## Workflow
 
 1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. A 7 km level takes one to two minutes to build and is about 50 MB.
@@ -55,7 +68,7 @@ Follow these unless the user asks for another style. Details are in `docs/hakone
 4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
 5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
 6. **Build and drive it.** Run the computer driver, then take pictures and look at every one.
-7. **Fix the two weakest views** and repeat. Expect two to four rounds.
+7. **Fix the two weakest views** and repeat. Expect two to four rounds. Take the same views before and after each round, and put them side by side.
 8. **Deliver** the map, three or four pictures and the level file. Zip the built folder if the user has no Python.
 
 ## Country sides
@@ -85,7 +98,8 @@ Country and alpine levels can have extra roads in `branches`, and a circuit can 
 Set `place="alpine"`. Everything of a country level works, with three more sides: `alp` (meadow behind a wooden fence), `drop` (low stone wall over a steep fall) and `street` (kerb and pavement through a village).
 
 - `rim`, `peaks`, `treeline` and `snowline` are needed. They shape the country around the road and the far mountains.
-- Keep `fog` near .00013 and the game camera's `Far` near 7000, or the peaks vanish.
+- Set `event=True` for tape, netting and small grass, and `boulders` to about 7 per 100 m.
+- Keep `fog` between .00007 and .00013 and the game camera's `Far` near 7000, or the peaks vanish.
 - Keep rock and grass colours darker than feels right. Bright rock burns out to white.
 - Two stretches that lie close together at very different heights get a cliff between them. Move them apart if you don't want one.
 - Villages, a church, a gallery and cable cars give people something to remember. The README lists their keys.
@@ -178,6 +192,9 @@ Put them beside a picture of the style you are after. Differences are easier to 
 - City: a street that is all in shade. Turn `sun` so that it shines along the street.
 - The same roadside on both sides for long stretches.
 - City: shops that look alike. Check that names, scripts, shapes and colours change from door to door.
+- Country: grass or dirt that looks like a carpet. Use a picture that covers more ground, and duller colours.
+- Country: tufts as tall as the car's doors. Make them smaller and plant more.
+- Mountains that look like pale noise. Darken the rock, and keep snow off steep faces.
 - At night, a road you can't read beyond the headlights. Add lamps at the next corner or raise `moon`.
 - A view with nothing in it. Place a landmark with `props`: a GLB of a hut, bridge, tower or parked car.
 
