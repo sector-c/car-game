@@ -109,11 +109,11 @@ function frame(now){requestAnimationFrame(frame);const delta=Math.min(.10,Math.m
  const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected),cameraPad=Boolean(pad?.buttons?.[8]?.pressed);
  if(cameraPad&&!cameraPadPrevious)cycleCamera();cameraPadPrevious=cameraPad;
  const axis=pad?.axes?.[2]??0,lookBack=inputs.has('q')||Boolean(pad?.buttons?.[11]?.pressed);
- const dsf=car.dsf,pose=chaseRig.step({position:target,heading:radians(car.model.heading),slide:radians(car.model.visibleSlide),speed:car.speed,reverse:!!dsf?.reverse,bodyRoll:car.roll,boostActive:!!dsf?.boost.active,boostPressure:dsf?.boost.pressure??0,size:cameraSize(profile,profiles[profile].Wheelbase),mode:cameraMode,orbit:Math.abs(axis)>.13?axis:0,lookBack,reduceShake,snap:cameraSnap},paused?0:delta,cameraEnvironment);
+ const dsf=car.dsf,pose=chaseRig.step({position:target,aspect:cam.aspect,heading:radians(car.model.heading),slide:radians(car.model.visibleSlide),speed:car.speed,reverse:!!dsf?.reverse,bodyRoll:car.roll,boostActive:!!dsf?.boost.active,boostPressure:dsf?.boost.pressure??0,size:cameraSize(profile,profiles[profile].Wheelbase),mode:cameraMode,orbit:Math.abs(axis)>.13?axis:0,lookBack,reduceShake,snap:cameraSnap},paused?0:delta,cameraEnvironment);
  cameraSnap=false;model.group.visible=pose.bodyVisible;
  cam.position.set(pose.eye.x,pose.eye.y,pose.eye.z);look.set(pose.focus.x,pose.focus.y,pose.focus.z);
  cam.fov=pose.fov;cam.updateProjectionMatrix();cameraDirection.subVectors(look,cam.position).normalize();cam.up.set(0,1,0).applyAxisAngle(cameraDirection,pose.roll);cam.lookAt(look);
- if(now-hudTime>40)$('#cameraTelemetry').textContent=pose.fov.toFixed(1)+'° FOV · '+pose.pullback.toFixed(2)+' m boost';
+ if(now-hudTime>40)$('#cameraTelemetry').textContent=(pose.horizontalFov!=null?pose.horizontalFov.toFixed(1)+'° H-FOV':pose.fov.toFixed(1)+'° V-FOV')+' · '+pose.pullback.toFixed(2)+' m boost';
  sun.position.set(target.x-21,target.y+37,target.z+16);sun.target.position.copy(target);sun.target.updateMatrixWorld();renderer.render(scene,cam);if(now-hudTime>40){hud();hudTime=now}if(now>noticeUntil)$('#notice').style.opacity=.28
 }
 requestAnimationFrame(frame);

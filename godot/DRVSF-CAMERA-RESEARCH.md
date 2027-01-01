@@ -1,5 +1,7 @@
 # Driver: San Francisco — chase camera and boost camera research
 
+**Updated evidence:** see [PS3 native camera recovery](DRVSF-NATIVE-CAMERA.md) for the authenticated native-code trace, recovered lens function and browser V9 comparison. The earlier native unknowns recorded below describe the state before the second pass.
+
 ## Evidence and limits
 
 Studied the user's PS3 archive `scriptsluascripts.fchunk.sdat` (4,986,640 bytes; SHA-256 e03c8310166ccae3c0d6e3a89f4968835ccb47dfd4a908f421690d1c2a620d3a). All 304 blocks passed authentication; the 4,976,640-byte payload contained 497 successfully parsed Lua bytecode chunks (505 candidates, eight false-positive or unsuccessful parses). Source paths and line locations below originate from compiled debug metadata. The other supplied file, EBOOT.BIN, is a Sony SCE SELF container, not a readily inspectable ELF; the native camera implementation is not recovered.

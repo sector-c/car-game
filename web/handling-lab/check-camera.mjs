@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {DynamicCamera,cameraSize,CAMERA_MODES} from './dist/js/camera.js';
 import {World} from './dist/js/car.js';
 import {cameraWorld} from './dist/js/camera-world.js';
-const input={position:{x:0,y:0,z:0},heading:0,slide:0,speed:0,bodyRoll:0,boostActive:false,boostPressure:0,reverse:false,lookBack:false,orbit:0,size:cameraSize('kestrel',2.54),mode:'chase'};
+const input={position:{x:0,y:0,z:0},heading:0,slide:0,speed:0,bodyRoll:0,boostActive:false,boostPressure:0,reverse:false,lookBack:false,orbit:0,size:cameraSize('kestrel',2.54),mode:'pilot'};
 const tick=(r,p=input,dt=1/60,world={})=>r.step(p,dt,world);
 const step=(r,p,t,n=60,world={})=>{let v;for(let i=0;i<Math.round(n*t);i++)v=tick(r,p,1/n,world);return v};
 const r=new DynamicCamera(),rest=tick(r);
@@ -33,5 +33,5 @@ for(const mode of CAMERA_MODES){const out=tick(new DynamicCamera(),{...input,mod
 const a=step(new DynamicCamera(),{...input,speed:30,boostActive:true},1,60);
 const b=step(new DynamicCamera(),{...input,speed:30,boostActive:true},1,120);
 assert.ok(Math.abs(a.pullback-b.pullback)<.03&&Math.abs(a.fov-b.fov)<.05);
-console.log('Camera chase, turn and wrap, boost peak/sustain/release and gating, reduce shake, hill, wall, reverse look, five views and frame rate checks passed.');
+console.log('Camera chase, turn and wrap, boost peak/sustain/release and gating, reduce shake, hill, wall, reverse look, six views and frame rate checks passed.');
 console.log(JSON.stringify({rest,fast,peak,sustain:sustain.pullback,release:release.pullback,hill:hi.eye.y,blocked:gHit.arm,turn:turnDone.eye}));
