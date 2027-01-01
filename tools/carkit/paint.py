@@ -7,6 +7,11 @@ Lettering uses font files that the car names in SPEC["fonts"], by role: {"number
 Paths are relative to fonts/ next to this file. text(), badge() and wheel() take font= as a role or a path; without one they
 use the role "text". A named file that is missing or won't load stops the build. Lettering with no font at all falls back to
 Pillow's built-in face and is listed by Painter.builtin, which build.py reports as a failed check.
+
+Painter(plain=...) paints the same car with no livery graphics, for traffic and other background cars. Every fill() becomes
+one body color, lettering and badges are skipped, and a shape in a light or bright color is left off. Shapes in near-black
+(vents, bumpers, surrounds), lines, lamps, lenses, grilles and the window trim stay. poly() and disc() take detail=True for
+a colored shape that belongs to the car rather than the livery, such as an indicator.
 """
 import math
 import os
@@ -26,16 +31,20 @@ class FontError(RuntimeError):
 
 
 class Painter:
-    def __init__(self, atlas, base=(235, 235, 232), swatches=None, fonts=None, font_dir=FONTS):
+    def __init__(self, atlas, base=(235, 235, 232), swatches=None, fonts=None, font_dir=FONTS, plain=None):
+        """plain: None paints the full livery. True paints plain, in the color of the car's first fill(). A color paints plain in it."""
         self.fonts, self.font_dir, self._faces, self.builtin = dict(fonts or {}), font_dir, {}, []
+        self.plain, self.base, self.wheel_done = plain, tuple(base), False
         for role in self.fonts:                  # load every named face now, so a bad path fails before any painting
             self.face(role, 100)
         self.a, n = atlas, atlas.size*SUPER
         self.im = Image.new("RGB", (n, n), base)
         self.d = ImageDraw.Draw(self.im)
         for name, c in {**SWATCH, **(swatches or {})}.items():
-            x, y, s = atlas.swatch(name)
-            self.d.rectangle([x*SUPER, y*SUPER, (x+s)*SUPER, (y+s)*SUPER], fill=tuple(c))
+            self._swatch(name, c)
+        if plain is not None and plain is not True:
+            self.plain = True
+            self.body_color(plain)
         self.clip = {}
         d = atlas.density
         for s in ("left", "right", "top", "front", "rear"):
@@ -45,6 +54,22 @@ class Painter:
             self.clip[s] = [int(v*SUPER) for v in (x, y, x + w, y + h)]
 
         self.lamps()
+
+    def _swatch(self, name, c):
+        x, y, s = self.a.swatch(name)
+        self.d.rectangle([x*SUPER, y*SUPER, (x+s)*SUPER, (y+s)*SUPER], fill=tuple(c))
+
+    def body_color(self, color=None):
+        """The one body color of a plain car, fixed by the first call. The accent parts (wings, spoilers) take it too."""
+        if self.plain is True:
+            self.plain = tuple(int(v) for v in (color if color is not None else self.base))
+            for name in ("accent", "accent2"):
+                self._swatch(name, self.plain)
+        return self.plain
+
+    def _livery(self, color, detail=False):
+        """True when a plain car should leave this shape off: a color brighter than near-black, not marked as detail."""
+        return self.plain is not None and not detail and max(color[:3]) > 50
 
     def face(self, font, size, text=""):
         """A Pillow font for a role in SPEC["fonts"] or a path under fonts/. None means the role "text"."""
@@ -99,12 +124,14 @@ class Painter:
         """Black rubber around every window. It sharpens the cabin more than any polygon does."""
         for sheet, pts in openings:
             for s in (("left", "right") if sheet == "right" else (sheet,)):
-                self.poly(s, pts, color)
+                self.poly(s, pts, color, detail=True)
                 self.line(s, pts + pts[:2], color, 2*width)
 
     def badge(self, sheet, centre, height, text, fg, bg, shape="box", border=None, font=None, bold=0.0, fill=.56):
         """Sponsor sticker: lettering on a box, pill or oval. height is the sticker's own height, fill the share of it
         that a capital takes. A script face wants more, since its lower case is small."""
+        if self.plain is not None:
+            return
         if font is None and "text" not in self.fonts:
             self.builtin.append(text)
             font = False
@@ -131,11 +158,11 @@ class Painter:
     def lens(self, sheet, pts, kind="head", cells=3):
         """Shaped lamp glass drawn on a flat sheet, to sit under Mesh.patch."""
         colors = {"head": [(206, 214, 222), (176, 186, 196)], "tail": [(186, 22, 20), (150, 14, 14)], "indicator": [(240, 140, 36), (214, 112, 24)]}[kind]
-        self.poly(sheet, pts, colors[0])
+        self.poly(sheet, pts, colors[0], detail=True)
         a, b, c, d = [np.array(p, float) for p in pts]
         for k in range(cells):
             u, v = k/cells, (k + .5)/cells
-            self.poly(sheet, [a*(1-u)+b*u, a*(1-v)+b*v, d*(1-v)+c*v, d*(1-u)+c*u], colors[1])
+            self.poly(sheet, [a*(1-u)+b*u, a*(1-v)+b*v, d*(1-v)+c*v, d*(1-u)+c*u], colors[1], detail=True)
         self.line(sheet, [a, b, c, d, a], (16, 17, 18), .012)
 
     def sheets(self, sheet):
@@ -150,10 +177,14 @@ class Painter:
         self.im.paste(tile, (x0, y0))
 
     def fill(self, sheet, color):
+        if self.plain is not None:
+            color = self.body_color(color)
         for s in self.sheets(sheet):
             self._on(s, lambda d, t, im: d.rectangle([0, 0, *im.size], fill=color))
 
-    def poly(self, sheet, pts, color):
+    def poly(self, sheet, pts, color, detail=False):
+        if self._livery(color, detail):
+            return
         for s in self.sheets(sheet):
             self._on(s, lambda d, t, im: d.polygon([t(p) for p in pts], fill=color))
 
@@ -162,7 +193,11 @@ class Painter:
         for s in self.sheets(sheet):
             self._on(s, lambda d, t, im: d.line([t(p) for p in pts], fill=color, width=w, joint="curve"))
 
-    def disc(self, sheet, c, r, color, ring=None, ring_width=.012):
+    def disc(self, sheet, c, r, color, ring=None, ring_width=.012, detail=False):
+        if self._livery(color, detail):          # on a plain car a colored disc keeps its shape, as a filler cap would
+            color = self.body_color()
+            if ring is not None and max(ring[:3]) > 50:
+                ring = None
         px = r*self.a.density*SUPER
         for s in self.sheets(sheet):
             def go(d, t, im):
@@ -173,6 +208,8 @@ class Painter:
     def text(self, sheet, centre, height, text, color, angle=0, slant=0.0, outline=None, font=None, bold=0.0, width=None, _counted=False):
         """height is the height of a capital. bold thickens the strokes by that fraction of it.
         width, in metres, shrinks the lettering until it fits: wide faces need it on a narrow panel."""
+        if self.plain is not None:
+            return
         px = height*self.a.density*SUPER
         if width and font is not False:
             w = self._width(font if font is not None or "text" in self.fonts else False, text)*height
@@ -203,7 +240,7 @@ class Painter:
             self._on(s, go)
 
     def grille(self, sheet, pts, bars=5, color=(16, 17, 18), bar=(58, 60, 64)):
-        self.poly(sheet, pts, color)
+        self.poly(sheet, pts, color, detail=True)
         lo, hi = np.min(pts, 0), np.max(pts, 0)
         for k in range(1, bars):
             y = lo[1] + (hi[1] - lo[1])*k/bars
@@ -212,11 +249,15 @@ class Painter:
     def wheel(self, spokes=8, color=(238, 238, 236), gap=(30, 31, 33), rim_ratio=.72, tyre="NORDGRIP", font=None):
         x, y, s = [v*SUPER for v in self.a.rect["wheel"]]
         cx, cy, R = x + s/2, y + s/2, s*.48
+        self.wheel_done = True
+        if self.plain is not None:               # a plain car's tyres carry no brand
+            tyre = ""
         d = self.d
         circle = lambda r, c: d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=c)
         d.rectangle([x, y, x+s, y+s], fill=SWATCH["tyre"])
         if font is None and "text" not in self.fonts:
-            self.builtin.append(tyre)
+            if tyre:
+                self.builtin.append(tyre)
             font, stroke = ImageFont.load_default(int(R*.15)), max(1, int(R*.008))
         else:
             font, stroke = self.face(font, max(8, round(R*.105*100/self.cap(font))), tyre), 0
