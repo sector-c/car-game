@@ -7,7 +7,8 @@ TOYBOX is a checkout of sector-c/toybox-assets. The recipe picks a body, head sh
 - NAME.glb, the whole character with its skeleton and its Idle and Walk clips, for menus and results
 - NAME_driver.glb, the same character sitting with both hands on the wheel, as one still mesh for a car's seat
 
-The seated figure follows crew.py's rules: origin at the hips, facing +Z, at most crew.HEIGHT from there to the top of the hair.
+The seated figure follows crew.py's rules: origin at the hips, facing +Z, at most crew.HEIGHT from there to the top of the hair
+and crew.DEPTH below them.
 Needs numpy and pillow. Blender is not needed.
 """
 import io
@@ -330,6 +331,7 @@ def sit(fig, shrink=1):
         V.append((p[used] - origin)*scale); N.append(q[used]); U.append(uv[used]); F.append(f.reshape(-1, 3) + n)
         n += len(used)
     V = np.concatenate(V)
+    V[:, 1] = np.maximum(V[:, 1], -crew.DEPTH)                  # sits flat, or it would go through the floor of a low car
     wide = np.ptp(V[:, 0])
     if wide > MAX_WIDTH + .005:
         return sit(fig, shrink*MAX_WIDTH/wide)
