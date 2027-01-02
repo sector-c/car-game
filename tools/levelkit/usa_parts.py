@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 
+import ads
 import usa
 from mesh import box, strip
 from route import STEP
@@ -34,9 +35,8 @@ def sheet(bag, mat, c, x, y, cell, col):
 def materials(g, spec, seed, m, names):
     import citytex as ct
     night = spec.get("time") == "night"
-    im = ct.signs(names, usa.BILLBOARDS, usa.phone)
-    im = im.resize((im.width//2, im.height//2))
-    m["screens"] = g.material("sign_screens", im, glow=ct.washed(im, (1, 1, 1), (.34 if night else .42)), rough=.5)
+    im = ct.signs(names, usa.BILLBOARDS, usa.phone, ads.ADS)
+    m["screens"] = g.material("sign_screens", im, glow=ct.washed(im, (1, 1, 1), (.34 if night else .26)), rough=.5)
     im = usa.street_names(spec.get("street_names", usa.STREETS))
     m["streets"] = g.material("sign_streets", im, glow=ct.washed(im, (1, 1, 1), .35) if night else None, rough=.6)
 
@@ -189,7 +189,7 @@ def screens(lv, bag, face, f, n, hw, base, top, k, turn):
     """Bright boards stacked up a front, as in the theatre district of a great city. They shine by day too."""
     x = np.cross(up, -n)
     y, j, cell = base + 1.2, turn, lambda q: (q % 4/4, q//4 % 4/4, q % 4/4 + .25, q//4 % 4/4 + .25)
-    glow = np.ones(3)
+    glow = np.full(3, .58)                                           # they give off light as well, and white would burn out
     while y < min(top - 2, 44):
         w = min(hw*.94, 8.5)*(1 - .18*(j % 3 == 1))
         h = w/2
@@ -204,7 +204,7 @@ def screens(lv, bag, face, f, n, hw, base, top, k, turn):
         u, v, tall = q % 8/8, q//8/2, 6.0
         at = face + f*hw*.88*(-1 if k[2] % 2 else 1) + up*(base + 8) - n*2.1
         for s in (-1, 1):
-            sheet(bag, "blades", at + f*s*.16, n*s*np.sign(np.cross(up, f) @ n)*1.45, up*tall, (u, v, u + .125, v + .5), glow*(.42 if lv.night else .9))
+            sheet(bag, "blades", at + f*s*.16, n*s*np.sign(np.cross(up, f) @ n)*1.45, up*tall, (u, v, u + .125, v + .5), np.full(3, .42 if lv.night else .9))
         block(bag, "post", at, f*.14, up*(tall + .1), n*1.55, IRON)
 
 

@@ -5,6 +5,7 @@ The facades and signs come as two pictures, what you see by day and the light th
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import ads
 import fronts
 import usa
 from photos import FACADES, load, toned
@@ -78,12 +79,15 @@ def facade(style, seed, wall, night):
     return image(a), image(np.array([150, 150, 150])*(.55 if style == "glass" else 1)*np.clip(seen, .15, 1.5)*lamp*pane*fall), relief, slick
 
 
-def signs(names=NAMES, designs=BILLBOARDS, tel=phone):
-    """Rooftop billboards, four across and four down, each twice as wide as high."""
+def signs(names=NAMES, designs=BILLBOARDS, tel=phone, pictures=None):
+    """Rooftop billboards, four across and four down, each twice as wide as high. pictures: ads.ADS, for the ones that have a photo."""
     known = {q[0]: q for q in designs}
     im = Image.new("RGB", (4096, 2048))
     for k, name in enumerate(names[:16]):
         plain = ("gothic_black", "", tel(k), *designs[k][4:])           # a name of the level's own
+        if pictures and name in pictures and name in known:
+            im.paste(ads.draw(pictures[name], known[name]), (k % 4*1024, k//4*512))
+            continue
         _, role, line, small, back, ink = known.get(name) or (name, *plain)
         one = Image.new("RGB", (1024, 512), back)                            # on its own sheet, so that nothing runs over the edge
         d, band = ImageDraw.Draw(one), dim(back, .78)
@@ -106,12 +110,16 @@ def signs(names=NAMES, designs=BILLBOARDS, tel=phone):
     return im
 
 
-def blades(rows=BLADES):
+def blades(rows=BLADES, looks=None):
     """Sixteen upright signs, eight across and two down, written from top to bottom."""
     im = Image.new("RGB", (256*BLADES_ACROSS, 1024*BLADES_DOWN))
     for k, (name, role, foot, back, ink) in enumerate(rows):
         x, y = k % BLADES_ACROSS*256, k//BLADES_ACROSS*1024
         d = ImageDraw.Draw(im)
+        if looks and name in looks:
+            im.paste(ads.blade(looks[name], rows[k]), (x, y))
+            d.rectangle([x, y, x + 255, y + 1023], outline=(34, 34, 36), width=8)
+            continue
         d.rectangle([x, y, x + 255, y + 1023], fill=back)
         d.rectangle([x, y + 860, x + 255, y + 1023], fill=ink)
         upright(im, name, role, (x + 34, y + 30, x + 222, y + 840), ink)

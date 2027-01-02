@@ -4,9 +4,12 @@ Only tables and pictures live here. usa_parts.py builds the things that stand in
 come from the Manual on Uniform Traffic Control Devices; docs/city/regions.md has the sources. Every name is invented, and
 telephone numbers start with 000, which no American number does.
 """
+from dataclasses import replace
+
 import numpy as np
 from PIL import Image, ImageDraw
 
+import ads
 from stores import CREAM, GOLD, GREEN, INK, NAVY, ORANGE, PINK, PLUM, RED, SKY, WHITE, WOOD, Store, write
 
 BRICK, FOREST, TEAL = (132, 44, 34), (24, 60, 48), (20, 120, 130)
@@ -66,18 +69,32 @@ STORES = (
     Store("Two Sparrows", "script", "WINE BAR", "tall", "Small Plates, Wine", "TS", BRICK, CREAM, GOLD, "flat", "centre", "disc", "4 PM-1 AM"),
     Store("PET PARADE", "candy", "PET SUPPLY", "round", "Food, Toys, Grooming", "PP", (130, 214, 206), (30, 60, 90), ORANGE, "awning", "centre", "stand", "9 AM-8 PM"),
 )
+# The pictogram on each one's round sign and emblem, from signkit/icons
+ICONS = {
+    "Luca & Figlio": "pizza", "CORNER DELI": "bread", "Umbra Coffee": "coffee", "HALFMOON RECORDS": "vinyl-record", "KELLERMAN HARDWARE": "hammer",
+    "BLUE HERON": "martini", "PRESSED": "coat-hanger", "Marisol Flowers": "flower-tulip", "ORBIT LANES": "bowling-ball", "PAWN & LOAN": "coins",
+    "Sugar Tram": "cookie", "MIRADOR": "eyeglasses", "FADE KINGS": "scissors", "PAPER MOON": "book-open", "TWENTY-FOUR": "pill",
+    "NORDGRIP": "sneaker", "Pine & Salt": "knife", "VOLTRA": "television-simple", "GOLDEN WOK": "bowl-steam", "LANTERN FILMS": "camera",
+    "STOOP BAGELS": "bread", "JUNCTION": "pants", "Lumika Nails": "hand", "TANNER'S": "boot", "KESTREL TIRES": "tire",
+    "Ana's Bakery": "cake", "HARBOR GIN": "beer-stein", "GREENMARKET": "carrot", "OCTAVE MUSIC": "piano-keys", "LAUNDROMAT": "washing-machine",
+    "GARAM HOUSE": "pepper", "PEDAL WORKS": "bicycle", "FIRST HARROW": "bank", "SMOKE SHOP": "newspaper", "TAROT & PALMS": "moon-stars",
+    "TAQUERIA SOLANO": "fire", "UPTOWN LIQUORS": "wine", "MOSAIC": "palette", "Silver Spoon": "fork-knife", "RALLYTIME HOBBY": "train",
+    "DENTAL": "tooth", "SUSHI HATO": "fish", "GOLD'N CLUCK": "bird", "FABRIC ROW": "yarn", "LOCKWOOD REALTY": "key",
+    "THE ANVIL": "barbell", "Two Sparrows": "wine", "PET PARADE": "paw-print",
+}
+STORES = tuple(replace(s, icon=ICONS[s.name]) for s in STORES)
 # What is stuck on shop windows and written on the boards outside
 WORDS = dict(
     posters=(("SALE", GOLD, RED), ("OPEN", GREEN, WHITE), ("50% OFF", RED, WHITE), ("HIRING", WHITE, NAVY), ("NEW", SKY, WHITE), ("ATM", NAVY, GOLD), ("TO GO", RED, GOLD), ("LOTTO", GOLD, INK)),
-    stand=("OPEN", "TODAY'S SPECIAL"), price=lambda k: f"${k*7 % 12 + 4}.99", hours="HOURS", phone=phone, lantern=False,
+    stand=("OPEN", "TODAY'S SPECIAL"), price=lambda k: f"${k*7 % 12 + 4}.99", hours="HOURS", phone=phone, lantern=False, pictures=ads.posters,
 )
 # Billboards: the large words, their face, the second line, the small print, background, ink
 BILLBOARDS = (
     ("KESTREL TIRES", "race", "BUILT FOR THE RAIN", "At your garage now", GOLD, INK), ("HOSHIZORA", "deco", "THE EVENING LAGER", "Please drink responsibly", NAVY, GOLD),
     ("Umbra Coffee", "script", "Take the long way home", "14 stores in the city", (38, 62, 50), CREAM), ("ORBITO", "seventies", "THE GAME IS ON", "Play it this winter", PLUM, WHITE),
-    ("HALFMOON HOTEL", "deco", "ROOMS WITH A SKYLINE", "Alder Ave at Quill St", (24, 30, 58), (236, 214, 160)), ("TANUMA", "race", "HEAR EVERYTHING", "Headphones and speakers", WHITE, RED),
+    ("HALFMOON HOTEL", "deco", "A ROOM ON THE WATER", "Alder Ave at Quill St", (24, 30, 58), (236, 214, 160)), ("TANUMA", "race", "HEAR EVERYTHING", "Headphones and speakers", WHITE, RED),
     ("VOLTRA", "race", "TOMORROW, PLUGGED IN", "Electronics since 1958", RED, WHITE), ("BLUE HERON", "deco", "LIVE JAZZ NIGHTLY", "Doors at seven", (16, 24, 58), (120, 190, 250)),
-    ("Sugar Tram", "candy", "ONE MORE STOP", "Donuts all day", PINK, WHITE), ("MIRADOR", "deco", "SEE THE CITY", "Eyewear", CREAM, NAVY),
+    ("Sugar Tram", "candy", "ONE MORE STOP", "Cake all day", PINK, WHITE), ("MIRADOR", "deco", "SEE THE CITY", "Eyewear", CREAM, NAVY),
     ("RED LETTER DAY", "slab", "A NEW MUSICAL", "Now playing, eight shows a week", (150, 20, 26), CREAM), ("SKYLARK AIR", "race", "LEAVE TONIGHT", "Nonstop to the coast", SKY, WHITE),
     ("NORDGRIP", "race", "RUN THE WINTER", "New season in store", INK, GOLD), ("GOLD'N CLUCK", "slab", "CRUNCH TIME", "Two blocks ahead", (226, 110, 20), WHITE),
     ("THE LATE TRAIN", "tall", "A FILM BY NO ONE YOU KNOW", "Friday in theaters", INK, ORANGE), ("LANTERN FILMS", "tall", "COMING SOON", "A season of thrillers", (120, 24, 30), CREAM),

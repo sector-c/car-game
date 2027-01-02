@@ -570,7 +570,7 @@ def city_materials(g, spec, seed, m):
     day, glow = stores.hung(night, land.stores, land.shop_words)
     m["hung"] = g.material("sign_hung", day, glow=glow, rough=.6)
     names = spec.get("signs_names", tuple(q[0] for q in land.billboards))
-    for name, im in (("boards", ct.signs(names, land.billboards, land.shop_words["phone"])), ("blades", ct.blades(land.blades)),
+    for name, im in (("boards", ct.signs(names, land.billboards, land.shop_words["phone"], land.ads)), ("blades", ct.blades(land.blades, land.blade_looks)),
                      ("routes", land.draw_routes([(q[1], q[2], expressway(spec, q[0])) for q in spec.get("route_signs", [])]))):
         m[name] = g.material("sign_" + name, im, glow=ct.washed(im, (1, 1, 1), .8 if name != "routes" else .45) if night else None, rough=.6)
     for name, im in (("kerb", tx.concrete(seed + 33, dict(concrete=(150, 150, 146)))), ("pave", ct.paving(seed + 34)), ("lot", ct.lot(seed + 35)),
