@@ -150,11 +150,19 @@ class Route:
         return out
 
 
+def closest(P, c):
+    """The nearest of the points c for each of P. Those of c that are too far from all of P to win are left out first."""
+    middle = (P.min(0) + P.max(0))/2
+    d = np.hypot(*(c - middle).T)
+    near = np.flatnonzero(d <= d.min() + 2*np.hypot(*(P - middle).T).max() + 1e-6)
+    return near[((P[:, None] - c[near][None])**2).sum(2).argmin(1)]
+
+
 def beside(P, route):
     """For points on the map: the nearest sample of a road, metres along it from there, and metres to its right."""
     P = np.asarray(P, float).reshape(-1, 2)
     c = route.pos[:, [0, 2]]
-    i = np.concatenate([((P[a:a + 2000, None] - c[None])**2).sum(2).argmin(1) for a in range(0, max(1, len(P)), 2000)]) if len(P) else np.zeros(0, int)
+    i = np.concatenate([closest(P[a:a + 2000], c) for a in range(0, len(P), 2000)]) if len(P) else np.zeros(0, int)
     v = P - c[i]
     return i, (v*route.forward[i][:, [0, 2]]).sum(1), (v*route.right[i][:, [0, 2]]).sum(1)
 

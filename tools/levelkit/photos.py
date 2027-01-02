@@ -29,7 +29,7 @@ HAVEN = dict(paving="concrete_pavement_02", yard="asphalt_02", litter="forest_le
 # Walls for the fronts that fronts.py puts together, kept small because a front shows them at 53 pixels per metre
 WALLS = dict(tile_small="rounded_square_tiled_wall", tile_tall="rectangular_facade_tiles", tile_band="rectangular_facade_tiles_02", tile_stripe="square_tiled_wall",
              siding="exterior_wall_cladding_03", brick_tile="exterior_wall_cladding_02", brick_grey="brick_wall_13", profile="box_profile_metal_sheet",
-             stone_tile="stone_tile_wall", granite="granite_tile_03")
+             stone_tile="stone_tile_wall", granite="granite_tile_03", brick_red="red_brick_03", brick_old="brick_wall_006")
 RELIEF = ("rock", "blocks")                                # these keep their surface relief
 LEAVES = dict(broad="LeafSet024", oak="LeafSet016", maple="LeafSet027", sprig="LeafSet019")
 SKIES = dict(fair="kloofendal_48d_partly_cloudy_puresky", dull="kloofendal_overcast_puresky")

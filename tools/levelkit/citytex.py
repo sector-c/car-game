@@ -5,14 +5,16 @@ The facades and signs come as two pictures, what you see by day and the light th
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import ads
 import fronts
+import usa
 from photos import FACADES, load, toned
 from stores import CREAM, GOLD, GREEN, INK, NAVY, ORANGE, PINK, PLUM, RED, SKY, WHITE, dim, missing, phone, upright, write
 from textures import image, mix, noise, step
 
 BAY, FLOOR = 3.2, 3.4                       # metres per window and per storey
 STYLES = tuple(FACADES) + tuple(fronts.FRONTS)          # photographed fronts, then the Japanese ones that fronts.py puts together
-GRID = {**{k: v[2:4] for k, v in FACADES.items()}, **{k: (fronts.COLS, fronts.ROWS) for k in fronts.FRONTS}}        # windows across and storeys up in each picture
+GRID = {**{k: v[2:4] for k, v in FACADES.items()}, **{k: (fronts.COLS, fronts.ROWS) for k in fronts.ALL}}        # windows across and storeys up in each picture
 WARM = np.array([(255, 206, 138), (255, 226, 176), (238, 242, 226), (206, 228, 255), (255, 190, 110)], float)
 # Rooftop billboards: the large words, their face, the second line, the small print, background, ink
 BILLBOARDS = (
@@ -38,13 +40,13 @@ BLADES_ACROSS, BLADES_DOWN = 8, 2
 
 # ---------------------------------------------------------------- facades
 LIT = dict(ribbon=.46, punched=.40, glass=.24, flats=.40, brick=.36, fins=.42, stone=.40, piers=.38, office=.44, slab=.34, **{k: .36 for k in fronts.HOMES}, **{k: .42 for k in fronts.OFFICES}, metal=.20)
-HOMES = ("flats", "brick", "punched", "slab", "pencil", "striped") + fronts.HOMES
+HOMES = ("flats", "brick", "punched", "slab", "pencil", "striped") + fronts.HOMES + usa.HOMES
 
 
 def facade(style, seed, wall, night):
     """A photographed front: its colours, the light in its windows at night, its relief and how rough it is."""
     rng = np.random.default_rng(seed)
-    if style in fronts.FRONTS:
+    if style in fronts.ALL:
         whole, rough, relief = fronts.paint(style, seed)
     else:
         whole, rough, relief = load("facade_" + style), load(f"facade_{style}_rough", "L"), load(f"facade_{style}_relief")
@@ -77,12 +79,15 @@ def facade(style, seed, wall, night):
     return image(a), image(np.array([150, 150, 150])*(.55 if style == "glass" else 1)*np.clip(seen, .15, 1.5)*lamp*pane*fall), relief, slick
 
 
-def signs(names=NAMES):
-    """Rooftop billboards, four across and four down, each twice as wide as high."""
-    known = {q[0]: q for q in BILLBOARDS}
+def signs(names=NAMES, designs=BILLBOARDS, tel=phone, pictures=None):
+    """Rooftop billboards, four across and four down, each twice as wide as high. pictures: ads.ADS, for the ones that have a photo."""
+    known = {q[0]: q for q in designs}
     im = Image.new("RGB", (4096, 2048))
     for k, name in enumerate(names[:16]):
-        plain = ("gothic_black", "", phone(k), *BILLBOARDS[k][4:])           # a name of the level's own
+        plain = ("gothic_black", "", tel(k), *designs[k][4:])           # a name of the level's own
+        if pictures and name in pictures and name in known:
+            im.paste(ads.draw(pictures[name], known[name]), (k % 4*1024, k//4*512))
+            continue
         _, role, line, small, back, ink = known.get(name) or (name, *plain)
         one = Image.new("RGB", (1024, 512), back)                            # on its own sheet, so that nothing runs over the edge
         d, band = ImageDraw.Draw(one), dim(back, .78)
@@ -105,12 +110,16 @@ def signs(names=NAMES):
     return im
 
 
-def blades():
+def blades(rows=BLADES, looks=None):
     """Sixteen upright signs, eight across and two down, written from top to bottom."""
     im = Image.new("RGB", (256*BLADES_ACROSS, 1024*BLADES_DOWN))
-    for k, (name, role, foot, back, ink) in enumerate(BLADES):
+    for k, (name, role, foot, back, ink) in enumerate(rows):
         x, y = k % BLADES_ACROSS*256, k//BLADES_ACROSS*1024
         d = ImageDraw.Draw(im)
+        if looks and name in looks:
+            im.paste(ads.blade(looks[name], rows[k]), (x, y))
+            d.rectangle([x, y, x + 255, y + 1023], outline=(34, 34, 36), width=8)
+            continue
         d.rectangle([x, y, x + 255, y + 1023], fill=back)
         d.rectangle([x, y + 860, x + 255, y + 1023], fill=ink)
         upright(im, name, role, (x + 34, y + 30, x + 222, y + 840), ink)
@@ -204,12 +213,13 @@ MARKS = ("スピード落せ", "ahead", "right", "cover", "diamond", "40", "left
 YELLOW = (226, 170, 44)
 
 
-def marks(seed, n=512):
-    """Japanese road paint: words, lane arrows, a cover, the diamond before a zebra crossing, and the speed limit in yellow."""
-    many = len(MARKS)
+def marks(seed, names=MARKS, n=512):
+    """Japanese road paint: words, lane arrows, a cover, the diamond before a zebra crossing, and the speed limit in yellow.
+    Other countries pass their own names; words in Latin capitals are written across the lane."""
+    many = len(names)
     im = Image.new("L", (n*many, n*2))
     d = ImageDraw.Draw(im)
-    for k, name in enumerate(MARKS):
+    for k, name in enumerate(names):
         x = k*n + n//2
         if name == "ahead":
             d.rectangle([x - 42, 430, x + 42, 1000], fill=255)
@@ -222,7 +232,7 @@ def marks(seed, n=512):
         elif name == "diamond":
             d.polygon([(x, 30), (x - 200, 512), (x, 994), (x + 200, 512)], fill=255)
             d.polygon([(x, 220), (x - 122, 512), (x, 804), (x + 122, 512)], fill=0)
-        elif name == "40":
+        elif name == "40" or name.isascii() and name.isupper():
             word = Image.new("L", (n, n//2))
             write(ImageDraw.Draw(word), name, "highway", (34, 4, n - 34, n//2 - 4), 255, .95)
             im.paste(word.resize((n, n*2)), (k*n, 0))
@@ -235,16 +245,17 @@ def marks(seed, n=512):
     worn = step(.5*noise(n*4, .1, seed)[:n*2] + .5*noise(n*4, .01, seed + 1, .3)[:n*2], .26, .44)
     worn = np.tile(worn, (1, many//4 + 1))[:, :n*many]
     out = np.zeros((n*2, n*many, 4)) + np.array([226, 224, 214, 0])
-    c = MARKS.index("40")*n
-    out[:, c:c + n, :3] = YELLOW
-    for k, name in enumerate(MARKS):
+    if "40" in names:
+        c = names.index("40")*n
+        out[:, c:c + n, :3] = YELLOW
+    for k, name in enumerate(names):
         if len(name) > 2 and name[0] > "z":                                  # thin strokes must survive the wear
             worn[:, k*n:(k + 1)*n] = .35 + .65*worn[:, k*n:(k + 1)*n]
     out[..., 3] = 255*a*worn
     y, x = np.mgrid[-1:1:n*2j, -1:1:n*1j]
     q = np.hypot(x, y)
     grid = (np.abs(np.sin(x*22)) > .35) & (np.abs(np.sin(y*22)) > .35)
-    c = MARKS.index("cover")*n
+    c = names.index("cover")*n
     out[:, c:c + n, :3] = np.where(((q > .86) | grid)[..., None], (74, 72, 70), (34, 34, 36))
     out[:, c:c + n, 3] = 255*(q < .97)
     return image(out)
@@ -286,11 +297,11 @@ def plates(n=512):
     return im
 
 
-def banners(names=NAMES):
+def banners(names=NAMES, designs=BILLBOARDS):
     """Long boards for the blocks beside a closed street, two across and eight down, six times as wide as high."""
-    known, im = {q[0]: q for q in BILLBOARDS}, Image.new("RGB", (2048, 1368))
+    known, im = {q[0]: q for q in designs}, Image.new("RGB", (2048, 1368))
     for k, name in enumerate(names[:16]):
-        _, role, _, _, back, ink = known.get(name) or (name, "gothic_black", "", "", *BILLBOARDS[k][4:])
+        _, role, _, _, back, ink = known.get(name) or (name, "gothic_black", "", "", *designs[k][4:])
         one = Image.new("RGB", (1024, 171), back)
         write(ImageDraw.Draw(one), name, role, (60, 14, 964, 157), ink, .95)
         im.paste(one, (k % 2*1024, k//2*171))
