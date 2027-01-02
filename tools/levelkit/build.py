@@ -27,6 +27,7 @@ import countries
 import overhead
 import shadow
 import bridges
+import crossing
 import spurs
 import widths
 from city import marks
@@ -159,12 +160,15 @@ def checks(lv):
     widest = 18 if isinstance(lv, City) else 14
     say(6 <= r.width.min() and r.width.max() <= widest, f"road {r.width.min():.1f} to {r.width.max():.1f} m wide, range 6 to {widest}")
     out += widths.checks(lv)
+    out += crossing.checks(lv, isinstance(lv, City))
     c, worst = r.pos[:, [0, 2]], 1e9
     where = (0, 0)
     gap = int(60/STEP)
     for i in range(0, r.n - gap, 2):
         last = r.n - max(0, gap - i) if r.loop else r.n       # on a circuit the end is next to the start
         d = np.linalg.norm(c[i + gap:last] - c[i], axis=1)
+        if lv.decks or lv.tunnels:
+            d = np.where(crossing.together(lv, i, np.arange(i + gap, last)), 1e9, d)
         j = int(d.argmin())
         if d[j] < worst:
             worst, where = d[j], (i*STEP, (i + gap + j)*STEP)
@@ -389,13 +393,15 @@ def build_chunk(lv, a, b, far, bag, road, over):
             mats = np.where(mats == "gutter", "shoulder", mats)
             mats = np.where(loose & (mats == "shoulder"), "grass", mats)
         shown = ~(lv.cut[side][i[:-1]] & lv.cut[side][i[1:]])
+        tube = lv.tube[i[:-1]] & lv.tube[i[1:]] if lv.name == "main" else np.zeros(len(i) - 1, bool)
+        deck = lv.lifted[i[:-1]] & lv.lifted[i[1:]] if lv.name == "main" else np.zeros(len(i) - 1, bool)
         across = np.concatenate([np.zeros((len(i), 1)), np.cumsum(np.linalg.norm(np.diff(pts, axis=1), axis=2), 1)], 1)
         T = strip(pts, sign)
         N = normals(pts.reshape(-1, 3), T).reshape(pts.shape)
         tint = lv.tint(pts.reshape(-1, 3)).reshape(pts.shape)
         for j in range(7):
             for name in sorted(set(mats[:-1, j])):
-                on = (mats[:-1, j] == name) & shown
+                on = (mats[:-1, j] == name) & shown & (j < 3 or ~deck) & (j < 5 or ~tube)      # on a deck the parapet is all there is
                 if not on.any():
                     continue
                 P = pts[:, j:j + 2]
@@ -429,6 +435,10 @@ def build_chunk(lv, a, b, far, bag, road, over):
                 box(bag, "post", e + up*.42, r.right[i[k]]*.05, up*.44, r.forward[i[k]]*.05, lv.tint(e[None])[0]*1.1)
     if lv.name != "main" and a == 0:
         lv.gores(bag)
+    if lv.name == "main" and lv.decks:
+        crossing.build(lv, i, bag)
+    if lv.name == "main" and lv.tunnels:
+        crossing.tunnels(lv, i, a, b, bag, bag)
     # painted lines, on tarmac only
     half = r.width[i]/2
     hard = np.array([lv.surface[k].startswith(("Tarmac", "Wet", "Tunnel")) for k in i])
@@ -525,6 +535,9 @@ def drive(lv, g):
             for c0, c1 in runs(~(lv.cut[side][i[:-1]] & lv.cut[side][i[1:]])):
                 part = "" if c0 == 0 else f"_{c0}"
                 T = strip(pts[c0:c1 + 1], sign)
+                if not tag and (lv.decks or lv.tunnels):             # nothing to stand on beside a deck's parapet
+                    row, col = T.min(1)//7, T.min(1) % 7
+                    T = T[~(lv.lifted[i[c0 + row]] & (col >= 3)) & ~(lv.tube[i[c0 + row]] & (col >= 1))]
                 g.mesh(f"drive_{lv.spec.get('verge_surface', 'Dirt')}_{side}_{int(a):05d}{part}{tag}", [dict(pos=pts[c0:c1 + 1].reshape(-1, 3), tri=T, material=0)])
                 n += len(T)
             for c0, c1 in runs(~lv.cut[side][i][:-1] & ~lv.cut[side][i][1:]):
@@ -845,6 +858,10 @@ def main():
     seed, r = lv.seed*101, lv.route
     g = Glb()
     mats = materials(g, spec, seed)
+    if lv.tunnels:
+        im = ct.tunnel(seed + 39)
+        mats["tunnel"] = g.material("tunnel", im, glow=ct.washed(im, (1, .62, .24), .30), rough=.6)
+        mats["glow_tunnel"] = g.material("glow_tunnel", color=(1, .66, .26, 1), emissive=(1, .66, .26))
     far, tris = lv.far_strips(), 0
     chunks = lv.chunks()
     finish = 16.0 if r.loop else r.length - spec.get("run_out", 60)           # a lap ends where it began
@@ -904,7 +921,7 @@ def main():
         for n, (a, b) in enumerate(chunks):
             tris += shadow.overlay(lv, g, tri, n, a, b, spec["palette"].get("shadow", .72))
     if isinstance(lv, Valley) and not lv.night:
-        tri = lv.casters()
+        tri = lv.casters() if not (lv.decks or lv.tunnels) else np.concatenate([lv.casters(), crossing.casters(lv)])
         for n, (a, b) in enumerate(chunks):
             tris += lv.shadows(g, tri, n, a, b, spec["palette"].get("shadow", .72))
         print(f"ok   tree shadows cover {np.mean(lv.shaded)*100:.0f}% of the road, 15 to 30 is good")

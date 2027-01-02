@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Course editor</title>
+<meta name="claude:search" content="A track editor for an arcade driving game. Draw a road from above, raise and lower it in a 3D view, set the tightness, width and surface of every corner, then drive it straight away as a plain road. Shows the lap time, speed and problems of the course, and keeps saved courses. Similar to a racetrack designer or level editor.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="map">
+<header>
+  <input id="title" aria-label="Course name" maxlength="40" spellcheck="false">
+  <nav role="group" aria-label="View">
+    <button data-view="map">From above</button><button data-view="shape">3D heights</button><button data-view="drive">Drive</button>
+  </nav>
+  <div class="tools">
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="open">Courses</button><button id="save" class="main">Save</button>
+  </div>
+</header>
+
+<main>
+  <section id="stage">
+    <canvas id="plan" aria-label="Map of the course"></canvas>
+    <canvas id="view" aria-label="The course in 3D"></canvas>
+    <div id="mapbar"><button id="move">Move points</button><button id="draw">Draw road</button><button id="fit">Show all</button></div>
+    <p id="hint"></p>
+    <div id="hud"><div id="clock">0:00.0</div><div id="where"></div><div id="speed"><b>0</b> km/h</div></div>
+    <div id="drivebar"><button id="flag">Flag this spot<span> (F)</span></button><button id="back">Back on road<span> (R)</span></button><button id="again">Restart<span> (Enter)</span></button><button id="mute">Sound on</button></div>
+    <div id="done"><h2></h2><p></p><button id="rerun" class="main">Drive again</button><button id="edit">Change the course</button></div>
+    <div id="pad" aria-hidden="true">
+      <div id="wheel"><span>Steer</span><i></i></div>
+      <div id="pedals"><button data-pedal="hand" tabindex="-1">Slide</button><button data-pedal="brake" tabindex="-1">Brake</button><button data-pedal="gas" tabindex="-1">Gas</button></div>
+    </div>
+  </section>
+
+  <aside>
+    <div id="facts"></div>
+    <section id="point">
+      <h2></h2>
+      <label>Corner radius <output id="r-out"></output><input id="r" type="range" min="12" max="200" step="1"></label>
+      <label>Height <output id="y-out"></output><input id="y" type="range" min="-20" max="120" step="0.5"></label>
+      <label>Banking <output id="b-out"></output><input id="b" type="range" min="0" max="30" step="1"></label>
+      <label>Road width <output id="w-out"></output><input id="w" type="range" min="6" max="14" step="0.5"></label>
+      <div id="s" role="group" aria-label="Surface"></div>
+      <p class="row"><button id="add">Add a point after</button><button id="remove">Remove point</button></p>
+    </section>
+    <section>
+      <label class="check"><input id="loop" type="checkbox"> Circuit: the road leads back to its start</label>
+    </section>
+    <section id="cross" hidden><h2>Crossings</h2><ul></ul></section>
+    <section id="checks"><h2>To fix</h2><ul></ul></section>
+    <section id="flags"><h2>Flags</h2><ul></ul></section>
+  </aside>
+</main>
+
+<footer><canvas id="profile" aria-label="Height and speed along the course"></canvas></footer>
+
+<dialog id="courses">
+  <h2>Courses</h2>
+  <p class="row"><button id="blank" class="main">New empty course</button><button id="copy">Copy this course as text</button><button id="close">Close</button></p>
+  <h3>Saved</h3><ul id="saved"></ul>
+  <h3>Examples</h3><ul id="examples"></ul>
+  <label>Paste a course<textarea id="paste" rows="3" spellcheck="false"></textarea></label>
+  <p class="row"><button id="load">Open pasted course</button></p>
+</dialog>
+<p id="toast" role="status"></p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

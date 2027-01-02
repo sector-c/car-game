@@ -18,6 +18,9 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `usa.py`, `usa_parts.py` | The American stores, signs, paint and building fronts, and the things that stand in an American street |
 | `levels/murmel_ring.py` | A finished alpine circuit of 7.3 km: villages, a climb through the wood, a gallery, gravel over the pass. Takes one to two minutes to build |
 | `levels/anvil_valley.py` | A finished valley circuit of 2.3 km under a granite wall, two thirds tarmac and one third dirt. Also builds as the Rockies or the Alps with `--region` |
+| `levels/heron_gap.py` | A finished country level whose road was drawn in the [course editor](../sketchpad/README.md) |
+| `sketch.py`, `sketches/` | Roads from the course editor. `start` begins a level on one, `points` turns a level's road into one |
+| `levels/kestrel_eight.py` | A figure of eight of 2.5 km with banked corners, which crosses over itself on a bridge |
 | `levels/ochre_rim.py` | A finished dirt circuit of 2.3 km along the rim of a desert canyon |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
@@ -26,6 +29,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `fronts.py` | Sixteen Japanese building fronts, put together from photos of walls and windows. `python3 fronts.py sheet.png` draws them all |
 | `snaps.py` | Six Japanese building fronts, cut out of street photos and straightened. `python3 snaps.py FOLDER` makes them again from the downloaded photos |
 | `widths.py` | Finds where the road gets narrower or wider, and looks for the reason beside it |
+| `crossing.py` | Where the road crosses itself: finds the places, and builds the bridge or the tunnel |
 | `bridges.py` | Stone bridges, their ravines and streams, and the red and white boards at a squeeze |
 | `gate.py` | The race gantry over the start, the finish and the checkpoints |
 | `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
@@ -46,7 +50,9 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | Key | Meaning |
 |---|---|
 | `line` | The road, in order: `("straight", metres)`, `("left", radius, degrees)`, `("right", radius, degrees)` |
-| `loop` | `True` makes a circuit: the road is bent and stretched until it meets itself, and `--check` prints by how much. Turn about 360 degrees in all. Distances are those after closing, so read them off `map.png`. `run_out` has no effect. Not for cities yet |
+| `bank` | `(distance, degrees)`, positive leans into a right bend, with an even change from one to the next. 30 is as steep as a speedway. The course editor writes it. Roadsides stay level |
+| `tunnels` | Nothing is needed where the road crosses itself: with 6 m or more between the two stretches, at 30 degrees or more, the upper one gets a bridge. A distance in this list, near where the road passes below, makes it a tunnel of about 60 m, which needs 7.5 m. Not in cities |
+| `loop` | `True` makes a circuit: the road is bent and stretched until it meets itself, and `--check` prints by how much. Turn about 360 degrees in all, or 0 for a figure of eight. Distances are those after closing, so read them off `map.png`. `run_out` has no effect. Not for cities yet |
 | `heights` | `(distance, height)` points. They are smoothed over `crest` metres, 50 by default |
 | `width` | Road width, 6 to 14. Give a list: each change eases in over about 40 m, half of it before the distance you name. See "Widths" |
 | `bridges` | `dict(at=)`, and if wanted `length` (28), `width` (7.5), `depth` of the ravine (7) and `dry` (no stream, as in a desert). A narrow stone bridge over a ravine of its own. Not in cities. Put it on a straight, 60 m or more from side roads and other stretches |
