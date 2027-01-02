@@ -34,8 +34,8 @@ REGIONS = {
     "desert": dict(
         cliff="layered", forested=.05, woods=.16, treeline=900, snowline=5000, mix=dict(juniper=8, pinyon=4, pine=1), yellow_line=True,
         palette=dict(
-            road=dict(Tarmac=(78, 75, 73), Gravel=(160, 134, 108), Dirt=(158, 122, 94)), shoulder=(158, 134, 106), earth=(150, 116, 88),
-            grass=((112, 92, 62), (158, 134, 94)), rock=((112, 92, 74), (192, 166, 134)), concrete=(170, 150, 126), bark=(112, 92, 74), rail=(124, 96, 74), boards=(112, 82, 58),
+            road=dict(Tarmac=(78, 75, 73), Gravel=(124, 100, 80), Dirt=(116, 86, 66)), shoulder=(120, 96, 74), earth=(112, 82, 60),
+            grass=((88, 66, 44), (124, 96, 64)), rock=((112, 92, 74), (192, 166, 134)), concrete=(170, 150, 126), bark=(112, 92, 74), rail=(124, 96, 74), boards=(112, 82, 58),
             leaf=dict(juniper=((36, 42, 26), (82, 86, 54)), pinyon=((32, 40, 27), (72, 80, 50)), pine=((40, 48, 28), (98, 106, 56)), bush=((56, 60, 42), (108, 108, 78)), tuft=((112, 90, 50), (172, 146, 90))),
             sky=(52, 108, 190), haze=(176, 190, 212), cloud=(250, 250, 250), clouds=.3, fog=.00008, shadow=.66)),
 }

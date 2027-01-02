@@ -12,8 +12,8 @@ from valley import Valley
 # One way down from the rim to the river: how far along it you are, and how deep. Short steps are cliffs, long ones are slopes.
 STAIR = np.array([(0, 0), (.008, .045), (.045, .085), (.055, .15), (.12, .215), (.128, .26), (.165, .285), (.172, .325), (.21, .35), (.218, .395), (.26, .425), (.275, .56),
                   (.38, .655), (.66, .735), (.67, .78), (.80, .90), (.97, .985), (1, 1)]).T
-# The beds in the same order: depth at which each ends, its colour in the sun, and how much scree and scrub lies on it
-BEDS = ((.045, (176, 146, 114), .1), (.085, (150, 122, 92), .8), (.15, (184, 148, 112), .05), (.215, (146, 78, 52), .7), (.26, (168, 92, 60), .1), (.285, (140, 74, 50), .7), (.325, (172, 94, 62), .1),
+# The first strip is the open ground of the plateau. Then the beds in the same order as above: depth at which each ends, its colour in the sun, and how much scree and scrub lies on it
+BEDS = ((.02, None, 1), (.045, (176, 146, 114), .1), (.085, (150, 122, 92), .8), (.15, (184, 148, 112), .05), (.215, (146, 78, 52), .7), (.26, (168, 92, 60), .1), (.285, (140, 74, 50), .7), (.325, (172, 94, 62), .1),
         (.35, (138, 74, 50), .7), (.395, (166, 88, 58), .1), (.425, (134, 76, 52), .7), (.56, (176, 92, 60), .05), (.735, (128, 108, 80), .9), (.78, (122, 90, 66), .1), (.985, (88, 70, 62), .3), (1.01, (78, 84, 70), 0))
 MESA = np.array([(0, 0), (.30, .16), (.62, .50), (.66, .72), (.74, .76), (.77, 1), (1, 1)]).T       # from the foot to the top of a flat-topped hill
 EDGE = 18.0                                              # metres from the middle of the road within which the ground stays level
@@ -113,14 +113,16 @@ class Canyon(Valley):
     # ------------------------------------------------------------ rock
     def ground_parts(self, Q, T, N):
         """Below the rim the ground takes the colours of its beds."""
-        low = Q[T][..., 1].min(1) < -3.5
+        y = Q[T][..., 1].min(1)
+        low = (y < -3.5) & ((np.abs(N[T][..., 1]).mean(1) < .80) | (y < -25))
         return [("grass", T[~low], Q[:, [0, 2]]), ("strata", T[low], self._beds(Q))]
 
     def _beds(self, Q):
         """Where each point lies in the picture of the beds. Hills start in the red beds and carry a pale cap."""
         deep = self.spec["canyon"]["depth"]
         cap = max([m["height"] for m in self.spec.get("mesas", [])], default=0)
-        y = np.where(Q[:, 1] > 0, .05 + (cap - Q[:, 1])/max(cap, 1)*.34, np.clip(-Q[:, 1]/deep, .002, .998))
+        y = np.where(Q[:, 1] > 0, .05 + (cap - Q[:, 1])/max(cap, 1)*.34, np.clip(-Q[:, 1]/deep, .023, .998))
+        y = np.where((Q[:, 1] > -4) & (Q[:, 1] < 13), .010, y)
         return np.stack([(Q[:, 0]*.8 + Q[:, 2]*.6)/620, y], 1)*[self.tile["strata"], self.tile["strata"]]
 
     tile = {**Valley.tile, "strata": 1.0}
@@ -138,8 +140,10 @@ class Canyon(Valley):
             gz, gx = np.gradient(self.H, self.gz[1] - self.gz[0])
             n = np.stack([-self.grid(gx, P[low][:, [0, 2]]), np.ones(low.sum()), -self.grid(gz, P[low][:, [0, 2]])], 1)
             n /= np.linalg.norm(n, axis=1, keepdims=True)
-            c = c.copy()
-            c[low] = self._light(n, self._dark(P[low][:, [0, 2]]), P[low])
+            c, k = c.copy(), np.flatnonzero(low)
+            steep = (n[:, 1] < .80) | (P[low][:, 1] < -25)
+            k, n = k[steep], n[steep]
+            c[k] = self._light(n, self._dark(P[k][:, [0, 2]]), P[k])
         return c
 
     def _dark(self, P):
@@ -199,7 +203,7 @@ def materials(g, spec, seed, m):
     wave = .006*(noise(w, .3, seed + 42, 2.2, h) - .5)
     ends = np.array([b[0] for b in BEDS])
     k = np.searchsorted(ends, np.clip(y[:, None] + wave + .002*(grain - .5), 0, 1))
-    a = np.array([b[1] for b in BEDS], float)[k]
+    a = np.array([np.array(p["grass"]).mean(0)*1.35 if b[1] is None else b[1] for b in BEDS], float)[k]
     scree = np.array([b[2] for b in BEDS])[k]
     thin = np.interp(np.arange(h), np.arange(h), noise(8, .01, seed + 43, .6, h)[:, 0])[:, None]                     # single beds, dark and light
     a = a*(.74 + .46*thin*(1 - .7*scree) + .22*scree)[..., None]
