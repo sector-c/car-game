@@ -1,3 +1,4 @@
+import {nativeCurvedPair} from './native-curved-contact.js';
 // Independent geometry primitives for the source-informed collision pilot.
 // OBB SAT and witnesses follow recovered retail structure. Wheel-cylinder
 // polyhedral SAT below is explicitly an interim 24-sided approximation.
@@ -10,7 +11,8 @@ export const identity=[[1,0,0],[0,1,0],[0,0,1]];
 const sign=x=>x<0?-1:1; // canonical zero tie in the independent adapter
 const halfAxis=(a,i)=>scale(a.axes[i],a.half[i]);
 export const box=(center,axes,half,material='Car',name='Box')=>({type:'box',center,axes,half,material,name,radius:length(half)});
-export const cylinder=(center,axis,halfHeight,radius,material='Tyre',name='Wheel')=>({type:'cylinder',center,axis:normalize(axis),halfHeight,radialRadius:radius,material,name,radius:Math.hypot(halfHeight,radius)});
+export const cylinder=(center,axis,halfHeight,radius,material='Tyre',name='Wheel',localX=null)=>({type:'cylinder',center,axis:normalize(axis),localX,halfHeight,radialRadius:radius,material,name,radius:Math.hypot(halfHeight,radius)});
+export const sphere=(center,radius,material='Car',name='Sphere')=>({type:'sphere',center,radialRadius:radius,radius,material,name});
 function boxExtent(b,n){return b.axes.reduce((s,a,i)=>s+Math.abs(dot(a,n))*b.half[i],0);}
 function boxSupport(b,n,factor=1){let p=b.center;for(let i=0;i<3;i++)p=add(p,scale(halfAxis(b,i),factor*sign(dot(n,b.axes[i]))));return p;}
 function supportEdge(b,n,i,factor=1){let p=b.center;for(let j=0;j<3;j++)if(j!==i)p=add(p,scale(halfAxis(b,j),factor*sign(dot(n,b.axes[j]))));const e=halfAxis(b,i);return [add(p,e),sub(p,e)];}
@@ -81,25 +83,25 @@ function cylinderProxyContact(a,b){
  }
  return best?.depth>1e-5?best:null;
 }
-export function primitiveContact(a,b){
+export function primitiveContact(a,b,curved=false){
  if(length(sub(a.center,b.center))>a.radius+b.radius)return null;
- const r=a.type==='box'&&b.type==='box'?boxContact3D(a,b):cylinderProxyContact(a,b);
+ const r=a.type==='box'&&b.type==='box'?boxContact3D(a,b):curved||a.type==='sphere'||b.type==='sphere'?nativeCurvedPair(a,b):cylinderProxyContact(a,b);
  return r?{...r,materialA:a.material,materialB:b.material,partA:a.name,partB:b.name}:null;
 }
 // Broad bounds are used to reject, never as the response geometry.
 // Greatest valid detail overlap wins, strict > as in recovered body pair query.
-export function compoundContact(a,b){
+export function compoundContact(a,b,curved=false){
  if(length(sub(a.bound.center,b.bound.center))>a.bound.radius+b.bound.radius)return null;
  if(!boxContact3D(a.bound,b.bound))return null;
  let best=null;
- for(const x of a.parts)for(const y of b.parts){const r=primitiveContact(x,y);if(r&&(!best||r.depth>best.depth))best=r;}
+ for(const x of a.parts)for(const y of b.parts){const r=primitiveContact(x,y,curved);if(r&&(!best||r.depth>best.depth))best=r;}
  return best;
 }
 export function compoundBounds(parts){
  // Conservative world AABB around rotated, independent parts.
  const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
  for(const p of parts)for(let k=0;k<3;k++){
-  const axis=identity[k],extent=p.type==='box'?boxExtent(p,axis):p.halfHeight*Math.abs(p.axis[k])+p.radialRadius*Math.sqrt(Math.max(0,1-p.axis[k]**2));
+  const axis=identity[k],extent=p.type==='box'?boxExtent(p,axis):p.type==='sphere'?p.radialRadius:p.halfHeight*Math.abs(p.axis[k])+p.radialRadius*Math.sqrt(Math.max(0,1-p.axis[k]**2));
   low[k]=Math.min(low[k],p.center[k]-extent);high[k]=Math.max(high[k],p.center[k]+extent);
  }
  return box(scale(add(low,high),.5),identity,scale(sub(high,low),.5),'Default','Broad bound');

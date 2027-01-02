@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {box,cylinder,sphere,identity,basisTransform,primitiveContact} from './dist/js/contact-geometry-3d.js';
+import {nativeBoxCylinderRaw,nativeCylinderCylinderRaw,nativeCurvedPair,nativeSphereSphereRaw,nativeCylinderSphereRaw,nativeBoxSphereRaw} from './dist/js/native-curved-contact.js';
+let max=0;const near=(a,b,tol=1e-5)=>{max=Math.max(max,Math.abs(a-b));assert(Math.abs(a-b)<tol,`${a} vs ${b}`);};
+const vec=(a,b,tol)=>a.forEach((v,i)=>near(v,b[i],tol));
+const verify=(r,d,A,B,n,tol)=>{assert(r);near(r.depth,d,tol);vec(r.pointA,A,tol);vec(r.pointB,B,tol);vec(r.normal,n,tol);};
+const deg=a=>a*Math.PI/180;
+function rot(x,y,z){
+ x=deg(x);y=deg(y);z=deg(z);const rx=[[1,0,0],[0,Math.cos(x),Math.sin(x)],[0,-Math.sin(x),Math.cos(x)]],ry=[[Math.cos(y),0,-Math.sin(y)],[0,1,0],[Math.sin(y),0,Math.cos(y)]],rz=[[Math.cos(z),Math.sin(z),0],[-Math.sin(z),Math.cos(z),0],[0,0,1]];
+ return rz.map(v=>basisTransform(rx,basisTransform(ry,v)));
+}
+const ra=rot(15,23,9),rb=rot(-7,9,20),u=box([0,0,0],ra,[1,1,1]),c=cylinder([0,0,0],ra[1],1,1),d=cylinder([.8,.2,.9],rb[1],1,1);
+verify(nativeBoxCylinderRaw(u,d),1.25712228,[.67693049,.67832321,1.00896323],[.18573368,.97782528,-.10879374],[-.39073113,.23824419,-.88913941]);
+verify(nativeCylinderCylinderRaw(c,d),.13022238,[.5849697,.82373542,.98958087],[.5849697,.82373542,.98958087],[-.62124807,-.27151331,-.73507243]);
+assert.equal(nativeBoxCylinderRaw(u,cylinder([3,.2,.9],rb[1],1,1)),null);
+assert.equal(nativeCylinderCylinderRaw(c,cylinder([3,.2,.9],rb[1],1,1)),null);
+const a=box([0,0,0],identity,[1,1,1]),cc=cylinder([0,0,0],[0,1,0],1,1),C=p=>cylinder(p,[0,1,0],1,1),S=p=>sphere(p,.5),ss=sphere([0,0,0],1);
+verify(nativeBoxCylinderRaw(a,C([1.2,0,0])),.79999995,[1,-1,0],[.20000005,-1,0],[-1,0,0]);
+verify(nativeBoxCylinderRaw(a,C([1.2,1.2,0])),.79999989,[1,.99999988,.97979587],[1,.20000005,.97979587],[0,-.99999994,0]);
+verify(nativeCylinderCylinderRaw(cc,C([1.2,0,0])),2,[.20000005,-1,0],[.20000005,-1,0],[0,-1,0]);
+verify(nativeCylinderCylinderRaw(cc,C([1.2,1.2,0])),.20000005,[.20000005,.20000005,0],[.20000005,.20000005,0],[-1,0,0]);
+assert.equal(nativeCurvedPair(cc,C([0,.8,0])),null); // native depth zero / invalid normal filtered
+verify(nativeSphereSphereRaw(ss,S([0,0,0])),1.5,[0,-1,0],[0,.5,0],[0,1,0]);
+verify(nativeSphereSphereRaw(ss,S([1.2,0,0])),.29999995,[1,0,0],[.70000005,0,0],[-1,0,0]);
+assert.equal(nativeSphereSphereRaw(ss,S([1.5,0,0])),null);
+verify(nativeCylinderSphereRaw(cc,S([0,0,0])),1.5,[0,1,0],[0,-.5,0],[0,-1,0]);
+verify(nativeCylinderSphereRaw(cc,S([1.2,1.2,0])),.21715721,[1,1,0],[.84644663,.84644663,0],[-.70710677,-.70710677,0]);
+verify(nativeCylinderSphereRaw(cc,S([1.5,0,0])),0,[1,0,0],[1,0,0],[-1,0,0]);
+assert.equal(nativeCurvedPair(cc,S([1.5,0,0])),null);
+assert.equal(nativeCylinderSphereRaw(cc,S([1.2,1.2,1.2])),null);
+verify(nativeBoxSphereRaw(a,S([0,.8,0])),1.5,[.5,.80000001,0],[.5,.80000001,0],[1,0,0]);
+verify(nativeBoxSphereRaw(a,S([1.2,1.2,0])),.21715721,[.84644663,.84644663,0],[.84644663,.84644663,0],[-.70710683,-.70710683,0]);
+verify(nativeBoxSphereRaw(a,S([1.2,1.2,1.2])),.15358976,[.91132492,.91132492,.91132492],[.91132492,.91132492,.91132492],[-.57735026,-.57735026,-.57735026]);
+assert.equal(nativeBoxSphereRaw(a,S([1.5,0,0])),null);
+const reversed=primitiveContact(d,u,true),forward=primitiveContact(u,d,true);
+vec(reversed.normal,forward.normal.map(v=>-v));vec(reversed.pointA,forward.pointB);vec(reversed.pointB,forward.pointA);
+console.log('Native synthetic fixtures for all five curved pair types passed; max component error',max);
+const rawCylinder=(center,axis,h,r)=>({type:'cylinder',center,axis,halfHeight:h,radialRadius:r,radius:Math.hypot(h,r)});
+const A1=[[.9315727949142456,-.2014383226633072,-.30264613032341003],[.0632067322731018,.9095251560211182,-.41081491112709045],[.358018159866333,.363574743270874,.86002117395401]];
+verify(nativeBoxCylinderRaw(box([.7880029678344727,1.9670523405075073,-.10082351416349411],A1,[1.0275670289993286,1.4054226875305176,.9023846387863159]),rawCylinder([.7230960130691528,1.0330616235733032,.3210420310497284],A1[1],.5094317197799683,1.3605214357376099)),.8879551291465759,[1.9707633256912231,.8117659091949463,.9444622993469238],[2.026888132095337,1.619383454322815,.5796771049499512],[.0632067397236824,.9095251560211182,-.41081494092941284],1e-5);
+const A2=[[-.6563718914985657,-.08436983823776245,-.7497050166130066],[-.5927579402923584,.6724056601524353,.44329291582107544],[.4667053818702698,.7353586554527283,-.49135908484458923]];
+verify(nativeBoxCylinderRaw(box([-1.6488765478134155,3.6713485717773438,1.0236562490463257],A2,[.9816343784332275,.7184765338897705,.7137235999107361]),rawCylinder([-1.6137868165969849,3.6315438747406006,.9974144697189331],A2[1].map(v=>-v),.8731431365013123,1.0435651540756226)),1.5324221849441528,[-.7439602017402649,3.010634422302246,1.6151117086410522],[-1.652315616607666,4.041043758392334,2.2944235801696777],[-.5927579402923584,.6724056005477905,.44329288601875305],1e-5);
+const ca=rawCylinder([1.6730618476867676,3.429446220397949,1.0360404253005981],[0,1,0],1.0899813175201416,1.2891159057617188),cb=rawCylinder([1.6730618476867676,4.554640769958496,1.0360404253005981],[-9.999999747378752e-5,1,0],1.4424229860305786,.9209953546524048);
+verify(nativeCylinderCylinderRaw(ca,cb),.0001442432403564453,[1.673206090927124,3.112217903137207,1.0360404253005981],[1.673206090927124,3.112217903137207,1.0360404253005981],[0,0,0],1e-6);
+assert.equal(nativeCurvedPair(ca,cb),null);
+verify(nativeCylinderCylinderRaw(rawCylinder([-.8835846781730652,-.1946021318435669,1.4927220344543457],[0,1,0],1.5614261627197266,1.3078203201293945),rawCylinder([-.8835846781730652,-1.8191258907318115,1.4927220344543457],[-.0009999998146668077,.9999995231628418,0],1.2550231218338013,.8842994570732117)),.0000630975846434012,[-.8835846781730652,-1.7560282945632935,1.4927220344543457],[-.8835846781730652,-1.7560282945632935,1.4927220344543457],[.9999995231628418,.0008805729448795319,0],1e-6);
+console.log('All four adversarial source fixtures passed; max error',max);

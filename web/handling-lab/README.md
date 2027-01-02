@@ -43,3 +43,6 @@ The new Native material pilot uses recovered ordinary contact-matrix impulse equ
 
 ## V15 3D compound pilot
 New default: fitted collision shapes from our own GLBs, 3D box contact, wheel cylinder proxies, rotated inertia matrix, pitch/roll response and 120 Hz collision samples. V14 and V12 remain selectable. Use Show 3D collision shapes and comparison scenarios; run `node check-compound-contact.mjs`. [Pilot design, verification and outstanding retail gaps](../../godot/DRVSF-COMPOUND-PILOT.md).
+
+## V16 curved contacts and articulated joint bench
+Reconstructed all six ordinary primitive pair algorithms, with 4,700 source-instruction comparisons. Native curved contacts are the new default; V15 faceted cylinders and earlier planar modes remain selectable. The separate `dist/articulation.html` demonstrates the source-informed coupled joint solver and link impulse response. Run `node check-native-curved-contact.mjs`, `node check-compound-contact.mjs --curved`, and `node check-articulated-impulse.mjs`. See [curved solver](../../godot/DRVSF-NATIVE-CURVED-SOLVER.md) and [articulated solver](../../godot/DRVSF-NATIVE-ARTICULATED-SOLVER.md). Actual Carkit detachable-part frames and geometry are future model upgrades.

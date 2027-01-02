@@ -131,7 +131,7 @@ function intoCar(b,dt){
  if(c.dsf)c.dsf.yawRate=clamp(damper.localAngularMomentumY,-4,4);
  if(moved||b.impact>0)c.pose();
 }
-export function solveCompoundContacts(world,cars,dt=1/60){
+export function solveCompoundContacts(world,cars,dt=1/60,curved=false){
  const bodies=cars.filter(c=>c.collision3D).map(fromCar);
  // Two collision samples per 60 Hz handling step (120 Hz native world rate).
  // Preserve the exact existing predicted movement if no contact occurs.
@@ -145,12 +145,12 @@ export function solveCompoundContacts(world,cars,dt=1/60){
   }
   for(const a of bodies){
    for(const w of nearbyWalls(world,a)){
-    const hit=compoundContact(a.compound,wallCompound(w));
+    const hit=compoundContact(a.compound,wallCompound(w),curved);
     if(hit){const r=resolveContact3D(a,null,hit,{position:true});mark(a,null,r,hit,'Wall');updateCollider(a);}
    }
   }
   for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
-   const a=bodies[i],b=bodies[j],hit=compoundContact(a.compound,b.compound);
+   const a=bodies[i],b=bodies[j],hit=compoundContact(a.compound,b.compound,curved);
    if(hit){const r=resolveContact3D(a,b,hit,{position:true});mark(a,b,r,hit,'Vehicle');updateCollider(a);updateCollider(b);}
   }
  }
