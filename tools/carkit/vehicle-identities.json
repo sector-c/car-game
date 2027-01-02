@@ -49,15 +49,28 @@
     "legacySourceFile": "cars/hibari.py",
     "legacyAssetStem": "hibari"
   },
+  "tabi_100": {
+    "manufacturer": "Motogi",
+    "model": "Tabi 100",
+    "displayName": "Motogi Tabi 100",
+    "previousName": "Motogi Tabi 100",
+    "sourceFile": "cars/motogi_tabi_100.py",
+    "assetStem": "motogi_tabi_100",
+    "legacySourceFile": "cars/tabi_100.py",
+    "legacyAssetStem": "tabi_100"
+  },
   "tabi": {
     "manufacturer": "Motogi",
-    "model": "Tabi",
-    "displayName": "Motogi Tabi",
+    "model": "Tabi 200",
+    "displayName": "Motogi Tabi 200",
     "previousName": "Motogi Tabi",
-    "sourceFile": "cars/motogi_tabi.py",
-    "assetStem": "motogi_tabi",
-    "legacySourceFile": "cars/tabi.py",
-    "legacyAssetStem": "tabi"
+    "sourceFile": "cars/motogi_tabi_200.py",
+    "assetStem": "motogi_tabi_200",
+    "legacySourceFile": "cars/motogi_tabi.py",
+    "legacyAssetStem": "motogi_tabi",
+    "sourceAliases": [
+      "cars/tabi.py"
+    ]
   },
   "hakuba": {
     "manufacturer": "Ichini",
