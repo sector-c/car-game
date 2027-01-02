@@ -305,7 +305,7 @@ class Cliff:
         fine /= np.maximum(np.linalg.norm(fine, axis=2, keepdims=True), 1e-9)
         lit = np.clip(fine @ sun, 0, 1)
         lo, hi = np.array(p["rock"][0], float), np.array(p["rock"][1], float)
-        photo = np.asarray(load("granite").resize((1024, 1024)), float).mean(2)
+        photo = np.asarray(load("rock_face").resize((1024, 1024)), float).mean(2)
         photo = photo/photo.mean()
         tone = .62*pick(n1, 1300, 1700, 4) + .38*pick(n2, 300, 700, 5)
         a = mix(lo*1.12, hi, np.clip(.25 + .85*tone, 0, 1))*(.3 + .25*pick(photo, 190, 190) + .45*pick(photo, 620, 620, 3))[..., None]

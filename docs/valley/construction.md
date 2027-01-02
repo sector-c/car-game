@@ -32,6 +32,8 @@ Pixels per metre: tarmac 55, dirt road 30 to 40, verge and meadow 9 to 30, rock 
 
 ## Not all mountains are the same
 
+![The same road in the Sierra Nevada, the Rockies and the Swiss Alps](three_regions.jpg)
+
 Each region in `tools/levelkit/regions.py` sets the colours, the trees and the rock. The differences below decide what a place looks like. Where a line has no source, it is our own reading of pictures and maps, and worth checking when a level needs it.
 
 | | Swiss Alps | Sierra Nevada | Rocky Mountains |

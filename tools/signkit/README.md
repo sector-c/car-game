@@ -28,11 +28,12 @@ Needs `pip install pillow`. levelkit draws its stores, billboards and direction 
 | `round` | `zenmarugothic/ZenMaruGothic-Black.ttf` | yes | rounded: clinics, pharmacies, cleaners, bakeries |
 | `pop` | `mochiypopone/MochiyPopOne-Regular.ttf` | yes | cheerful: snacks, toys, discount shops |
 | `diner` | `rocknrollone/RocknRollOne-Regular.ttf` | yes | ramen, curry, family restaurants |
-| `action` | `reggaeone/ReggaeOne-Regular.ttf` | yes | jagged: arcades, motor shops, event boards |
+| `action` | `reggaeone/ReggaeOne-Regular.ttf` | yes | jagged: arcades, toy and hobby shops |
 | `outline` | `rampartone/RampartOne-Regular.ttf` | yes | standing letters with a shadow side: arcades, karaoke. Large sizes only |
 | `marker` | `yuseimagic/YuseiMagic-Regular.ttf` | yes | written with a marker: price cards, menus, notices |
 | `led` | `dotgothic16/DotGothic16-Regular.ttf` | yes | dot matrix: moving text, bus and parking displays |
 | `candy` | `cherrybombone/CherryBombOne-Regular.ttf` | kana only | bubbly kana and Latin, no kanji: sweets, toys |
+| `race` | `saira/SairaExpanded-Bold.ttf` | no | wide and squared: race gantries, tyre makers, motorsport boards |
 | `upright` | `bungee/Bungee-Regular.ttf` | no | made for upright signs with stacked letters |
 | `tall` | `bebasneue/BebasNeue-Regular.ttf` | no | narrow capitals: cinemas, gyms, clothes |
 | `slab` | `alfaslabone/AlfaSlabOne-Regular.ttf` | no | heavy slab: workshops, burgers, hardware |

@@ -19,6 +19,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
 | `overhead.py` | Footbridges and raised roads that cross above a city road |
+| `fronts.py` | Sixteen Japanese building fronts, put together from photos of walls and windows. `python3 fronts.py sheet.png` draws them all |
 | `gate.py` | The race gantry over the start, the finish and the checkpoints |
 | `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
 | `valley.py`, `regions.py` | Alpine levels with a `region`: great rocks, tall trees in groups, sharp tree shadows, gravel run-off, and the look of each part of the world |
@@ -81,7 +82,16 @@ The palette can also have `grass` (two colours, for `setback`) and `grip` (one).
 
 The roads follow Japanese rules, because the stores and signs are Japanese. Traffic keeps left, so the car starts in the left lane (`Level.StartRight`), `twin` lies on the right and ramps leave on the left unless told otherwise. Words on the road are `スピード落せ`, `急カーブ` and `止まれ`. Direction signs are green on expressways and blue on streets. [docs/city/construction.md](../../docs/city/construction.md#japanese-roads) has the list and the sources.
 
-Facade styles: `glass`, `ribbon`, `office`, `fins`, `piers`, `slab`, `flats`, `punched`, `stone`, `brick`. `walls` sets the colour of their solid parts. The palette needs no grass, rock, bush or tuft colours, but `road` needs a colour for `Tunnel` if there is one. Keep 50 m or more between stretches of road, so that buildings fit.
+Facade styles, all used unless `styles` picks some:
+
+| Kind | Styles |
+|---|---|
+| Photographed fronts | `glass`, `ribbon`, `office`, `fins`, `piers`, `slab`, `flats`, `punched`, `stone`, `brick`. `walls` sets the colour of their solid parts |
+| Japanese homes | `mansion_white`, `mansion_beige`, `mansion_brown`, `gallery` (balconies or open walkways), `stucco`, `siding` |
+| Small shared buildings on shopping streets | `pencil`, `striped` (firms' names on the windows), `metal` |
+| Japanese offices | `cast`, `bank`, `stone_grid`, `bands_dark`, `bands_grey`, `curtain`, `louvres` |
+
+The palette needs no grass, rock, bush or tuft colours, but `road` needs a colour for `Tunnel` if there is one. Keep 50 m or more between stretches of road, so that buildings fit.
 
 ## Alpine levels
 
