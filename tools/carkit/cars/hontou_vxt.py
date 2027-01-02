@@ -71,8 +71,6 @@ def extras(m, lv):
 
 
 SPEC["extras"] = extras
-# Few aftermarket parts were ever made for this class of car: it takes a sport exhaust and a roll cage, and nothing else bolts on.
-SPEC["generic"] = {"exhaust": ["sport"], "cage": ["full"]}
 # A pearl finish for the late, rounded coupe.
 SPEC["paint"] = "pearl"
 # A wide slab for the maker, a racing italic for numbers, a squared face for small print and a wide one for the main sponsor.
