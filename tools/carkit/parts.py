@@ -107,6 +107,8 @@ def line(spec, name, z):
 # ---------------------------------------------------------------- front, skirts, rear
 @builder("front", "lip", "canards")
 def front(m, spec, lv, option):
+    if lv > 1:                             # a thin lip near the ground doesn't show from far away
+        return
     zf, w = spec["length"][1], half(spec)
     y = m.under(w*.35, zf - .12)
     if y is None:
