@@ -1,6 +1,8 @@
 import * as THREE from '../lib/three.module.js';
 import {Car,World,findContacts,DEFAULTS,radians,SURFACES} from './car.js';
 import {DriverSf,DriverSfRide} from './drvsf.js';
+import {NativeSpringRide} from './candidate-ride.js';
+import {suspensionPresentation} from './suspension-profiles.js';
 import {profiles as references} from './profiles.js';
 import {roster} from './roster.js';
 import {MODEL_KEYS,loadOriginal,animateOriginal} from './models.js';
@@ -86,11 +88,12 @@ function updateVisual(c,mesh,p,alpha=1){
  if(mesh.original)animateOriginal(mesh.original,c,mesh.wheels);
 }
 const tune=k=>{const drive=profiles[k].FrontDrive;return {...DEFAULTS,...tunings[drive===0?'rwd':drive===1?'fwd':'awd']}};
-function setButtons(){$('#roster').value=profile in roster?profile:'';document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.setAttribute('aria-pressed',b.dataset.mode===mode)});document.querySelectorAll('[data-profile]').forEach(b=>{b.classList.toggle('active',b.dataset.profile===profile);b.setAttribute('aria-pressed',b.dataset.profile===profile)});$('#assist').disabled=mode==='sr2';$('#assist').setAttribute('aria-pressed',assists);$('#assist').innerHTML=(assists?'Assists on':'Assists off')+' <kbd>F</kbd>';$('#reverse').disabled=mode==='sr2';$('#boostSize').disabled=mode==='sr2';$('#boostRecharge').disabled=mode==='sr2';$('#boostMeter').hidden=mode==='sr2';$('#collisionMode').disabled=mode==='sr2';$('#speedPolicy').disabled=mode==='sr2';$('#reverse').setAttribute('aria-pressed',car?.dsf?.reverse||false)}
+function chooseRide(key,p){return $('#rideMode').value==='native'?new NativeSpringRide(p,suspensionPresentation[key]):new DriverSfRide(p)}
+function setButtons(){$('#roster').value=profile in roster?profile:'';document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.setAttribute('aria-pressed',b.dataset.mode===mode)});document.querySelectorAll('[data-profile]').forEach(b=>{b.classList.toggle('active',b.dataset.profile===profile);b.setAttribute('aria-pressed',b.dataset.profile===profile)});$('#rideMode').disabled=mode!=='dsf2';$('#rideDetail').textContent=mode!=='dsf2'?'Available in DRVSF V2.':$('#rideMode').value==='native'?'Recovered spring and damping response; adapted impulse scale and wheel travel.':'Original V16 four-corner suspension.';$('#assist').disabled=mode==='sr2';$('#assist').setAttribute('aria-pressed',assists);$('#assist').innerHTML=(assists?'Assists on':'Assists off')+' <kbd>F</kbd>';$('#reverse').disabled=mode==='sr2';$('#boostSize').disabled=mode==='sr2';$('#boostRecharge').disabled=mode==='sr2';$('#boostMeter').hidden=mode==='sr2';$('#collisionMode').disabled=mode==='sr2';$('#speedPolicy').disabled=mode==='sr2';$('#reverse').setAttribute('aria-pressed',car?.dsf?.reverse||false)}
 function spawn(){
  const p=profiles[profile];if(model)scene.remove(model.group);
  car=new Car(world,tune(profile));car.wheelPositions=Array.from({length:4},(_,j)=>[(j%2?1:-1)*p.Track/2,(j<2?-1:1)*p.Wheelbase/2]);
- if(mode!=='sr2'){car.dsf=new DriverSf(p);car.dsf.assist=assists;car.dsf.useArcadeGovernor=$('#speedPolicy').value==='arcade';car.dsf.advanced=mode==='dsf2';if(car.dsf.advanced)car.ride=new DriverSfRide(p);car.dsf.boost.configure(Number($('#boostSize').value),Number($('#boostRecharge').value));}const x=(Number($('#surface').value)-1)*60,scenario=$('#impactScenario').value;
+ if(mode!=='sr2'){car.dsf=new DriverSf(p);car.dsf.assist=assists;car.dsf.useArcadeGovernor=$('#speedPolicy').value==='arcade';car.dsf.advanced=mode==='dsf2';if(car.dsf.advanced)car.ride=chooseRide(profile,p);car.dsf.boost.configure(Number($('#boostSize').value),Number($('#boostRecharge').value));}const x=(Number($('#surface').value)-1)*60,scenario=$('#impactScenario').value;
  const pilot=mode!=='sr2'&&$('#collisionMode').value!=='legacy';
  const start=scenario==='wall'?new THREE.Vector3(-76,0,0):scenario==='free'?new THREE.Vector3(x,0,35):new THREE.Vector3(x,0,20);
  const heading=scenario==='wall'?-Math.PI/2:0;
@@ -102,7 +105,7 @@ function spawn(){
  parked.impactAge=Infinity;parked.impactRamp=0;parked.lastImpact=null;
  parked.dsf=pilot?new DriverSf(profiles.bubbi):null;
  if(parked.dsf){parked.dsf.assist=false;parked.dsf.advanced=mode==='dsf2';}
- parked.ride=parked.dsf?.advanced?new DriverSfRide(profiles.bubbi):null;
+ parked.ride=parked.dsf?.advanced?chooseRide('bubbi',profiles.bubbi):null;
  elapsed=distance=0;setButtons();notice('Free drive • '+p.Label);chaseRig.reset();cameraSnap=true;
 }
 let noticeUntil=0;function notice(s){$('#notice').textContent=s;$('#notice').style.opacity=1;noticeUntil=performance.now()+3800}
@@ -119,7 +122,7 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{changeMode(b.
 $('#assist').onclick=()=>{toggleAssist();$('#assist').blur()};$('#reverse').onclick=()=>{reverse();$('#reverse').blur()};$('#reset').onclick=()=>{spawn();$('#reset').blur()};$('#pause').onclick=()=>{pause();$('#pause').blur()};$('#surface').onchange=()=>{spawn();$('#surface').blur()};
 for(const [key,p] of Object.entries(roster)){const opt=document.createElement('option');opt.value=key;opt.textContent=p.Label.replace(/ \((?:RWD|FWD|AWD)\)$/,'');$('#roster').append(opt)}$('#boostSize').onchange=$('#boostRecharge').onchange=()=>{spawn();document.activeElement.blur()};
 $('#speedPolicy').onchange=()=>{if(car.dsf)car.dsf.useArcadeGovernor=$('#speedPolicy').value==='arcade';$('#speedPolicy').blur();notice(car.dsf?.useArcadeGovernor?'DSF reference governor':'Powertrain limited · no arcade governor')};
-$('#collisionMode').onchange=$('#impactScenario').onchange=()=>{spawn();document.activeElement.blur()};
+$('#rideMode').onchange=$('#collisionMode').onchange=$('#impactScenario').onchange=()=>{spawn();document.activeElement.blur()};
 $('#cameraMode').onchange=()=>{changeCamera($('#cameraMode').value);$('#cameraMode').blur()};
 $('#reduceShake').onchange=()=>{reduceShake=$('#reduceShake').checked;$('#reduceShake').blur()};
 $('#roster').onchange=()=>{if($('#roster').value)changeProfile($('#roster').value);else changeProfile('rwd');$('#roster').blur()};

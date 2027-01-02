@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {Vector3} from './dist/lib/three.module.js';
 import {Car,World,DEFAULTS} from './dist/js/car.js';
 import {DriverSf,DriverSfRide} from './dist/js/drvsf.js';
+import {NativeSpringRide} from './dist/js/candidate-ride.js';
+import {suspensionPresentation} from './dist/js/suspension-profiles.js';
 import {roster} from './dist/js/roster.js';
 import {profiles} from './dist/js/profiles.js';
 import {tunings} from './dist/js/tunings.js';
@@ -50,7 +52,7 @@ const flat={surface:'Tarmac',at:[-100,0,-100,100,0,-100,100,0,100,-100,0,100],tr
 const world=new World({ground:[flat],walls:[[-10,-40,-10,40,0,2]]});
 function create(key,loc,heading,speed){
  const p=roster[key],c=new Car(world,{...DEFAULTS,...tunings[p.FrontDrive===1?'fwd':'rwd']});c.wheelPositions=Array.from({length:4},(_,i)=>[(i%2?1:-1)*p.Track/2,(i<2?-1:1)*p.Wheelbase/2]);c.place(new Vector3(loc[0],0,loc[1]),heading);
- c.dsf=new DriverSf(p);c.dsf.assist=false;c.dsf.advanced=true;c.ride=new DriverSfRide(p);c.model.speed=speed;c.dsf.omega.fill(speed/p.WheelRadius);c.impulseCollisions=true;c.collisionShape=collisionShape(key,p);c.collision3D=shape3D(key,p);return c;
+ c.dsf=new DriverSf(p);c.dsf.assist=false;c.dsf.advanced=true;c.ride=process.argv.includes('--ride')?new NativeSpringRide(p,suspensionPresentation[key]):new DriverSfRide(p);c.model.speed=speed;c.dsf.omega.fill(speed/p.WheelRadius);c.impulseCollisions=true;c.collisionShape=collisionShape(key,p);c.collision3D=shape3D(key,p);return c;
 }
 function step(cars,compound=true){for(const c of cars)c.step();if(compound)solveCompoundContacts(world,cars,1/60,curved);else solvePilotContacts(world,cars,1/60,true);for(const c of cars)assert(Number.isFinite(c.at.x+c.at.y+c.at.z+c.model.speed+c.dsf.yawRate+c.ride.pitchRate+c.ride.rollRate));}
 const p=create('coyote',[0,20],0,12),t=create('bubbi',[0,4],0,0);let hit;

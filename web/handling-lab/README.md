@@ -46,3 +46,7 @@ New default: fitted collision shapes from our own GLBs, 3D box contact, wheel cy
 
 ## V16 curved contacts and articulated joint bench
 Reconstructed all six ordinary primitive pair algorithms, with 4,700 source-instruction comparisons. Native curved contacts are the new default; V15 faceted cylinders and earlier planar modes remain selectable. The separate `dist/articulation.html` demonstrates the source-informed coupled joint solver and link impulse response. Run `node check-native-curved-contact.mjs`, `node check-compound-contact.mjs --curved`, and `node check-articulated-impulse.mjs`. See [curved solver](../../godot/DRVSF-NATIVE-CURVED-SOLVER.md) and [articulated solver](../../godot/DRVSF-NATIVE-ARTICULATED-SOLVER.md). Actual Carkit detachable-part frames and geometry are future model upgrades.
+
+
+## V17 native-informed suspension comparison
+The default V17 ride uses recovered spring/damper law, linear impulse gain and donor-specific visual wheel bounds. V16 remains selectable. The exact 25 Hz scheduler and full contact vector reference are independently tested; the live adapter distributes impulses over 240 Hz substeps. Run `node check-native-suspension.mjs`, `node check-native-ride-pilot.mjs`, and `node check-compound-contact.mjs --curved --ride`. See [native suspension evidence and limits](../../godot/DRVSF-NATIVE-SUSPENSION.md).
