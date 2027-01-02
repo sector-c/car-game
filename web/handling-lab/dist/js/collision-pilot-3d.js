@@ -89,7 +89,7 @@ function fromCar(c){
  const vertical=c.ride?.verticalSpeed??c.rise*60;
  const orig=vec(c.at),before=vec(c.before),velocity=[Math.sin(travel)*c.speed,vertical,-Math.cos(travel)*c.speed];
  const angular=basisTransform(basis,[pitch,-yaw,-roll]);
- return {car:c,shape:c.collision3D,p,mass:p.Mass,inertia:[p.PitchInertia,p.YawInertia,p.RollInertia],origin:before,before,baseOrigin:orig,step:sub(orig,before),basis,velocity,baseVelocity:velocity,angular,baseAngular:angular,impact:0,contactSpeed:0,kind:'',last:null};
+ return {car:c,shape:c.collision3D,p,mass:c.dsf?.physicalMass??p.Mass,inertia:c.dsf?.inertia??[p.PitchInertia,p.YawInertia,p.RollInertia],origin:before,before,baseOrigin:orig,step:sub(orig,before),basis,velocity,baseVelocity:velocity,angular,baseAngular:angular,impact:0,contactSpeed:0,kind:'',last:null};
 }
 const wallCompound=w=>{
  const t=[w.tx,0,w.tz],n=[-w.tz,0,w.tx],up=[0,1,0],p=box([w.x+w.tx*w.length/2,(w.low+w.high)/2,w.z+w.tz*w.length/2],[n,up,t],[w.halfThickness??.75,(w.high-w.low)/2,w.length/2],'Concrete','Concrete wall');
@@ -156,3 +156,4 @@ export function solveCompoundContacts(world,cars,dt=1/60,curved=false){
  }
  for(const b of bodies)intoCar(b,dt);
 }
+

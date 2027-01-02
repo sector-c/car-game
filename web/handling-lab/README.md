@@ -50,3 +50,22 @@ Reconstructed all six ordinary primitive pair algorithms, with 4,700 source-inst
 
 ## V17 native-informed suspension comparison
 The default V17 ride uses recovered spring/damper law, linear impulse gain and donor-specific visual wheel bounds. V16 remains selectable. The exact 25 Hz scheduler and full contact vector reference are independently tested; the live adapter distributes impulses over 240 Hz substeps. Run `node check-native-suspension.mjs`, `node check-native-ride-pilot.mjs`, and `node check-compound-contact.mjs --curved --ride`. See [native suspension evidence and limits](../../godot/DRVSF-NATIVE-SUSPENSION.md).
+
+
+## V18 coupled native-informed vehicle job
+
+The default DRVSF comparison now selects V18. V17 and V16 remain selectable in Physics Comparison. The new mode combines the recovered ordinary gearbox, clutch, differential, steering, pressure, contact history, tire, spring, load redistribution and ancillary force equations with a 25 Hz vehicle job and a 120 Hz 3D rigid-body update. The native physical mass uses the source constructor's 1.732925534 conversion; the matching linear impulse scale cancels, while angular momentum is updated using the source inertia. The speedometer remains true km/h, and the source speed governor is optional.
+
+The world, model dimensions, terrain witness generation and cross-car collision adapter remain our independent implementation. The native ground-plane contact adapter handles chassis bottoming/landing; it is not the retail map collision engine. Native mode's F switch selects the traced alternate direct-steer branch. The explicit reverse toggle is the lab input policy, not a forced change to the recovered native automatic reverse logic.
+
+Run from this folder:
+
+```sh
+node check-native-coupled-boundaries.mjs
+node check-native-ancillary.mjs
+node check-native-coupled.mjs
+```
+
+See [V18 native coupling research](../../godot/DRVSF-NATIVE-COUPLED-VEHICLE.md).
+
+The V18 speed-policy regression tests equal nonbinding boost/speed, a synthetic 20 m/s binding cap (148.0 km/h unrestricted vs 72.0 capped), and true-speed distance consistency.

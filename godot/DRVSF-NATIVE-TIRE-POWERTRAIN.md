@@ -113,7 +113,7 @@ The tire model blends continuously from elastic grip to dissipative sliding base
 
 Exact scalar formulas are in `native-tire-reference.mjs`. It consumes native-coordinate velocity, orthogonal wheel axes, surface normal, native pressure, prior filters and contact history. The per-job outputs are native force-output vectors and scalar; their final conversion into chassis impulses needs the downstream job integration. They are **not calibrated newtons**. Both ordinary longitudinal and lateral outputs were verified on synthetic cases. Nonordinary wheel byte177, disabled forward output, and contact rejection paths are source-inspected; the broader numeric suite covers ordinary enabled-forward contacts, including rejected attenuation, reverse, high/low speed, material-extra and arbitrary normals.
 
-SPU 0xDB9350 adds a separate rolling-resistance vector, proportional to wheel longitudinal speed × max(1,abs(speed)) × (−.25×p13/wheelCount) × surface lookup × max(0,runtime+0). This is outside the combined-slip boundary.
+SPU 0xDB9350 adds a separate rolling-resistance vector, proportional to wheel longitudinal speed × min(1,abs(speed)) × (−.25×p13/wheelCount) × surface lookup × max(0,runtime+0). This is outside the combined-slip boundary.
 
 ## 3. Steering and drift recovery (PPU 0x599D78 onward)
 
@@ -121,7 +121,7 @@ The source computes front-wheel and body slip angles from different velocities, 
 
 Confirmed defaults from the PPU initializer: p379=1, p380=1, p381=2, p382=.05, p383=10, p384=30, p385=1.5, p386=3, p387=2.5, p388=1, p389=7, p390=3, p391=1, p470=15, p494=p495=0. All 150 vehicle records resolve those IDs; many override the slew parameters. None override p494 or p495 in these base records, so the optional direct-input path is disabled there by default. The final steering block is independently verified against the native instructions. Upstream target formula at 0x59A258–29C and velocity handling were traced separately but are not yet part of the same numerical parity claim. Native sign conventions must be translated explicitly into our game axes; reverse currently needs more integrated checks.
 
-## 4. Next gate before V18
+## 4. Next gate before V18 (historical; see the completed V18 ordinary coupling report)
 
 Keep V17 as the stable playable baseline. Do not substitute these independently tested components into the planar lab with guessed pressure, output scaling, differential correction or scheduling. Next work:
 
@@ -131,3 +131,7 @@ Keep V17 as the stable playable baseline. Do not substitute these independently 
 4. Validate coupled stepping with representative direct-donor profiles and independent synthetic traces, including brake/launch, reverse, steady speed, drift recovery, bump/curb, and split traction. Then add selectable V18 and compare against V17. Retail trace measurements remain the final external validation; static source recovery is not proof of identical driving feel.
 
 The current work establishes the actual architecture and key numerical boundaries, significantly reducing uncertainty around why Driver feels different. It does not yet establish the complete original 3D runtime.
+
+
+**V18 follow-up:** [ordinary native coupled vehicle pipeline](DRVSF-NATIVE-COUPLED-VEHICLE.md). The complete runtime gearbox and differential, corrected non-driven tire output, rolling resistance, adaptive load and steering preparation are now independently tested and integrated in the browser comparison. The rolling-resistance minimum above supersedes the earlier mistaken maximum.
+

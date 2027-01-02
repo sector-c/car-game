@@ -131,7 +131,7 @@ export class World {
       const px = x - t.a[0], pz = z - t.a[2], u = (px * t.vz - pz * t.vx) / t.det, v = (t.ux * pz - t.uz * px) / t.det;
       if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue;
       const y = t.a[1] - (t.nx * px + t.nz * pz) / t.ny;
-      if (y <= top && y >= bottom && (!best || y > best.y)) best = { y, ny: t.ny, surface: t.surface };
+      if (y <= top && y >= bottom && (!best || y > best.y)) best = { y, nx: t.nx, ny: t.ny, nz: t.nz, surface: t.surface };
     }
     return best;
   }
@@ -202,6 +202,15 @@ export class Car {
       this.shoveX *= t.HitFade;
       this.shoveZ *= t.HitFade;
       if (this.contact) { this.shoveX += this.contact.x * t.HitPush; this.shoveZ += this.contact.z * t.HitPush; }
+    }
+    if(this.dsf?.stepCar){
+      this.dsf.stepCar(this,{steer:this.steer,gas:this.gas,brake:this.brake,handbrake:this.handbrake,boost:!!this.boost},1/60);
+      if(!this.impulseCollisions){
+        this.wallPush=this.world.hold(this.at,-radians(this.model.heading+this.model.visibleSlide),this.before.x,this.before.z);
+        this.model.speed=Math.max(0,this.model.speed-this.wallPush*this.tuning.WallLoss);
+        this.at.x+=this.shoveX;this.at.z+=this.shoveZ;this.pose();
+      }
+      return;
     }
     if(this.ride) this.advancedSuspension(); else this.suspension();
     const input = { steer: this.steer, gas: this.gas, brake: this.brake, handbrake: this.handbrake, boost: Boolean(this.boost), surface: this.surface, airborne: this.airborne, wallPush: this.wallPush, carPush: Math.abs(this.shoveX) + Math.abs(this.shoveZ) };
@@ -321,3 +330,4 @@ function exit(box, direction, from, half) {
   }
   return from.clone();
 }
+

@@ -116,7 +116,7 @@ function nearbyWalls(world,a){
 }
 function fromCar(c){
  const body=rad(c.model.heading+c.model.visibleSlide),travel=rad(c.model.heading);
- return {car:c,origin:[c.at.x,c.at.z],before:[c.before.x,c.before.z],y:c.at.y,angle:body,velocity:mul(forward(travel),c.model.speed),yawRate:c.dsf?.yawRate??0,shape:c.collisionShape,mass:c.collisionShape.mass,inertia:c.collisionShape.inertia,impact:0,kind:'',contactSpeed:0};
+ return {car:c,origin:[c.at.x,c.at.z],before:[c.before.x,c.before.z],y:c.at.y,angle:body,velocity:mul(forward(travel),c.model.speed),yawRate:c.dsf?.yawRate??0,shape:c.collisionShape,mass:c.dsf?.physicalMass??c.collisionShape.mass,inertia:c.dsf?.inertia?.[1]??c.collisionShape.inertia,impact:0,kind:'',contactSpeed:0};
 }
 function mark(a,b,hit,kind){
  if(hit.impulse>a.impact){a.impact=hit.impulse;a.contactSpeed=hit.closingSpeed;a.kind=kind;}
@@ -159,3 +159,4 @@ export function solvePilotContacts(world,cars,dt=1/60,native=false){
  }
  for(const a of bodies)intoCar(a,dt);
 }
+

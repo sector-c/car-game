@@ -49,3 +49,7 @@ The Carkit comparison applies source-informed donor travel bounds to our own res
 
 Run from web/handling-lab:
 `node check-native-suspension.mjs`, `node check-native-ride-pilot.mjs`, `node check-compound-contact.mjs --curved --ride`.
+
+
+**V18 follow-up:** [ordinary coupled vehicle pipeline](DRVSF-NATIVE-COUPLED-VEHICLE.md). PPU 0x5BB05C–0x5BB06C constructs the rigid body with mass p0 × 1.732925534, cancelling the matching linear impulse gain. The V17 comparison's unscaled mass caused extra rebound; V18 preserves the exact 25 Hz impulse schedule (no smoothing) and uses the recovered mass and inertia. All 14 lab profiles settle after the .7m drop.
+

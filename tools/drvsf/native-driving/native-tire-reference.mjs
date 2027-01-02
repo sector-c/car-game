@@ -26,9 +26,10 @@ export function nativeTire(i,h) {
  const U=Math.hypot(angle/(P/L),slip/(P/B));let G=h[0x3334]+h[0x3330]*h[0x3338]/(speed+h[0x3330]);const v2=dot(V,V)*.2;
  if(v2<3)G+=G*25*clamp(2*(1.2-m),0,1)*Math.max(0,(1-Math.abs(1-2*steerState))*(1/(v2+1)-.25));
  const d=dot(V,V)>5?mul(W,-1/Math.max(1,speed)):mul(lowVec,-100/3),K=mul(d,lateralCap*G*A);
- let side,forwardScalar;
- if(U>=1){side=mul(S,dot(K,S));forwardScalar=forwardFlag?dot(K,F):0;}else{side=mul(S,dot(add(mul(K,U),mul(S,-lateral*G*A*(1-U))),S));forwardScalar=A*longForce*G*(1-U)+U*dot(forwardFlag?K:oldSideForce,F);}
- let forward=mul(F,forwardScalar);
+ let side,forwardForceScalar;
+ if(U>=1){side=mul(S,dot(K,S));forwardForceScalar=dot(K,F);}else{side=mul(S,dot(add(mul(K,U),mul(S,-lateral*G*A*(1-U))),S));forwardForceScalar=A*longForce*G*(1-U)+U*dot(K,F);}
+ let forwardScalar=forwardFlag?forwardForceScalar+(U<1?G*dot(oldSideForce,F):0):0;
+ let forward=mul(F,forwardForceScalar);
  if(weightState>.5){const q=1+2*(weightState-.5)*(h[0x359c]*h[0x3598]/(h[0x359c]+Math.abs(long-circ))+h[0x3594]-1);side=mul(side,q);forward=mul(forward,q);forwardScalar*=q;}
  if(materialExtra>0){const q=clamp(1+materialExtra*(h[0x3588]-1),0,2);side=mul(side,q);forward=mul(forward,q);forwardScalar*=q;if(h[0x356c]>0){const drag=(h[0x356c]/h[0x3574]-h[0x356c]/(speed+h[0x3574]))*A*scale0,extra=mul(d,drag);side=add(side,mul(S,dot(extra,S)*h[0x3570]));forward=add(forward,mul(F,dot(extra,F)));if(forwardFlag)forwardScalar+=dot(extra,F);}}
  return {side,forward,forwardScalar,angle,filteredAngle,slip,filteredSlip,U,alignment,materialScale};
