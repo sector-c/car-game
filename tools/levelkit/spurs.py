@@ -557,7 +557,7 @@ def build(lv, g, mats, tint_road, Bag):
         across = np.linspace(-sp.w/2, sp.w/2, 5)
         U = np.stack([np.broadcast_to(across[None]/3, R.shape[:2]), np.repeat(T[:, None]/3, 5, 1)], -1)
         tri = facing_up(Q, strip(R))
-        worn = .70 if sp.kind == "highway" else 1          # as dark as the racing road with its wear on top
+        worn = (.85 if lv.night else .70) if sp.kind == "highway" else 1          # as dark as the racing road with its wear on top
         road.add("road_" + surf, Q, tri, U.reshape(-1, 2), tint_road(Q)*worn)
         g.mesh(f"drive_{sp.surface}_spur_{sp.n}", [dict(pos=Q, tri=tri, material=0)])
         for s in ("left", "right"):
@@ -604,7 +604,7 @@ def gore(sp, s, road, over, lv, tint_road):
     P = np.array(rows)
     P[..., 1] += .006
     t = facing_up(P.reshape(-1, 3), strip(P))
-    road.add("road_" + sp.surface.rstrip("2"), P.reshape(-1, 3), t, P.reshape(-1, 3)[:, [0, 2]]/3, tint_road(P.reshape(-1, 3))*(.70 if sp.kind == "highway" else 1))
+    road.add("road_" + sp.surface.rstrip("2"), P.reshape(-1, 3), t, P.reshape(-1, 3)[:, [0, 2]]/3, tint_road(P.reshape(-1, 3))*((.85 if lv.night else .70) if sp.kind == "highway" else 1))
     if sp.kind == "highway":
         return
     # hatching: short white bars across the wedge

@@ -30,6 +30,29 @@ A valley floor is a wide, fast, nearly flat road. The mountains are around it, n
 
 Pixels per metre: tarmac 55, dirt road 30 to 40, verge and meadow 9 to 30, rock 40, tree branches 20, signs 40 to 90. The alpine circuit is sharper everywhere, so use its numbers.
 
+## Leaving the highway
+
+![A highway junction onto gravel, road markings, a log cabin and a lodge in Anvil Valley](junction.jpg)
+
+The dirt course uses part of the paved one, and the places where it leaves and joins are the best thing in it.
+
+- **It is a junction, not a seam.** The race bends away while the highway carries straight on behind a row of printed boards on stone blocks. You see where the other road goes, and that it is closed.
+- **You cross the highway's own edge line.** It runs on at a slant over the mouth, and the tarmac ends along it. The loose road never starts square across the road.
+- **Gravel is carried onto the tarmac.** The first stretch has a picture of its own, in which gravel thins out over dusty tarmac, and the road is clean again after about 30 m.
+- **Something stands there.** A small shop faces the junction, with spectators before it.
+
+## Paint and tarmac
+
+- Dashes in the middle are 3.0 m long with 3.8 m between them, and the line is solid in and before corners. Both edges have a narrow line.
+- The tarmac picture covers half the road, 3.2 by 7.2 m, and is mirrored. It is dark in the middle, near (60, 60, 60), and up to (90, 90, 90) in the last half metre beside the edge line, where dust lies.
+- The original's middle line is white. Ours is yellow, as on real roads in the United States, and [double where nobody may overtake](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/part3.pdf).
+
+## Buildings
+
+- About ten log cabins stand along the tarmac course, 7 m high and 25 to 50 m from the road, with 142 triangles each. They come singly.
+- One village lies on both sides of a slow part: long white lodges with dark roofs, 42 m long and 10 to 12 m high, and one larger house of 1,001 triangles 41 m from the road. Behind them the rock wall rises, which makes it look higher.
+- The dirt course also crosses a bridge with a plank floor. We have none yet.
+
 ## Not all mountains are the same
 
 ![The same road in the Sierra Nevada, the Rockies and the Swiss Alps](three_regions.jpg)
@@ -46,7 +69,7 @@ Each region in `tools/levelkit/regions.py` sets the colours, the trees and the r
 | Trees | Spruce, with larch and stone pine higher up, [by altitude](https://www.geo.uzh.ch/microsite/alpecole/static/course/lessons/12/12b.htm). Branches down to the ground | Pine and fir about half and half. Ponderosa pine has [orange-brown bark, an open crown](https://ucanr.edu/site/forest-research-and-outreach/ponderosa-pine-pinus-ponderosa) and a bare lower trunk. Oaks on the valley floor | [Dense spruce and fir, lodgepole pine, and aspen in the valley bottoms](https://home.nps.gov/glac/learn/education/life_zones.htm), yellow in autumn |
 | Spacing | Closed woods with sharp edges against the meadow | Open. Near [100 big trees per hectare](https://link.springer.com/10.1186/s42408-018-0008-6) before fires were put out | Closed and dark |
 | Ground | Grazed turf, bright green, up to the rock. Summer pasture is [about 11% of Switzerland](https://www.publish.csiro.au/rj/Fulltext/RJ18031) | Dry golden grass, pine needles, pale granite sand | Grey-green grass and low shrubs |
-| People's marks | Villages, chalets, hay, cable cars | Hardly any: a fence, a hut, a parking place | The same |
+| People's marks | Villages, chalets, hay, cable cars | Few: log cabins, a white lodge, a fence, a parking place | The same |
 | Road | White lines | [Yellow centre line](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/part3.pdf), white edges, [yellow diamond signs](https://mutcd.fhwa.dot.gov/HTM/2009/part2/part2c.htm) | The same |
 
 So a Swiss valley reads as green, open and lived in, with snow on top. A Sierra valley reads as tall, dry and golden, under one pale wall. The Rockies read as dark woods under banded grey steps.
@@ -59,8 +82,9 @@ So a Swiss valley reads as green, open and lived in, with snow on top. A Sierra 
 - Each tree near the road is thrown along the sunlight as a flat jagged outline and drawn into one small picture per chunk, with the method the city uses for buildings.
 - Trees stand in groups decided by a noise map, and the nearest slopes get real flat trees instead of a painted wood.
 
+- `highway.py` paints the lines, dusts the edges and builds the changeover wherever the surface changes. `lodges.py` has the two buildings.
+
 ## Not done yet
 
-- No people, no river, and no tunnel through rock.
-- The huts are alpine ones in every region.
+- No people, no river, no plank bridge, and no tunnel through rock.
 - Yellow diamond warning signs are missing. Corner boards are black on yellow in North America.

@@ -19,7 +19,7 @@ The tools are in `sector-c/car-game` under `tools/levelkit`, the sign lettering 
 
 ## How the originals are built
 
-Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/alpine/construction.md` and `docs/valley/construction.md`.
+Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/alpine/construction.md`, `docs/valley/construction.md` and `docs/canyon/construction.md`.
 
 **Everywhere**
 
@@ -76,6 +76,19 @@ Measured from a console course through a North American granite valley.
 - **Plant trees in groups with meadow between them.** Most stand 12 to 30 m from the middle of the road. Mix heights from 8 to 30 m.
 - **Throw sharp tree shadows in streaks.** 15 to 30% of the road, with long sunny runs between. Even dapple everywhere looks like a tunnel.
 - **Put gravel run-off outside corners.**
+- **Turn from highway to gravel at a junction, never at a seam.** The race bends away, crosses the highway's white edge line at a slant, and the highway carries on behind printed boards. Gravel lies on the tarmac for the next 30 m.
+- **Paint the road properly.** Dashes of 3 m with 4 m between them, a solid line in and before corners, narrow edge lines, and tarmac that gets paler and dustier in its last half metre.
+- **Add a few buildings.** Single log cabins 25 to 50 m from the road, one group of white lodges under the rock wall, and something at each junction.
+
+**Desert canyons**
+
+Measured from a console rally course and a photo spot on a canyon's rim.
+
+- **The view goes down.** The far rim stands at eye level and the horizon is a straight line. Nothing tall grows between the road and the edge, and a low stone wall is all that stands there.
+- **Show the canyon in places, and flat-topped hills the rest of the time.** They stand only 2 to 10 degrees up.
+- **Hard beds are cliffs, soft beds are slopes,** and every bed runs level through all walls and hills. Pale on top, red below, grey at the bottom. Shade and distance are blue.
+- **Keep the road loose and busy.** About 10 m wide, 11 corners per km, half the road under 80 m radius, no straight over 250 m.
+- **Keep the ground brown and open.** Single low round trees, belts of blond grass, boulders, tape and orange netting.
 
 **Which mountains?**
 
@@ -84,12 +97,13 @@ Not all mountains are the same. Settle the region first, because it decides the 
 - **Swiss Alps (`alps`):** green, open and lived in. Bright turf runs up past the woods, because forest was cleared for grazing. Dark spruces with branches down to the ground, larch higher up. Cool grey walls and sharp peaks with snow. Chalets, villages, hay, cable cars. White lines.
 - **Sierra Nevada (`sierra`):** tall, dry and golden. Pale granite without layers, sheer faces and round domes, no snow. Pines with orange-brown bare trunks and sky between them, woods nearly to the top. Golden grass, pale sand. Hardly any buildings. Yellow centre line.
 - **Rockies (`rockies`):** dark woods under banded steps. Layered limestone in light and dark beds with snow on the ledges, dense spruce, yellow aspen at the meadow's edge. Yellow centre line.
+- **Desert canyon (`desert`):** brown, bare and wide. Level beds of red and pale rock, flat-topped hills, junipers and pinyon pines lower than a house, blond grass. Yellow centre line.
 - **Another place:** look up its rock, tree line, main trees, ground and road markings first, then add a region to `regions.py`. Measured or sourced facts go in the docs.
 
 ## Workflow
 
 1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. A 7 km level takes one to two minutes to build and is about 50 MB.
-2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a city, `levels/murmel_ring.py` for high mountains or any circuit, `levels/anvil_valley.py` for a forest valley or any other mountain region.
+2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a city, `levels/murmel_ring.py` for high mountains or any circuit, `levels/anvil_valley.py` for a forest valley or any other mountain region, `levels/ochre_rim.py` for a desert canyon.
 3. **Draw the road** with `line` and `heights`. Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
 4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
 5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
@@ -154,10 +168,13 @@ Set `place="alpine"`. Everything of a country level works, with three more sides
 
 ### Regions and great rocks
 
-- Set `region` to `alps`, `sierra` or `rockies`. It fills in everything the file does not set, so `palette={}` is enough to start.
+- Set `region` to `alps`, `sierra`, `rockies` or `desert`. It fills in everything the file does not set, so `palette={}` is enough to start.
 - `--region NAME` builds the same road in another region as NAME_REGION. Put the pictures side by side: if they look alike, the region is not coming through.
 - `cliffs` places the rocks, the landmark first. `runoff` is the gravel roadside. The README lists the keys.
 - Point the sun at the landmark's face: a face that looks south wants `sun=(38, 150)`.
+- To leave a highway for a loose road, or to join one, put a `highway` spur where `surface` changes, on the outside of the bend: `angle=24` to leave, `angle=158` to join. The changeover and the lines follow it by themselves.
+- `cabins` and `lodges` place buildings beside the road. They need flat ground, and the build prints `FAIL` where there is none.
+- `canyon` cuts a canyon beside the road, in place of `rim` and `peaks`, and `mesas` adds flat-topped hills. Draw the road along the near rim and read `map.png`: the canyon must not reach the side where you put a side road.
 - Build at most two levels at the same time. Each needs up to 6 GB of memory.
 
 ## City
@@ -287,6 +304,8 @@ Put them beside a picture of the style you are after. Differences are easier to 
 - Mountains: trees that turn black against the light. Raise their dark colour.
 - Mountains: a landmark that looks like a muffin or a pleated curtain. Give it another `seed`, or a different `width` and `face`.
 - Mountains: you can't say which part of the world it is. Check rock, trees, grass and centre line against "Which mountains?".
+- Desert: orange or white rock that glows. Lower `canyon_light`, and darken the ground before the rock.
+- A surface that changes along a straight cut across the road. Give the level a region, and add a `highway` spur if one side is tarmac.
 - City: shops that look alike. Check that names, scripts, shapes and colours change from door to door.
 - Country: grass or dirt that looks like a carpet. Use a picture that covers more ground, and duller colours.
 - Country: tufts as tall as the car's doors. Make them smaller and plant more.

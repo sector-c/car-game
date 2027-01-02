@@ -1,4 +1,4 @@
-"""Ochre Rim: a 2.2 km dirt circuit. Fast along the canyon's edge with nothing but a low wall beside you, and back through the junipers."""
+"""Ochre Rim: a 2.3 km dirt circuit. Fast along the canyon's edge with nothing but a low wall beside you, and back through the junipers."""
 SPEC = dict(
     name="ochre_rim", title="Ochre Rim", brand="OCHRE RIM", seed=61, loop=True, place="alpine", region="desert", heading=80, width=11.0,
     line=[
