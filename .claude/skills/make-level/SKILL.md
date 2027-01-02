@@ -14,12 +14,12 @@ The tools are in `sector-c/car-game` under `tools/levelkit`, the sign lettering 
     pip install numpy pillow
     cd tools/levelkit
     python3 build.py levels/NAME.py /tmp/out --check               # map and checks, a few seconds
-    python3 build.py levels/NAME.py ../../godot/levels             # the whole level, about a minute
+    python3 build.py levels/NAME.py ../../godot/levels             # the whole level, one to two minutes
     python3 build.py levels/NAME.py ../../godot/levels --night     # the same level after dark, as NAME_night
 
 ## How the originals are built
 
-Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/alpine/construction.md`, `docs/valley/construction.md` and `docs/canyon/construction.md`.
+Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/city/regions.md` for cities outside Japan, `docs/alpine/construction.md`, `docs/valley/construction.md` and `docs/canyon/construction.md`.
 
 **Everywhere**
 
@@ -103,7 +103,7 @@ Not all mountains are the same. Settle the region first, because it decides the 
 ## Workflow
 
 1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. A 7 km level takes one to two minutes to build and is about 50 MB.
-2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a city, `levels/murmel_ring.py` for high mountains or any circuit, `levels/anvil_valley.py` for a forest valley or any other mountain region, `levels/ochre_rim.py` for a desert canyon.
+2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a Japanese city, `levels/alder_avenue.py` for an American one, `levels/murmel_ring.py` for high mountains or any circuit, `levels/anvil_valley.py` for a forest valley or any other mountain region, `levels/ochre_rim.py` for a desert canyon.
 3. **Draw the road** with `line`, `heights` and `width` (see "Road widths"). Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
 4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
 5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
@@ -215,7 +215,7 @@ Set `place="city"`. The ground is flat at height 0, and `heights` decides what t
 - Allow 170 m of ramp for 10 m of height. Change from `street` to `parapet` just before the ramp starts to rise.
 - Use `railing` where there is something to see, and `panel` to close a side before a view opens. `twin` makes an expressway feel wide. It is scenery, 10 m across, and needs that room. It goes on the right, because traffic keeps left.
 - `buildings` sets their usual `height`, the share of `towers`, `density`, `styles` and wall colours. Low `flats`, `punched` and `brick` with `density=.6` read as a suburb. `glass`, `ribbon`, `office` and `fins` with more towers read as a business district.
-- There are 32 facade styles, and all are used unless `styles` picks some. Name a style more than once to see it more often. The six cut from street photos of buildings in Japan look the most real, so use them most: `danchi`, `walkway`, `hotel`, `square`, `blue_bands`, `steel_bands`. Sixteen more are Japanese: homes with balconies and washing (`mansion_*`, `gallery`, `stucco`, `siding`), shared buildings with firms' names on the windows (`pencil`, `striped`), and offices (`bands_*`, `curtain`, `bank` and more). The README has the list. For a city elsewhere, name the styles that fit. Variety of fronts is what a real street has most of, so add fronts before you add props.
+- A city in Japan has 32 facade styles, and all are used unless `styles` picks some. Name a style more than once to see it more often. The six cut from street photos of buildings in Japan look the most real, so use them most: `danchi`, `walkway`, `hotel`, `square`, `blue_bands`, `steel_bands`. Sixteen more are Japanese: homes with balconies and washing (`mansion_*`, `gallery`, `stucco`, `siding`), shared buildings with firms' names on the windows (`pencil`, `striped`), and offices (`bands_*`, `curtain`, `bank` and more). The README has the list. For a city elsewhere, name the styles that fit. Variety of fronts is what a real street has most of, so add fronts before you add props.
 - **Make streets lopsided** with `setback`: `setback=dict(left=0, right=[(0, 26), (215, 0)])` puts 26 m of park with rows of trees on the right, then buildings again. Swap sides every 200 m or so, and never open both at once for long.
 - **Widen the main street** to 12 to 13 m with `lanes=3`. Keep 9 to 9.5 m and two lanes for side districts and expressways.
 - **Put something overhead** every 100 to 300 m with `overheads`: a `footbridge` on a street, a `viaduct` at 45 to 65 degrees to the road over a street or a deck. Buildings, trees and lamps make room by themselves.
@@ -230,26 +230,36 @@ Set `place="city"`. The ground is flat at height 0, and `heights` decides what t
 
 Decide the country in the brief, then get its road rules right. People who know the place notice at once. Look up the official marking and sign rules, and don't guess or fall back on English.
 
-levelkit's cities are Japanese, and these come by themselves:
+Set `country` in the level file. levelkit has `"japan"`, which a city gets when it says nothing, and `"us"`. These rules come by themselves:
 
-| | In Japan |
-|---|---|
-| Side of the road | Traffic keeps left. The car starts in the left lane, the other carriageway lies on the right, ramps leave on the left |
-| Words on the road | `スピード落せ` (slow down) before bends, `急カーブ` (sharp bend) before tight ones, `止まれ` (stop) where side streets come out. Written upright, the first character farthest from the driver, and turned around in the oncoming lane |
-| Lines | White. A solid yellow middle line in bends of a two-way street means no overtaking |
-| Numbers | The speed limit is painted in yellow, and stands on a round white sign with a red ring and blue figures |
-| Before a zebra crossing | A white diamond in each lane, and a blue five-sided sign at the crossing |
-| Stop and warning signs | Stop is a red triangle standing on its point. Warnings are yellow diamonds |
-| Direction signs | Green on expressways, blue on other roads, Japanese over Latin letters |
-| Signals | Three lamps lying in a row, green at the driver's left |
+| | In Japan | In the United States |
+|---|---|---|
+| Side of the road | Traffic keeps left. The car starts in the left lane, the other carriageway lies on the right, ramps leave on the left | Everything the other way round |
+| Words on the road | `スピード落せ` (slow down) before bends, `急カーブ` (sharp bend) before tight ones, `止まれ` (stop) where side streets come out. Written upright, the first character farthest from the driver, and turned around in the oncoming lane | `SLOW`, `ONLY`, `STOP`. In a message of several lines the first word is nearest the driver |
+| Lines | White. A solid yellow middle line in bends of a two-way street means no overtaking | The middle line is double yellow. White dashes between lanes, solid before a crossing. One way roads have a yellow left edge |
+| Numbers | The speed limit is painted in yellow, and stands on a round white sign with a red ring and blue figures | A white upright board in miles per hour, nothing on the road |
+| Crossings | White bars, a white diamond in each lane before them, and a blue five-sided sign | White bars and a stop line at every corner |
+| Stop and warning signs | Stop is a red triangle standing on its point. Warnings are yellow diamonds | Stop is a red octagon. Warnings are yellow diamonds |
+| Direction signs | Green on expressways, blue on other roads, Japanese over Latin letters | Green with white letters |
+| Signals | Three lamps lying in a row, green at the driver's left | Standing, red on top, on an arm across the far side of the crossing |
 
-A city in another country needs more than new names: its own side of the road, markings, signs, signals, stores and lettering. levelkit has none of that yet, so say so and build it first: the words and plates are in `marks()` and `plates()` in `citytex.py`, and lanes and signals in `city.py`. Country and alpine levels have only plain white lines. Check arrow boards and posts there against the country too.
+For any other country, say that levelkit doesn't have it yet, and add it to the table in `countries.py` first. `docs/city/regions.md` has the road rules of seven countries and recipes for a New York, an American hill town and a Seoul type of city. Look up the rules it marks with a star before you use them.
+
+- **Settle two things: the country and the kind of city.** The country sets paint, signs, signals and the side of the road. The kind of city sets block length, wall heights, gaps and trees. New York and Seattle share the first and differ in the second.
+- **A New York type city:** copy `levels/alder_avenue.py`. Set `country="us"` and `district="grid"`, which closes the walls and gives each building front its own width and height. Put a `crossroads` every 80 m on avenues. Avenues are 15 to 18 m wide with 4 or 5 lanes one way, house streets about 10 m with `two_way`. Give each stretch its own list in `styles`: lofts and brick houses, then `brownstone` with trees and no shops, then tall stone beside a park, then glass with `screens` for a bright district.
+- **Turn the sun so that it shines along the avenue or across one wall of it.** In a closed grid one side is always in shade, so raise `ambient` to about .46.
+- **South Korea is not Japan.** Traffic keeps right, the middle line is yellow, bus lanes are blue, and warnings are yellow triangles with a red edge. signkit has no Korean face yet.
+- **Britain keeps left, the rest of Europe in the study keeps right.** Middle lines are white. Direction signs change colour by country: motorways are blue in Britain and Germany, and green in Italy.
+- **The lopsided streets and bridges of the City section are not for everywhere.** A Manhattan avenue is tall on both sides with nothing overhead. What keeps it from being a corridor is a full side street about every 80 m, letting in sun, and one long park edge. Corners are plain right angles at 16 to 25 m radius.
+- **An American hill town** has walls of 3 to 7 floors, slopes of 7 to 14% with flat crossings, wooden poles with wires, and signals on cables. **A Seoul avenue** has about 40 m of tarmac, trees on both sides and towers set far back.
+
+Country and alpine levels have only plain white lines. Check arrow boards and posts there against the country too.
 
 ## Stores and signs
 
 - Lettering comes from `tools/signkit`: 27 open-source English and Japanese faces, picked by the job they do, such as `highway`, `road_jp`, `race`, `brush` or `neon`. Its README says what each is for. `pick(text, size, roles...)` finds a face that has every character.
 - A shopping street looks generic when the same flat board repeats. Mix Japanese and English, add small print such as opening hours and phone numbers, and vary the shape: flat boards, boxes, tall signs, awnings, round signs, lanterns.
-- The 48 stores are in `STORES` in `stores.py`. Keep the list at 48, or change `ACROSS` and `DOWN` with it. Invent every name, and start phone numbers with 00.
+- The 48 Japanese stores are in `STORES` in `stores.py`, the 48 American ones in `usa.py`. Keep the list at 48, or change `ACROSS` and `DOWN` with it. Invent every name, and start phone numbers with 00.
 - `signs_names` picks the billboards, and `route_signs` takes `"港|Harbour"` for a Japanese name over the Latin one.
 - Race gantries and tyre brands use `race`, a wide, squared motorsport face. Keep the Japanese display faces for Japanese words and shops: English set in `action` looks like a fake Asian font.
 - Add a font only if its licence lets the file itself be passed on, and keep the licence beside it.

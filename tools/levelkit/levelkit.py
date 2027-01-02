@@ -483,14 +483,13 @@ class Level:
         P = np.asarray(P, float)
         flat = self.sun[[0, 2]]
         block, crown = np.zeros(len(P)), np.zeros(len(P))
-        for t in np.arange(2.0, 46, 2.5):
-            q = P[:, [0, 2]] + flat*t
+        for t in steps(2.0, 46, 2.5, len(P)):
+            q = P[:, [0, 2]] + flat*t[..., None]
             ray = P[:, 1] + .3 + self.sun[1]*t
             g = self.grid(self.H, q)
-            if t > 5:
-                block = np.maximum(block, np.clip((g - ray)/1.5, 0, 1))
+            block = np.maximum(block, (np.clip((g - ray)/1.5, 0, 1)*(t > 5)).max(0))
             inside = np.clip((ray - g - self.crown[0])/1.2, 0, 1)*np.clip((g + self.crown[1] - ray)/2, 0, 1)
-            crown += self.grid(self.cover, q)*inside*.34
+            crown += (self.grid(self.cover, q)*inside*.34).sum(0)
         c = 1 - np.exp(-crown)
         return c*(1 - block) if leafy else np.maximum(block, c)
 
@@ -569,6 +568,12 @@ class Level:
                         V, U = V[[1, 0, 3, 2]], U[[1, 0, 3, 2]]
                     out.append((V, U, i[k]*STEP, off))
         return out
+
+
+def steps(a, b, by, many):
+    """Distances along a ray toward the sun, as columns. For few points they come all at once, which is much faster."""
+    t = np.arange(a, b, by)[:, None]
+    return [t] if many < 400 else [q[None] for q in t]
 
 
 def nearest(P, C, block=3000):

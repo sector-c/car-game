@@ -15,6 +15,7 @@ import os
 
 import numpy as np
 
+import countries
 from mesh import box, panel, strip
 from route import STEP, beside, surface_height
 
@@ -66,8 +67,9 @@ def unit(v):
 def settings(spec):
     """Every spur with the defaults of its kind filled in. `side="both"` gives one on each side, as at a crossroads."""
     out = []
+    off = {"side": "right"} if countries.of(spec).near > 0 else {}              # ramps leave on the side that traffic drives on
     for q in spec.get("spurs", []):
-        base = {**KINDS[q["kind"]], **q, "_asked": set(q)}
+        base = {**KINDS[q["kind"]], **(off if "side" in KINDS[q["kind"]] else {}), **q, "_asked": set(q)}
         for side in (("left", "right") if base.get("side", "right") == "both" or (q["kind"] == "crossroads" and "side" not in q) else (base.get("side", "right"),)):
             out.append({**base, "side": side})
     return out
@@ -724,14 +726,21 @@ def lines(sp, over, lv):
             for t in np.arange(t0, sp.L - 2, 2.0):
                 bar(t, t + 2, u - .07, u + .07)
         return
-    if sp.city and sp.w >= 6:                                  # traffic keeps left, so those who come out stand on the spur's own right
-        bar(t0, t0 + .45, .1, sp.w/2 - .3)
+    land = lv.country if sp.city else None
+    if sp.city and lv.closed and sp.sides == "street" and sp.w >= 6:      # signals, and one direction only: a crossing and a stop line behind it
+        for u in np.arange(-sp.w/2 + .7, sp.w/2 - .4, 1.05):
+            bar(t0 - 3.3, t0 - .7, u - .24, u + .24)
+        bar(t0 + .5, t0 + .95, -sp.w/2 + .3, sp.w/2 - .3)
+        return
+    if sp.city and sp.w >= 6:                                  # where traffic keeps left, those who come out stand on the spur's own right
+        bar(t0, t0 + .45, *((.1, sp.w/2 - .3) if land.near < 0 else (-sp.w/2 + .3, -.1)))
         from city import painted, up as high
         x = sp.rs[np.argmin(np.abs(sp.t - t0))]
         x = np.array([x[0], 0, x[1]])
         p, q = (sp.centre_at(t) for t in (t0 + 6.0, t0 + 1.2))
-        p, q = (np.array([c[0], sp.height(c[None], np.array([t]))[0] + .022, c[1]]) + x*sp.w/4 for c, t in ((p, t0 + 6.0), (q, t0 + 1.2)))
-        painted(lv, over, "止まれ", p, q, -x*.9)
+        p, q = (np.array([c[0], sp.height(c[None], np.array([t]))[0] + .022, c[1]]) - x*land.near*sp.w/4 for c, t in ((p, t0 + 6.0), (q, t0 + 1.2)))
+        word, wide, long = land.words["stop"]
+        painted(lv, over, word, p, p + (q - p)/np.linalg.norm(q - p)*long, -x*wide/2)
     else:
         bar(t0, t0 + .45, -sp.w/2 + .3, sp.w/2 - .3)
     if sp.w >= 6:
@@ -861,11 +870,11 @@ def sign_post(sp, bag, at, f, x, lv, face):
 
 def dress(sp, bag, lv):
     """What stands near an opening: a crash cushion and warning board at a gore, a stop sign where a side street comes out."""
-    if sp.city and sp.sides == "street" and sp.w >= 6 and sp.q.get("lines"):
+    if sp.city and sp.sides == "street" and sp.w >= 6 and sp.q.get("lines") and not lv.closed:
         from city import plate
         t = sp.clear_t + .6
         c, j = sp.centre_at(t), int(np.argmin(np.abs(sp.t - t)))
-        c = c + sp.rs[j]*(sp.w/2 + 1.0)
+        c = c - sp.rs[j]*lv.country.near*(sp.w/2 + 1.0)
         plate(lv, bag, "stop", np.array([c[0], sp.y0 + .15, c[1]]), np.array([sp.forward[j][0], 0, sp.forward[j][1]]), 2.3, .44)
     for s in ("left", "right"):
         if sp.gore.get(s):
