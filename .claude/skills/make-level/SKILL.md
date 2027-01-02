@@ -102,14 +102,24 @@ Not all mountains are the same. Settle the region first, because it decides the 
 
 ## Workflow
 
-1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. A 7 km level takes one to two minutes to build and is about 50 MB.
-2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a Japanese city, `levels/alder_avenue.py` for an American one, `levels/murmel_ring.py` for high mountains or any circuit, `levels/anvil_valley.py` for a forest valley or any other mountain region, `levels/ochre_rim.py` for a desert canyon.
-3. **Draw the road** with `line`, `heights` and `width` (see "Road widths"). Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
-4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
-5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
-6. **Build and drive it.** Run the computer driver, then take pictures and look at every one.
-7. **Fix the two weakest views** and repeat. Expect two to four rounds. Take the same views before and after each round, and put them side by side.
-8. **Deliver** the map, three or four pictures and the level file. Zip the built folder if the user has no Python.
+The road comes first. Settle it as a plain road that is fun to drive, and only then spend time on scenery.
+
+1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. Don't assume what kind of game it is: no racers, characters or co-driver calls unless the user asks.
+2. **Draw the road in the course editor** (`tools/sketchpad`), or let the user draw it. It is a web page: a map from above, a 3D view to raise and lower the road, and a plain test drive. Look for a rhythm: a fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember.
+   - The user's copy is the artifact called "Course editor". Saved courses are in its database, collection `courses`: `title`, and the whole course as JSON text in `course`. Read them with `db_list`. If there is no such artifact, build one as the sketchpad's README says and publish it.
+   - To offer the user a course you drew, add it to `sketches/` and publish the editor again. It opens on the first one, and lists the others under Courses.
+3. **Agree on the road.** Ask the user to drive it and to flag what feels wrong (F). Each flag in `marks` is a distance and a note. Change the sketch, not the level, and repeat until they like it. Without a user to ask, go by the computer driver's time, the speed colours and the "To fix" list.
+4. **Save it as `sketches/NAME.json`** in levelkit, the text in `course` as it is, and run `python3 sketch.py start sketches/NAME.json --like cedar_pass`. That writes `levels/NAME.py` with the road, a first guess at the roadsides and the flags as comments. Use `--like` with the nearest place: `cedar_pass` for a wooded mountain pass, `frost_hollow` for snow, `lantern_bay` for a Japanese city, `alder_avenue` for an American one, `murmel_ring` for high mountains, `anvil_valley` for a forest valley, `ochre_rim` for a desert canyon. Read that file too: landmarks, side roads and villages are not copied.
+5. **Run `--check`** and open `map.png`. Distances for everything that follows come from there.
+6. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m, and give every change of width a reason (see "Road widths").
+7. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
+8. **Build and drive it.** Run the computer driver, then take pictures and look at every one. Its time should be within a few seconds of the editor's.
+9. **Fix the two weakest views** and repeat. Expect two to four rounds. Take the same views before and after each round, and put them side by side.
+10. **Deliver** three or four pictures and the level file. Zip the built folder if the user has no Python. A 7 km level takes one to two minutes to build and is about 50 MB.
+
+When the road changes later, replace the sketch and build again. Distances in the level file don't move with it, so read `map.png` and move the sides, spurs and checkpoints that need it.
+
+To change the road of a level that has no sketch, run `python3 sketch.py points levels/NAME.py sketches/NAME.json`, open the result in the editor and use `**road("NAME")` in place of the level's `line`, `heights`, `width` and `surface`. A level can also be written by hand with those four keys.
 
 ## Country sides
 
@@ -132,7 +142,7 @@ Plan the widths together with the corners, before dressing the sides:
 | Squeeze, then a wide corner | The best pair: hold your breath, then throw the car | End the squeeze at the corner's entry or in its middle |
 | Wide, then tight | A trap that punishes speed | Only where the squeeze can be seen 60 m ahead |
 
-- Keep a squeeze 40 to 100 m long, and leave 60 m or more before the next change, so that the co-driver's calls don't pile up.
+- Keep a squeeze 40 to 100 m long, and leave 60 m or more before the next change, so that each one is noticed.
 - A change takes about 40 m of road, half of it on each side of the distance in `width`. Add 20 m at both ends of a squeeze. `bridges` do this by themselves.
 - Keep 7.5 m or more where cars race each other. Keep corners under 25 m radius at the usual width or wider.
 - Red and white boards mark every real squeeze by themselves.

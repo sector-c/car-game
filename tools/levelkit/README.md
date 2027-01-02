@@ -18,6 +18,8 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `usa.py`, `usa_parts.py` | The American stores, signs, paint and building fronts, and the things that stand in an American street |
 | `levels/murmel_ring.py` | A finished alpine circuit of 7.3 km: villages, a climb through the wood, a gallery, gravel over the pass. Takes one to two minutes to build |
 | `levels/anvil_valley.py` | A finished valley circuit of 2.3 km under a granite wall, two thirds tarmac and one third dirt. Also builds as the Rockies or the Alps with `--region` |
+| `levels/heron_gap.py` | A finished country level whose road was drawn in the [course editor](../sketchpad/README.md) |
+| `sketch.py`, `sketches/` | Roads from the course editor. `start` begins a level on one, `points` turns a level's road into one |
 | `levels/ochre_rim.py` | A finished dirt circuit of 2.3 km along the rim of a desert canyon |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
