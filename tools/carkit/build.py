@@ -1,4 +1,4 @@
-"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final] [--plain [COLOR]] [--paint TYPE]
+"""python3 build.py cars/NAME.py OUTDIR [--atlas 1024] [--no-render] [--final] [--plain [COLOR]] [--paint TYPE] [--trim NAME] [--list]
 
 Writes NAME.glb, NAME.json (anchors and budgets), NAME_livery.png and, unless told not to,
 NAME_sheet.png with four paint views, the wireframe and the detail levels. Exits 1 if a check fails.
@@ -6,6 +6,8 @@ NAME_sheet.png with four paint views, the wireframe and the detail levels. Exits
 the car's own base color. Its files end in _plain, so both versions can sit in one OUTDIR.
 --paint picks the finish in place of SPEC["paint"]: standard, solid, metallic, pearl or matte (see paintlut.py).
 Any finish but standard also writes NAME_paint.png and NAME_paint.tres, the table the game's paint shader reads.
+--trim builds one trim of the car: rally (the default, files without a suffix), stock, a tuned preset or one of SPEC["trims"].
+Its files end in _TRIM. --list prints the car's slots, their options and its trims, and builds nothing.
 """
 import argparse
 import importlib.util
@@ -26,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carkit
 import crew
 import paintlut
-from paint import FontError, Painter
+from paint import RIMS, VINYLS, FontError, Painter, vinyl
 
 # Polygon budgets, a little wider than the range measured on the eight original cars.
 BUDGET = {"body_lod0": (1100, 1900), "body_lod1": (380, 1070), "body_lod2": (150, 460), "body_lod3": (18, 35),
@@ -175,7 +177,8 @@ def make(name, mesh, atlas, spec, mats, smooth=38):
         if frozenset(e.vertices) in hard:
             sharp.data[e.index].value = True
     me["hard"] = sum(d.value for d in sharp.data)/max(1, len(me.edges))
-    kind = name.split("_lod")[0]
+    me["edges"] = len(me.edges)
+    kind = carkit.base_of(name.split("_lod")[0])
     me.materials.append(mats.get(kind, mats["paint"]))
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
@@ -186,11 +189,19 @@ def make(name, mesh, atlas, spec, mats, smooth=38):
 
 
 # ---------------------------------------------------------------- checks
+def level0(meshes, kinds=("body", "lamps_head", "lamps_brake", "glass", "interior")):
+    """The level 0 nodes of these kinds, the car's own and its parts'."""
+    return [n for n in sorted(carkit.meshes_of(meshes)) if n.endswith("_lod0") and carkit.base_of(n[:-5]) in kinds]
+
+
 def floating(meshes, tolerance=.006):
-    """Centres of the parts of level 0 that touch nothing leading back to the body shell. Mudflaps, stems and lamps belong to it."""
-    names = [n for n in ("body_lod0", "lamps_head_lod0", "lamps_brake_lod0", "glass_lod0", "interior_lod0") if n in meshes]
-    faces = [f[2] for n in names for f in meshes[n].faces]
-    cabin = [n in ("glass_lod0", "interior_lod0") for n in names for _ in meshes[n].faces]       # behind glass, so not reported
+    """Centres of the parts of level 0 that touch nothing leading back to the body shell. Mudflaps, stems and lamps belong to it.
+
+    Each option of a slot must hold on by itself: it may touch the car, or pieces of the same option, never another option.
+    Returns (centre, "slot/option" or None) pairs."""
+    names = level0(meshes)
+    rows = [(f[2], carkit.base_of(n[:-5]) in ("glass", "interior"), carkit.part_of(n[:-5])) for n in names for f in meshes[n].faces]
+    faces = [r[0] for r in rows]
     owner = list(range(len(faces)))
     def find(i):
         while owner[i] != i:
@@ -198,9 +209,9 @@ def floating(meshes, tolerance=.006):
             i = owner[i]
         return i
     at = {}
-    for i, q in enumerate(faces):                      # faces that share a corner are one part
+    for i, q in enumerate(faces):                      # faces that share a corner are one part, inside one option
         for p in q:
-            k = tuple(np.round(p, 4))
+            k = (tuple(np.round(p, 4)), rows[i][2])
             owner[find(i)] = find(at.setdefault(k, i))
     parts = defaultdict(list)
     for i in range(len(faces)):
@@ -212,36 +223,45 @@ def floating(meshes, tolerance=.006):
             f.append(tuple(range(len(v), len(v) + len(q))))
             v += [tuple(p) for p in q]
         a = np.array(v)
-        trees.append((BVHTree.FromPolygons(v, f), a, a.min(0) - tolerance, a.max(0) + tolerance, len(group), all(cabin[i] for i in group)))
+        trees.append((BVHTree.FromPolygons(v, f), a, a.min(0) - tolerance, a.max(0) + tolerance, len(group),
+                      all(rows[i][1] for i in group), rows[group[0]][2]))
     def touch(a, b):
+        if a[6] is not None and b[6] is not None and a[6] != b[6]:
+            return False
         if (a[2] > b[3]).any() or (b[2] > a[3]).any():
             return False
         if a[0].overlap(b[0]):
             return True
         return any(q[0].find_nearest(Vector(p), tolerance)[0] is not None for p_, q in ((a, b), (b, a)) for p in p_[1])
-    left = sorted(trees, key=lambda t: -t[4])
+    left = sorted(trees, key=lambda t: (t[6] is not None, -t[4]))
     queue = [left.pop(0)]
     while queue:
         near = queue.pop()
         hit = [t for t in left if touch(near, t)]
         left = [t for t in left if not any(t is h for h in hit)]
         queue += hit
-    return [np.round((t[2] + t[3])/2, 2).tolist() for t in left if not t[5]]
+    return [(np.round((t[2] + t[3])/2, 2).tolist(), "/".join(t[6]) if t[6] else None) for t in left if not t[5]]
 
 
-def checks(spec, meshes):
+def checks(spec, meshes, ride=0.0, every=None, stock=False):
+    """every: the car with all options of every slot, to check that each option holds on to the bare car by itself.
+    stock: a trim without its rally parts, which may come in under the originals' polygon budget."""
     out = []
     def say(ok, text):
         out.append((bool(ok), text))
+    nodes = carkit.meshes_of(meshes)
     for k, (lo, hi) in BUDGET.items():
-        n = len(meshes[k].faces)
-        say(lo <= n <= hi, f"{k}: {n} polygons, range {lo} to {hi}")
-    skin = [f for n in ("body_lod0", "interior_lod0", "glass_lod0", "lamps_head_lod0", "lamps_brake_lod0") if n in meshes for f in meshes[n].faces]   # without the lamps, rays see into their rims
-    P = np.concatenate([np.array(f[2]) for f in meshes["body_lod0"].faces])
+        kind, lv = k.split("_lod")
+        n = sum(len(m.faces) for name, m in nodes.items() if carkit.base_of(name.split("_lod")[0]) == kind and name.endswith(f"_lod{lv}"))
+        low = lo if not stock or kind != "body" else int(lo*.7)
+        say(low <= n <= hi, f"{k}: {n} polygons with its parts, range {low} to {hi}")
+    skin = [f for n in level0(meshes) for f in meshes[n].faces]   # lamps too: without them, rays see into their rims
+    body = [f for n in level0(meshes, ("body",)) for f in meshes[n].faces]
+    P = np.concatenate([np.array(f[2]) for f in body])
     size = P.max(0) - P.min(0)
     say(abs(size[0] - spec["width"]) < .25, f"width {size[0]:.3f} m with mirrors, spec {spec['width']}")
     say(abs(size[2] - (spec['length'][1] - spec['length'][0])) < .35, f"length {size[2]:.3f} m")
-    say(abs(P[:, 1].max() - spec["height"]) < .25, f"height {P[:, 1].max():.3f} m, spec {spec['height']}")
+    say(abs(P[:, 1].max() - ride - spec["height"]) < .25, f"height {P[:, 1].max():.3f} m, spec {spec['height']}" + (f" and {ride*100:g} cm of ride" if ride else ""))
     x = spec["track"]/2 + spec["wheel_width"]/2
     say(x < spec["width"]/2 + .02, f"tyre face at {x:.3f} m, body side at {spec['width']/2:.3f} m")
     say(spec["arch_radius"] > spec["wheel_radius"]*1.15, f"arch radius {spec['arch_radius']} clears wheel radius {spec['wheel_radius']}")
@@ -266,11 +286,11 @@ def checks(spec, meshes):
     say(share < .004, f"{share:.2%} of {hits} outside rays hit the back of a face" + (f", e.g. {[(b[0].tolist(), *b[1:]) for b in bad[:6]]}" if bad else ""))
     # A figure in either seat, helmet to elbows, must stay under the roof and behind the glass.
     v, f = [], []
-    for _, _, pts in meshes["body_lod0"].faces + meshes["glass_lod0"].faces:
+    for _, _, pts in body + meshes["glass_lod0"].faces:
         f.append(tuple(range(len(v), len(v) + len(pts))))
         v += [tuple(p) for p in pts]
     shell, gap, where = BVHTree.FromPolygons(v, f), 9, None
-    for name, hip in carkit.seats(spec).items():
+    for name, hip in carkit.seats(spec, ride).items():
         for p in {tuple(p + hip) for face in crew.figure(name[5:], 0).faces for p in face[2]}:
             for d in ((0, 1, 0), (1, 0, 0), (-1, 0, 0)):
                 t = shell.ray_cast(Vector(p), Vector(d))[3]
@@ -279,7 +299,7 @@ def checks(spec, meshes):
     say(gap > .01, f"seated figures clear the cabin by {gap*1000:.0f} mm" + ("" if gap > .01 else f", closest at {where}"))
     # Below the seats, the floor pan must leave room for a figure's hips and thighs.
     room = 9
-    for hip in carkit.seats(spec).values():
+    for hip in carkit.seats(spec, ride).values():
         for dx in np.linspace(-.2, .2, 9):
             for dz in np.linspace(-.24, .5, 16):
                 room = min(room, shell.ray_cast(Vector((hip[0] + dx, hip[1], hip[2] + dz)), Vector((0, -1, 0)))[3] or 9)
@@ -288,6 +308,11 @@ def checks(spec, meshes):
     say(len(thin) < 12, f"{len(thin)} sliver polygons")
     loose = floating(meshes)
     say(not loose, "every part is attached to the car" if not loose else f"{len(loose)} parts float free of the car, near {loose[:12]}")
+    if every is not None:
+        loose = floating(every)
+        options = sum(len(o) for o in every["catalog"].values())
+        say(not loose, f"each of the {options} part options holds on to the bare car by itself" if not loose else
+            f"{len(loose)} pieces of part options float when fitted alone: {sorted({o or 'the car' for _, o in loose})}, near {[c for c, _ in loose[:8]]}")
     return out
 
 
@@ -428,13 +453,48 @@ def main():
     ap.add_argument("--plain", nargs="?", const=True, type=color, metavar="COLOR",
                     help="no livery graphics or lettering, in COLOR or the car's base color, for traffic cars")
     ap.add_argument("--paint", choices=paintlut.TYPES, help="the paint finish, in place of SPEC['paint']")
+    ap.add_argument("--trim", default="rally", help="rally (default), stock, street, sport, track, attack or one of SPEC['trims']")
+    ap.add_argument("--list", action="store_true", help="print the slots, options and trims, and build nothing")
     a = ap.parse_args()
     mod = importlib.util.spec_from_file_location("car", resolve_source(a.car))
     car = importlib.util.module_from_spec(mod)
     mod.loader.exec_module(car)
     spec = car.SPEC
+
+    every = carkit.assemble(spec)              # every option of every slot, for the catalog and the fit check
+    catalog = every["catalog"]
+    try:
+        trims = carkit.trims(spec, catalog)
+        if a.trim not in trims:
+            raise carkit.TrimError(f"no trim {a.trim!r}: the car has {', '.join(trims)}")
+        trim = trims[a.trim]
+    except carkit.TrimError as e:
+        print("FAIL", e)
+        sys.exit(1)
+    if a.list:
+        print(spec["name"])
+        for slot, options in catalog.items():
+            print(f"  {slot:8} {', '.join(options)}, none")
+        print("  rims     car, " + ", ".join(RIMS))
+        print("  carbon   " + ", ".join(carkit.CARBON) + ", or any slot")
+        print("  vinyl    none, " + ", ".join(VINYLS))
+        for name, t in trims.items():
+            on = ", ".join(f"{k} {v}" for k, v in t["parts"].items() if v != "none")
+            extra = [str(t["paint"]) if t["paint"] != "livery" else "livery", f"rims {t['rims']}"]
+            if t["carbon"]:
+                extra.append("carbon " + "+".join(t["carbon"]))
+            if t["ride"]:
+                extra.append(f"ride {t['ride']*100:+g} cm")
+            if t["vinyl"] != "none":
+                extra.append(f"vinyl {t['vinyl']}")
+            print(f"{name:8} {', '.join(extra)}: {on or 'no parts'}")
+        sys.exit(0)
+    plain = a.plain
+    if plain is None and trim["paint"] != "livery":
+        plain = True if trim["paint"] == "plain" else trim["paint"]
     os.makedirs(a.out, exist_ok=True)
-    path = os.path.join(os.path.abspath(a.out), spec.get("asset_stem", spec["name"].lower().replace(" ", "_")) + ("_plain" if a.plain else ""))
+    suffix = ("" if a.trim == "rally" else "_" + a.trim) + ("_plain" if a.plain else "")
+    path = os.path.join(os.path.abspath(a.out), spec.get("asset_stem", spec["name"].lower().replace(" ", "_")) + suffix)
 
     paint = a.paint or spec.get("paint", "standard")
     try:
@@ -444,17 +504,28 @@ def main():
         sys.exit(1)
     kind = finish["type"] if finish else "standard"
 
-    meshes = carkit.assemble(spec)
+    meshes = carkit.assemble(spec, trim)
+    ride = trim["ride"]
     atlas = carkit.Atlas(spec, a.atlas)
+    carbon = {}
     try:
-        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"), plain=a.plain)
+        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"), plain=plain)
         car.livery(p)
+        if trim["vinyl"] != "none":
+            p.body_color() if plain else None
+            vinyl(p, spec, trim["vinyl"], trim["vinyl_color"])
         p.trim(meshes["openings"])
+        for name in trim["carbon"]:
+            if name in carkit.CARBON:
+                sheet, outline = carkit.panel_sheet(spec, name)
+                carbon[name] = (p.carbon(outline, sheet=sheet), sheet)
         if hasattr(car, "stickers"):
             p.surface = "vinyl"
             car.stickers(p)
             p.surface = "paint"
-        if a.plain and not p.wheel_done:
+        if trim["rims"] != "car":
+            p.wheel(tyre="", **RIMS[trim["rims"]])
+        elif plain and not p.wheel_done:
             p.wheel()
     except FontError as e:
         print("FAIL", e)
@@ -464,16 +535,27 @@ def main():
     if lut is not None:
         lut.save(path + "_paint.png")
         paintlut.godot(lut, path + "_paint.tres")
-    carkit.save_report(spec, meshes, path + ".json")
+    carkit.save_report(spec, meshes, path + ".json", ride)
     with open(path + ".json") as f:
         report = json.load(f)
+    report["trim"] = {"name": a.trim, **{k: (list(v) if isinstance(v, tuple) else v) for k, v in trim.items()}}
+    report["slots"] = catalog
+    report["trims"] = list(trims)
     report["paint"] = {"type": kind, "table": os.path.basename(path) + "_paint.tres" if lut is not None else None,
                        "layers": list(paintlut.LAYERS) if lut is not None else None}
     with open(path + ".json", "w") as f:
         json.dump(report, f, indent=1)
-    result = checks(spec, meshes)
+    result = checks(spec, meshes, ride, every, stock=all(v in ("none", "stock") for v in trim["parts"].values()))
+    used = {k: v for k, v in trim["parts"].items() if v != "none"}
+    result.append((True, f"trim {a.trim}: " + (", ".join(f"{k} {v}" for k, v in used.items()) or "no parts") +
+                   f", rims {trim['rims']}" + (f", vinyl {trim['vinyl']}" if trim["vinyl"] != "none" else "") + (f", ride {ride*100:+g} cm" if ride else "")))
+    for name in trim["carbon"]:
+        if name in carkit.CARBON:
+            share, sheet = carbon[name]
+            result.append((share > .0005, f"carbon {name}: {share:.1%} of the {sheet} sheet" if share > .0005 else
+                           f"carbon {name} found no body paint inside its panel: check SPEC['panels']"))
     loose = sorted(set(p.builtin))
-    if a.plain:
+    if plain:
         result.append((not loose, "plain paint in #%02x%02x%02x, no lettering" % p.body_color()))
     else:
         result.append((not loose, f"lettering uses the car's fonts: {', '.join(spec.get('fonts', {})) or 'none named'}" if not loose
@@ -499,8 +581,8 @@ def main():
     root = bpy.data.objects.new(spec.get("display_name", spec["name"]), None)
     bpy.context.scene.collection.objects.link(root)
     obs, hubs = [], {}
-    for name, m in sorted(meshes.items()):
-        if name == "openings" or not m.faces or name.startswith("wheel"):
+    for name, m in sorted(carkit.meshes_of(meshes).items()):
+        if not m.faces or name.startswith("wheel"):
             continue
         o = make(name, m, atlas, spec, mats, 30 if name == "body_lod3" else 38)
         o.parent = root
@@ -519,7 +601,7 @@ def main():
             obs.append(c)
     for w in wheels.values():
         bpy.data.objects.remove(w)
-    for name, at in carkit.seats(spec).items():
+    for name, at in carkit.seats(spec, ride).items():
         e = bpy.data.objects.new(name, None)
         e.location, e.parent = to_blender(at), root
         bpy.context.scene.collection.objects.link(e)
@@ -527,7 +609,11 @@ def main():
         e = bpy.data.objects.new(f"paint_{kind}", None)
         e.parent = root
         bpy.context.scene.collection.objects.link(e)
-    hard = bpy.data.objects["body_lod0"].data["hard"]
+    e = bpy.data.objects.new(f"trim_{a.trim}", None)      # tells CarVisual which trim this is, beside the part nodes
+    e.parent = root
+    bpy.context.scene.collection.objects.link(e)
+    bodies = [o.data for o in obs if o.name.endswith("_lod0") and carkit.base_of(o.name[:-5]) == "body"]      # the car and its parts
+    hard = sum(d["hard"]*d["edges"] for d in bodies)/max(1, sum(d["edges"] for d in bodies))
     result.append((hard >= .18, f"{hard:.0%} of body edges are crisp, the originals have 18 to 39%"))
     print("ok  " if result[-1][0] else "FAIL", result[-1][1])
     bpy.ops.export_scene.gltf(filepath=path + ".glb", export_format="GLB", export_yup=True, export_apply=True, export_extras=False)

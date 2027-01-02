@@ -26,10 +26,77 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SWATCH = {"black": (12, 12, 13), "trim": (34, 35, 38), "suit": (190, 60, 40), "helmet": (232, 232, 228), "tyre": (26, 26, 27),
           "glass": (22, 30, 36), "head": (236, 240, 244), "brake": (190, 24, 20), "indicator": (240, 140, 30),
-          "accent": (230, 60, 40), "accent2": (30, 60, 150), "metal": (150, 152, 156), "cabin": (74, 77, 82)}
+          "accent": (230, 60, 40), "accent2": (30, 60, 150), "metal": (150, 152, 156), "cabin": (74, 77, 82),
+          "carbon": (27, 28, 31)}
 SUPER = 3
 LAYERS = ("paint", "vinyl", "rubber", "metal")
-SWATCH_FINISH = {"black": "rubber", "trim": "rubber", "tyre": "rubber", "glass": "rubber", "cabin": "rubber", "metal": "metal"}
+SWATCH_FINISH = {"black": "rubber", "trim": "rubber", "tyre": "rubber", "glass": "rubber", "cabin": "rubber", "metal": "metal",
+                 "carbon": "vinyl"}
+CARBON = ((34, 35, 39), (15, 16, 18))          # the two tones of a twill weave under clear coat
+# Vinyl graphics that a trim can add over the paint, our own designs. Each covers the whole car, bonnet included.
+VINYLS = ("stripes", "sash", "hockey", "split")
+
+
+def vinyl(p, spec, design, color=None):
+    """Paints one of VINYLS over the paint, in color or, without one, near black on a light car and off-white on a dark one.
+    It is sticker vinyl in the finish map, so it keeps its gloss over a carbon panel too. Call it before the window trim."""
+    import carkit
+    if design not in VINYLS:
+        raise ValueError(f"vinyl {design!r}: use one of {', '.join(VINYLS)}")
+    if color is None:
+        body = p.plain if isinstance(p.plain, tuple) else p.base
+        color = (26, 28, 32) if sum(body)/3 > 120 else (236, 236, 230)
+    color = tuple(int(v) for v in color)
+    at = lambda name, z: float(carkit.curve(next(l["points"] for l in spec["lines"] if l["name"] == name), z)[1])
+    z0, z1 = spec["length"]
+    back, ahead = min(spec["axles"]), max(spec["axles"])
+    top, w = spec["height"] + .1, spec["width"]/2 + .1
+    draw = lambda sheet, pts: p.poly(sheet, pts, color, detail=True, finish="vinyl")
+    if design == "stripes":                 # twin stripes over the nose, bonnet, roof and tail
+        for a, b in ((.035, .165), (-.165, -.035)):
+            draw("top", [(z0 - .2, a), (z1 + .2, a), (z1 + .2, b), (z0 - .2, b)])
+            for sheet, z in (("front", z1), ("rear", z0)):
+                y = at("lower", z) + .02
+                draw(sheet, [(a, y), (b, y), (b, top), (a, top)])
+    elif design == "sash":                  # a broad band that sweeps up from the front wheel to the rear pillar, and bonnet edge lines
+        yl, yb = at("sill", ahead) + .10, at("belt", spec["cabin"]["tail"])
+        draw("side", [(ahead - .25, yl), (ahead + .05, yl), (spec["cabin"]["tail"] + .30, yb + .05), (spec["cabin"]["tail"], yb + .05)])
+        draw("side", [(ahead + .10, yl), (ahead + .15, yl), (spec["cabin"]["tail"] + .40, yb + .05), (spec["cabin"]["tail"] + .35, yb + .05)])
+        for x in (.52, -.52):
+            d = .05 if x > 0 else -.05
+            draw("top", [(spec["cabin"]["cowl"], x), (z1 + .2, x), (z1 + .2, x + d), (spec["cabin"]["cowl"], x + d)])
+    elif design == "hockey":                # a band along the waist that turns up over the rear wheel, the 80s way
+        h = .09
+        ys = lambda z: at("waist", z) - .03 if any(l["name"] == "waist" for l in spec["lines"]) else (at("lower", z) + at("shoulder", z))/2
+        zt = back + spec["arch_radius"]*.6
+        pts = [(z1 + .2, ys(z1)), (zt, ys(zt)), (zt - .12, at("belt", zt - .12) - .02), (zt - .12 - h*1.4, at("belt", zt - .12) - .02),
+               (zt - h*1.2, ys(zt) + h), (z1 + .2, ys(z1) + h)]
+        draw("side", [(z, y) for z, y in pts])
+        y = ys(z1)
+        draw("front", [(-w, y), (w, y), (w, y + h), (-w, y + h)])
+        draw("top", [(spec["cabin"]["cowl"] + .1, -.09), (z1 + .2, -.09), (z1 + .2, .09), (spec["cabin"]["cowl"] + .1, .09)])
+    elif design == "split":                 # two-tone: the lower body in the second color, with a pinline above it
+        for z_a, z_b, sheet in ((z0 - .2, z1 + .2, "side"),):
+            n = 12
+            zs = [z_a + (z_b - z_a)*k/n for k in range(n + 1)]
+            line = [(z, at("lower", z) + .04) for z in zs]
+            draw(sheet, [(z_a, -.2)] + line + [(z_b, -.2)])
+            draw(sheet, [(z, y + .03) for z, y in line] + [(z, y + .045) for z, y in line[::-1]])
+        for sheet, z in (("front", z1), ("rear", z0)):
+            y = at("lower", z) + .04
+            draw(sheet, [(-w, -.2), (w, -.2), (w, y), (-w, y)])
+    return color
+
+
+# Rim designs that a trim can pick by name in place of the car's own wheel(). Our own designs, drawn by Painter.wheel.
+RIMS = {
+    "road": {"style": "spoke", "spokes": 5, "color": (196, 198, 202), "rim_ratio": .68},
+    "steel": {"style": "steel", "color": (54, 56, 60), "rim_ratio": .66},
+    "split": {"style": "split", "spokes": 5, "color": (178, 182, 188), "rim_ratio": .74},
+    "mesh": {"style": "mesh", "spokes": 12, "color": (204, 170, 82), "rim_ratio": .75},
+    "dish": {"style": "dish", "color": (226, 226, 222), "rim_ratio": .75},
+    "fan": {"style": "fan", "spokes": 10, "color": (210, 212, 216), "rim_ratio": .72},
+}
 
 
 def layer_value(finish):
@@ -277,7 +344,9 @@ class Painter:
             y = lo[1] + (hi[1] - lo[1])*k/bars
             self.line(sheet, [(lo[0] + .02, y), (hi[0] - .02, y)], bar, .006, finish="rubber")
 
-    def wheel(self, spokes=8, color=(238, 238, 236), gap=(30, 31, 33), rim_ratio=.72, tyre="NORDGRIP", font=None):
+    def wheel(self, spokes=8, color=(238, 238, 236), gap=(30, 31, 33), rim_ratio=.72, tyre="NORDGRIP", font=None, style="spoke"):
+        """The rim and tyre picture. style: spoke (the default), split (pairs of thin spokes), mesh (crossed wires), dish
+        (a flat face with holes), steel (a pressed wheel with a small cap) or fan (curved vanes). RIMS names ready designs."""
         x, y, s = [v*SUPER for v in self.a.rect["wheel"]]
         cx, cy, R = x + s/2, y + s/2, s*.48
         self.wheel_done = True
@@ -306,19 +375,80 @@ class Painter:
         circle(R*rim_ratio, shade(.62))
         circle(R*rim_ratio*.965, color)
         circle(R*rim_ratio*.87, gap)
-        for k in range(spokes):
-            a = 2*math.pi*k/spokes
-            half = math.pi/spokes*.62
-            r0, r1 = R*.12, R*rim_ratio*.9
-            d.polygon([(cx + r*math.cos(b), cy + r*math.sin(b)) for r, b in
-                       ((r0, a - half*1.6), (r1, a - half*.62), (r1, a + half*.62), (r0, a + half*1.6))], fill=color)
-            d.line([cx + r0*math.cos(a), cy + r0*math.sin(a), cx + r1*math.cos(a), cy + r1*math.sin(a)], fill=shade(.80), width=max(1, int(R*.02)))
+        r0, r1 = R*.12, R*rim_ratio*.9
+        at = lambda r, b: (cx + r*math.cos(b), cy + r*math.sin(b))
+        if style in ("spoke", "split"):
+            for k in range(spokes):
+                for off in ((0,) if style == "spoke" else (-.11, .11)):
+                    a = 2*math.pi*k/spokes + off
+                    half = math.pi/spokes*(.62 if style == "spoke" else .16)
+                    d.polygon([at(r, b) for r, b in ((r0, a - half*1.6), (r1, a - half*.62), (r1, a + half*.62), (r0, a + half*1.6))], fill=color)
+                    d.line([*at(r0, a), *at(r1, a)], fill=shade(.80), width=max(1, int(R*.02)))
+        elif style == "mesh":
+            for k in range(spokes*2):
+                for turn in (-.42, .42):
+                    a = math.pi*k/spokes
+                    d.line([*at(r0, a), *at(r1, a + turn)], fill=color, width=max(1, int(R*.032)))
+        elif style == "dish":
+            circle(R*rim_ratio*.9, shade(.92))
+            for k in range(6):
+                a = 2*math.pi*k/6 + .26
+                px, py = at(R*rim_ratio*.58, a)
+                hr = R*rim_ratio*.17
+                d.ellipse([px-hr, py-hr, px+hr, py+hr], fill=gap)
+        elif style == "steel":
+            circle(R*rim_ratio*.9, shade(.9))
+            circle(R*rim_ratio*.62, shade(1.15))
+            for k in range(8):
+                a = 2*math.pi*k/8
+                px, py = at(R*rim_ratio*.74, a)
+                hr = R*rim_ratio*.07
+                d.ellipse([px-hr, py-hr, px+hr, py+hr], fill=gap)
+            color = (196, 198, 202)              # a small chrome cap
+        elif style == "fan":
+            circle(R*rim_ratio*.9, shade(.55))
+            for k in range(spokes):
+                a = 2*math.pi*k/spokes
+                d.polygon([at(r0, a), at(R*rim_ratio*.55, a + .30), at(r1, a + .62), at(r1, a + .80), at(R*rim_ratio*.55, a + .52), at(r0, a + .30)], fill=color)
+        else:
+            raise ValueError(f"rim style {style!r}: use spoke, split, mesh, dish, steel or fan")
         circle(R*.21, shade(.86))
         for k in range(5):
             a = 2*math.pi*k/5 + .3
             bx, by, br = cx + R*.145*math.cos(a), cy + R*.145*math.sin(a), R*.026
             d.ellipse([bx-br, by-br, bx+br, by+br], fill=gap)
         circle(R*.075, gap)
+
+    def carbon(self, outline, cell=.02, sheet="top"):
+        """Carbon fibre over the body paint inside an outline on a sheet, given in that sheet's metres ((z, x) on top): a carbon
+        bonnet, roof, boot lid or tailgate. Only pixels painted as body paint change, so lamps, grilles, vents and trim keep their own look.
+        A panel with no body paint in it, such as a roof the livery paints black, turns to carbon where it is black.
+        Lettering painted after this call goes on top, as stickers would on a real carbon panel."""
+        x0, y0, x1, y1 = self.clip[sheet]
+        mask = Image.new("L", (x1 - x0, y1 - y0), 0)
+        t = lambda p: tuple(v*SUPER - o for v, o in zip(self.a.px(sheet, *p), (x0, y0)))
+        ImageDraw.Draw(mask).polygon([t(p) for p in outline], fill=255)
+        fin = np.asarray(self.fin.crop((x0, y0, x1, y1)))
+        inside = (np.asarray(mask) > 0) & (fin == layer_value("paint"))
+        if not inside.any():             # a panel the livery paints black, such as a black roof: carbon takes its place
+            inside = (np.asarray(mask) > 0) & (fin == layer_value("rubber"))
+        if not inside.any():
+            return 0.0
+        c = cell*self.a.density*SUPER                          # one tow of the weave, in pixels
+        yy, xx = np.mgrid[0:y1 - y0, 0:x1 - x0]
+        i, j = np.floor(xx/c).astype(int), np.floor(yy/c).astype(int)
+        warp = ((i + j)//2) % 2 == 0                           # a 2 by 2 twill: the diagonal bands of a real weave
+        along = np.where(warp, (xx % c)/c, (yy % c)/c)
+        sheen = .78 + .22*np.sin(along*math.pi)
+        a, b = np.array(CARBON[0], float), np.array(CARBON[1], float)
+        rgb = np.where(warp[..., None], a, b)*sheen[..., None]
+        tile = np.asarray(self.im.crop((x0, y0, x1, y1))).copy()
+        tile[inside] = np.clip(rgb[inside], 0, 255).astype("uint8")
+        self.im.paste(Image.fromarray(tile), (x0, y0))
+        fin = np.asarray(self.fin.crop((x0, y0, x1, y1))).copy()
+        fin[inside] = layer_value("vinyl")
+        self.fin.paste(Image.fromarray(fin), (x0, y0))
+        return inside.mean()
 
     def finish(self, spec, strength=1.0, layers=False):
         """Bake soft shading into the paint: darker sills and arches, lighter shoulders. The originals do this too.

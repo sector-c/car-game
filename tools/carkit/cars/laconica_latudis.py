@@ -29,12 +29,13 @@ SPEC = {
 
 
 def extras(m, lv):
-    # Wing across the deck, two boxes for a cambered blade
-    m.box("body", "accent", (0, .985, -1.74), (.80, 1.01, -1.55), shift=(0, -.01))
-    m.box("body", "accent", (0, .995, -1.94), (.80, 1.045, -1.735), taper=(1, .55), shift=(0, -.05))
-    m.box("body", "accent2", (.79, .80, -1.96), (.815, 1.06, -1.50), taper=(1, .8), shift=(0, -.04))
+    with m.part("wing", "rally"):                                        # wing across the deck, two boxes for a cambered blade
+        m.box("body", "accent", (0, .985, -1.74), (.80, 1.01, -1.55), shift=(0, -.01))
+        m.box("body", "accent", (0, .995, -1.94), (.80, 1.045, -1.735), taper=(1, .55), shift=(0, -.05))
+        m.box("body", "accent2", (.79, .80, -1.96), (.815, 1.06, -1.50), taper=(1, .8), shift=(0, -.04))
     if lv < 2:
-        m.box("body", "black", (.72, .84, .36), (.90, .935, .45), taper=(.9, .65)); m.box("body", "black", (.61, .845, .385), (.75, .872, .425))
+        with m.part("mirrors", "stock"):
+            m.box("body", "black", (.72, .84, .36), (.90, .935, .45), taper=(.9, .65)); m.box("body", "black", (.61, .845, .385), (.75, .872, .425))
         n = 12 if lv == 0 else 6
         for x in (.36, .52):
             m.disc("lamps_brake", "tail", (x, .665, -1.88), .068, (0, 0, -1), n, .08)
@@ -46,12 +47,15 @@ def extras(m, lv):
             z = -.92 - .11*k
             y = m.surface("top", .3, z)[1]
             m.box("body", "black", (0, y + .004, z - .045), (.46, y + .03, z + .03), shift=(0, -.03))
-        m.box("body", "black", (0, .183, 1.72), (.72, .20, 2.03), taper=(.98, 1))
-        m.box("body", "black", (.14, 1.13, -.52), (.17, 1.20, -.36), taper=(1, .5)); m.box("body", "accent", (0, 1.19, -.56), (.20, 1.225, -.30), taper=(.92, .6), shift=(0, -.05))
+        with m.part("front", "rally"):
+            m.box("body", "black", (0, .183, 1.72), (.72, .20, 2.03), taper=(.98, 1))
+        with m.part("roof", "rally"):
+            m.box("body", "black", (.14, 1.13, -.52), (.17, 1.20, -.36), taper=(1, .5)); m.box("body", "accent", (0, 1.19, -.56), (.20, 1.225, -.30), taper=(.92, .6), shift=(0, -.05))
         m.mudflaps(SPEC)
-        for x in (.12, .26):
-            m.tube("body", "metal", (x, .36, -1.72), (x, .36, -1.98), .042, 8)
-            m.disc("body", "black", (x, .36, -1.981), .034, (0, 0, -1), 8)
+        with m.part("exhaust", "stock"):
+            for x in (.12, .26):
+                m.tube("body", "metal", (x, .36, -1.72), (x, .36, -1.98), .042, 8)
+                m.disc("body", "black", (x, .36, -1.981), .034, (0, 0, -1), 8)
 
 
 SPEC["extras"] = extras

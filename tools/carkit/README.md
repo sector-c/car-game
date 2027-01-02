@@ -7,6 +7,8 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
     python3 build.py cars/oso_motor_co_jammer_xt.py out/ --final   # cleaner preview, about a minute
     python3 build.py cars/oso_motor_co_jammer_xt.py out/ --plain '#2f5d8a'   # the same car with no livery, for traffic
     python3 build.py cars/oso_motor_co_jammer_xt.py out/ --paint metallic    # another paint finish than the car's own
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --trim stock        # the road car: no rally parts, plain paint, road rims
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --list              # the car's slots, options and trims
 
 | File | Purpose |
 |---|---|
@@ -16,7 +18,8 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `cars/okombi_bubbli.py` | A domed two-door with big separate fenders and one round lamp on each |
 | `cars/confidential_coyote.py` | A long-nosed 60s sports coupe with side pipes |
 | `cars/motogi_shellac.py` | A small early 70s hardtop coupe with four lamps and bolt-on arches |
-| `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout |
+| `carkit.py` | Geometry: feature lines to skin, cabin, wheels, detail levels, atlas layout, trims |
+| `parts.py` | Bolt-on parts that fit any car: front lips, skirts, diffuser, wings, hoods, mirrors, exhausts, roll cage |
 | `crew.py` | The driver and co-driver, built as separate models |
 | `paint.py` | Livery painter that works in metres |
 | `paintlut.py` | Paint finishes that change with the angle of light and view, and the tables the game reads |
@@ -69,6 +72,61 @@ The idea comes from how some console racing games of the 2000s shaded car paint:
 
 The layer index is `4 × (1 − alpha)`, and the layer's centre in the four-layer stack is `layer × 0.25 + 0.125`. Where two finishes meet, the shader blends both layers. The clear coat's own highlight and the mirrored sky come from the ordinary coat model on top.
 
+## Trims and parts
+
+Rally parts are not welded into the body. Each one is an option of a slot, built inside `with m.part(slot, option):` in the car's `extras`, and it goes in its own GLB node, such as `body_part_wing_rally_lod0` or `lamps_head_part_lamps_rally_lod0`. A trim picks one option per slot, or none, so the same car can be built as a rally car, a road car or a tuned one.
+
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --list
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --trim stock          # oso_motor_co_jammer_xt_stock.glb
+    python3 build.py cars/oso_motor_co_jammer_xt.py out/ --trim sport          # oso_motor_co_jammer_xt_sport.glb
+
+**Slots.** The car's own parts use the option `rally` for what only a rally car carries and `stock` for what the road car has too, such as its mirrors, exhaust or a factory ducktail. `parts.py` adds bolt-on options that fit every car, placed by measuring it, so a new car gets them without any work:
+
+| Slot | What goes there | Options from `parts.py` |
+|---|---|---|
+| `wing` | Wing or spoiler | `lip`, `low`, `high`, `twin`. On the boot or deck, or on the roof of a hatchback |
+| `hood` | Bonnet shape | `scoop`, `twin`, `bulge`, `vents`, `louvres`, `duct` |
+| `front` | Splitter or lip under the front bumper | `lip`, `canards` |
+| `skirts` | Side skirts between the arches | `sport`, `wide` |
+| `rear` | Diffuser | `fins` |
+| `mirrors` | Door mirrors | `sport` |
+| `exhaust` | Tailpipes | `sport`, `twin` |
+| `cage` | Roll cage in the cabin: roof rails, windscreen pillar tubes, door bars | `full` |
+| `lamps`, `roof`, `mudflaps`, ... | A car's own extra lamps, roof scoop, flaps, rack, spare wheel | none; the car file names them |
+
+`SPEC["generic"]` limits the bolt-ons a car offers: a list of slots, or slots with their options, such as `{"exhaust": ["sport"], "cage": ["full"]}` for a car that few parts were ever made for. `m.mudflaps(SPEC)` is always the part `mudflaps/rally`. Slot and option names are lower-case letters and digits. A builder that finds no place for its part on a car leaves that option out: the Tabi's short van nose takes a bulge, vents, louvres or a duct, but has no room for a scoop, so `--list` doesn't offer one.
+
+**Trims.** Every car has six:
+
+| Trim | Parts | Paint | Rims | Ride |
+|---|---|---|---|---|
+| `rally` | each slot's `rally` option, else its `stock` one | livery | the car's own | as modelled |
+| `stock` | each slot's `stock` option, else none | plain | `road` | 2.5 cm higher |
+| `street` | front lip, sport skirts, wing lip | plain, `hockey` vinyl | `split` | as modelled |
+| `sport` | canards, sport skirts, diffuser, low wing, hood vents, sport mirrors, twin exhaust, carbon hood | plain, `stripes` vinyl | `mesh` | as modelled |
+| `track` | canards, wide skirts, diffuser, high wing, louvred hood, sport mirrors and exhaust, cage, carbon hood, roof, wing and mirrors | plain, `split` vinyl | `dish` | as modelled |
+| `attack` | canards, wide skirts, diffuser, twin wing, hood scoop, sport mirrors, twin exhaust, cage, carbon hood, boot and wing | plain, `sash` vinyl | `fan` | as modelled |
+
+`SPEC["trims"]` changes one key by key or adds a new one. `base` starts from another trim:
+
+    SPEC["trims"] = {
+        "stock": {"hood": "scoop"},                                       # this car's road version keeps a scoop
+        "gravel": {"base": "rally", "wing": "none", "rims": "steel"},
+        "sleeper": {"base": "stock", "paint": (40, 44, 52), "hood": "bulge", "carbon": ["hood"]},
+    }
+
+A trim takes slot names with an option or `"none"`, and `paint` (`"livery"`, `"plain"` for the car's base color, or a color), `carbon`, `rims`, `vinyl`, `vinyl_color` and `ride` (metres, added to the body's height over the wheels). A car's own trims must name real slots and options, and the build stops with the list of what the car has. The presets take what a car offers and skip the rest.
+
+**Hood shape and finish are separate.** The `hood` slot sets the shape, and `carbon` sets the finish, so a scooped hood can be body-colored or carbon, and so can a plain one. `carbon` takes painted panels, `hood`, `roof` and `boot`, and any slot name. A panel is painted as a twill weave in place of the body paint inside it, or of the black where a livery paints the whole panel black: lamps, grilles, vents and window trim keep their own look, and stickers drawn in `stickers(p)` still go on top. A slot's parts turn to the `carbon` swatch, except for what is black, metal or a lamp. The panel outlines come from the cabin: the hood from the windscreen to the nose, the boot from the tail window back, the roof between the pillars. On a hatchback or a van, whose tail window reaches within 40 cm of the back, the boot is the tailgate on the rear sheet. `SPEC["panels"] = {"hood": [(z, x), ...]}` gives an outline of its own. The build reports how much of the top sheet each panel covered and fails if one found no body paint.
+
+**Vinyls.** `vinyl` adds one of our graphics over the paint, covering the whole car, bonnet included: `stripes` (twin stripes over the nose, bonnet, roof and tail), `sash` (a band sweeping up from the front wheel to the rear pillar, with lines along the bonnet edges), `hockey` (a band along the waist that turns up over the rear wheel) or `split` (a two-tone lower body with a pinline). `vinyl_color` picks its color; without one it is near black on a light car and off-white on a dark one. Vinyl is drawn from the car's own feature lines, so it fits any car, and it is sticker vinyl in the finish map, so it keeps its gloss over carbon. It goes on before the window trim and the car's stickers. `paint.vinyl(p, spec, design, color)` draws one from a car file.
+
+**Rims.** `rims` picks a design from `paint.RIMS`, drawn on the car's own wheel picture: `road` (five spokes), `steel` (a pressed wheel with a small cap), `split` (five pairs of thin spokes), `mesh` (crossed wires, gold), `dish` (a flat face with six holes) and `fan` (curved vanes). `car` keeps the wheel the car's `stickers` draws. `Painter.wheel(style=...)` draws the same styles with other colors. The wheel model, its radius and the four anchors never change, so the physics stays the same whatever the trim.
+
+**Checks.** Every build also checks that each part option of the car holds on to the bare car by itself: it may touch the car or pieces of the same option, never another option, so any combination stays attached. The polygon budgets count the parts with the body. A trim with only stock parts may come in up to 30% under the lower budget of level 0, since the originals were measured with their rally parts on. The files of a trim end in `_TRIM`, except `rally`'s, so every trim can share one output folder. The JSON lists the trim, every slot with its options and the car's trims. `--plain` still works on any trim, and its files end in `_TRIM_plain`.
+
+What is not there yet: rims as their own model that the game swaps while it runs, brake discs behind the spokes, body kits that replace the whole bumper rather than add to it, several cages per car, underbody lights, pop-up lamps, and colour variants of a vinyl beyond `vinyl_color`.
+
 ## Seats and drivers
 
 Cars ship with empty seats, a steering wheel, and two nodes, `seat_driver` and `seat_codriver`, at the hip points. People are separate models that the game adds while it runs. [CarVisual](../../godot/addons/car_visual/README.md#drivers) does it in one call, and that page has the rules a custom character must meet.
@@ -113,6 +171,8 @@ Metres, Y up, front toward +Z, ground at 0, origin halfway between the axles.
 - `seat_driver` and `seat_codriver`, empty nodes at the hip points.
 - `lamps_head_lod*` and `lamps_brake_lod*` with their own materials, so the game can light them. Everything in `lamps_brake` glows under braking, so indicators belong in `body`.
 - `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`. Move the anchor for suspension, turn it about Y to steer, and turn its children about X to spin.
+- `body_part_SLOT_OPTION_lod*` and `lamps_head_part_SLOT_OPTION_lod*`: the detachable parts of the trim it was built as, one node each, so the game can hide a slot.
+- An empty node `trim_NAME`, such as `trim_stock`, that says which trim this is.
 
 The JSON next to it repeats the anchors in the modeling axes, where X points to the car's right (in the GLB, +X is its left). It also gives a wider `physics_track`, because the original game keeps visual wheels and physical contact points apart. `lod_screen_size` holds the original's switching thresholds. They compare against its own size metric, so treat them as ratios.
 

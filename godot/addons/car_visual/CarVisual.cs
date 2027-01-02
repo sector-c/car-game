@@ -40,6 +40,22 @@ public partial class CarVisual : Node3D
     /// <summary>The paint type the model was built with, such as "metallic", or "standard" for none.</summary>
     public string PaintType { get; private set; } = "standard";
 
+    /// <summary>
+    /// Which trim of the car to show, such as "stock" or "sport". Left empty, CarVisual shows Model as it is. Otherwise it loads
+    /// the trim's own GLB from beside Model: NAME_stock.glb for a Model of NAME.glb, and NAME.glb for "rally".
+    /// carkit writes one GLB per trim with build.py --trim. Set it before the node enters the tree.
+    /// </summary>
+    [Export] public string Trim { get; set; } = "";
+
+    /// <summary>Slots to hide when the car loads, such as "wing" or "lamps". ShowPart changes them later.</summary>
+    [Export] public string[] HiddenSlots { get; set; } = Array.Empty<string>();
+
+    /// <summary>The trim the shown model was built as, from its trim_ node. "rally" for a model built before trims existed.</summary>
+    public string TrimName { get; private set; } = "rally";
+
+    /// <summary>The detachable parts on the shown model: slot to option, such as "wing" to "rally" or "hood" to "scoop".</summary>
+    public IReadOnlyDictionary<string, string> FittedParts => _partOptions;
+
     /// <summary>Radians, positive steers right.</summary>
     public float SteerAngle { get; set; }
     public bool HeadLampsOn { get; set; }
@@ -53,6 +69,8 @@ public partial class CarVisual : Node3D
     private readonly Node3D?[] _seats = new Node3D?[2], _occupants = new Node3D?[2];
 
     private readonly Wheel[] _wheels = new Wheel[4];
+    private readonly Dictionary<string, string> _partOptions = new();
+    private readonly Dictionary<string, List<Node3D>> _partNodes = new();
     private StandardMaterial3D? _head, _brake, _paint, _glass;
     private ShaderMaterial? _lacquer;
     private static Shader? _paintShader;
@@ -82,7 +100,24 @@ public partial class CarVisual : Node3D
             GD.PushError($"{Name}: set Model to an imported carkit GLB.");
             return;
         }
-        var car = Model.Instantiate<Node3D>();
+        var scene = Model;
+        var car = scene.Instantiate<Node3D>();
+        string built = car.FindChild("trim_*", true, false) is { } tag ? tag.Name.ToString()[5..] : "rally";
+        if (Trim != "" && Trim != built)
+        {
+            string path = scene.ResourcePath.GetBaseName();
+            if (built != "rally" && path.EndsWith("_" + built, StringComparison.Ordinal)) path = path[..^(built.Length + 1)];
+            path += (Trim == "rally" ? "" : "_" + Trim) + ".glb";
+            if (ResourceLoader.Exists(path))
+            {
+                car.Free();
+                scene = GD.Load<PackedScene>(path);
+                car = scene.Instantiate<Node3D>();
+                built = car.FindChild("trim_*", true, false) is { } other ? other.Name.ToString()[5..] : Trim;
+            }
+            else GD.PushWarning($"{Name}: no {Trim} trim at {path}. Build it with tools/carkit/build.py --trim {Trim} and copy it beside {scene.ResourcePath}.");
+        }
+        TrimName = built;
         car.RotateY(Mathf.Pi);          // glTF noses point to +Z, Godot's forward is -Z
         AddChild(car);
 
@@ -106,18 +141,48 @@ public partial class CarVisual : Node3D
         if (car.FindChild("paint_*", true, false) is { } marker) PaintType = marker.Name.ToString()[6..];
         if (PaintShading && PaintTable is null && PaintType != "standard")
         {
-            string table = Model.ResourcePath.GetBaseName() + "_paint.tres";
+            string table = scene.ResourcePath.GetBaseName() + "_paint.tres";
             if (ResourceLoader.Exists(table)) PaintTable = GD.Load<Texture2D>(table);
-            else GD.PushWarning($"{Name}: {Model.ResourcePath} has {PaintType} paint, but {table} is missing. Copy it from the carkit output to use it.");
+            else GD.PushWarning($"{Name}: {scene.ResourcePath} has {PaintType} paint, but {table} is missing. Copy it from the carkit output to use it.");
         }
         foreach (var node in car.FindChildren("*", nameof(MeshInstance3D), true, false))
             SetUpMesh((MeshInstance3D)node);
+        foreach (string slot in HiddenSlots) ShowPart(slot, false);
         for (int i = 0; i < 2; i++)
         {
             _seats[i] = car.FindChild(SeatNames[i], true, false) as Node3D;
             Sit(i);
         }
         _ready = true;
+    }
+
+    /// <summary>
+    /// Shows or hides the part in a slot, such as "wing", at every detail level: for a wing knocked off in a crash, or a
+    /// garage that takes parts off. Only parts the model was built with can be shown; build another trim for other options.
+    /// </summary>
+    public void ShowPart(string slot, bool visible)
+    {
+        if (!_partNodes.TryGetValue(slot, out var nodes))
+        {
+            if (_ready) GD.PushWarning($"{Name}: the model has no part in slot {slot}. It has: {string.Join(", ", _partOptions.Keys)}.");
+            return;
+        }
+        foreach (var node in nodes) node.Visible = visible;
+    }
+
+    /// <summary>Whether the part in a slot is there and shown.</summary>
+    public bool IsPartShown(string slot) => _partNodes.TryGetValue(slot, out var nodes) && nodes.Count > 0 && nodes[0].Visible;
+
+    /// <summary>A detachable part's node is named like body_part_wing_rally_lod0: its kind, then slot and option, then its level.</summary>
+    private static (string Slot, string Option)? PartOf(string name)
+    {
+        int at = name.IndexOf("_part_", StringComparison.Ordinal);
+        if (at < 0) return null;
+        string rest = name[(at + 6)..];
+        int lod = rest.LastIndexOf("_lod", StringComparison.Ordinal);
+        if (lod >= 0) rest = rest[..lod];
+        string[] bits = rest.Split('_');
+        return bits.Length == 2 ? (bits[0], bits[1]) : null;
     }
 
     /// <summary>
@@ -193,6 +258,12 @@ public partial class CarVisual : Node3D
     {
         string name = mesh.Name;
         if (name.Contains("_lod", StringComparison.Ordinal)) SetRange(mesh);
+        if (PartOf(name) is { } part)
+        {
+            _partOptions[part.Slot] = part.Option;
+            if (!_partNodes.TryGetValue(part.Slot, out var nodes)) _partNodes[part.Slot] = nodes = new List<Node3D>();
+            nodes.Add(mesh);
+        }
 
         // Each car gets its own lamp material. Otherwise one car braking would light up every car.
         if (name.StartsWith("lamps_head", StringComparison.Ordinal)) mesh.SetSurfaceOverrideMaterial(0, _head ??= Own(mesh));
