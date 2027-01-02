@@ -34,7 +34,7 @@ All twelve are under the SIL Open Font License 1.1. Paths are relative to `fonts
 - **Moorlin-Boyd:** Mercedes-Benz sets its name in a refined book serif. Taviraj Bold has that contrast and holds up at sticker size.
 - **Okombi:** Volkswagen's lettering has long been a geometric sans in the Futura style. Jost is an open face drawn from the same 1920s models.
 
-Each maker also has a badge in `Branding/`: a chrome and enamel one in `Color/` and a flat white one in `White/`. Motogi's color badge is golden yellow with a chrome edge. Seikaru, Sankei and Raymac have badges but no cars yet. Cars wear the badge on the nose and the tail with `Painter.emblem` (see [README](README.md#maker-emblems)), in every trim.
+Each maker also has a badge in `Branding/`: a chrome and enamel one in `Color/` and a flat white one in `White/`. Motogi's color badge is solid polished gold. Seikaru, Sankei and Raymac have badges but no cars yet. Cars wear the badge on the nose and the tail with `Painter.emblem` (see [README](README.md#maker-emblems)), in every trim.
 
 Set a maker's name in capitals on the livery when appropriate; use the exact owner-approved display name in the catalog.
 
