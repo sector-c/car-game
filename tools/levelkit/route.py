@@ -138,10 +138,10 @@ class Route:
             if sign[i] and math.degrees(turn) >= least:
                 k = abs(self.curv[i:j])
                 third = max(1, len(k)//3)
-                a, b = k[:third].mean(), k[-third:].mean()
+                a, b, mid = k[:third].mean(), k[-third:].mean(), k[third:-third].mean() if len(k) > 2*third else k.mean()
                 out.append(dict(start=float(self.s[i]), end=float(self.s[min(j, self.n - 1)]), side="right" if sign[i] > 0 else "left",
                                 degrees=round(math.degrees(turn)), radius=round(float(1/k.max()), 1),
-                                shape="tightens" if b > a*1.35 else "opens" if a > b*1.35 else "even"))
+                                shape="opens_tightens" if min(a, b) > mid*1.35 else "tightens" if b > a*1.35 else "opens" if a > b*1.35 else "even"))
             i = j
         return out
 
@@ -353,27 +353,4 @@ def labels(value, s):
     out = np.empty(len(s), object)
     for start, v in value:
         out[s >= start] = v
-    return out
-
-
-CALLS = ((16, "hairpin", 1), (24, "sharp", 2), (38, "medium", 3), (62, "", 4), (110, "easy", 5), (1e9, "slight", 6))
-
-
-def pace_notes(route):
-    """One note per corner, with the distance from the one before. `grade` runs from 1, slowest, to 6."""
-    out, last = [], 0.0
-    cs = route.corners()
-    for i, c in enumerate(cs):
-        word, grade = next((w, g) for r, w, g in CALLS if c["radius"] < r)
-        if grade == 2 and c["degrees"] > 135:
-            word, grade = "hairpin", 1
-        text = " ".join(x for x in (word, c["side"]) if x)
-        if c["end"] - c["start"] > 90:
-            text += " long"
-        if c["shape"] != "even":
-            text += " " + c["shape"]
-        gap = c["start"] - last
-        out.append(dict(at=c["start"], call=text, grade=grade, side=c["side"], radius=c["radius"], degrees=c["degrees"],
-                        gap=int(round(gap/10)*10), into=gap < 25 and i > 0))
-        last = c["end"]
     return out

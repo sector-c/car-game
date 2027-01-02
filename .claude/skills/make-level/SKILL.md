@@ -71,6 +71,7 @@ Measured from a modern console circuit. This is the level of finish to aim for o
 1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. A 7 km level takes one to two minutes to build and is about 50 MB.
 2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a city, `levels/murmel_ring.py` for high mountains or any circuit.
 3. **Draw the road** with `line` and `heights`. Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
+   The map shows the co-driver's calls: 6 (fastest) to 1, HP, SQ and AC, and where the road narrows, widens, jumps or dips. A width change is called from 8% and 0.75 m. If the map is all 5s and 6s with nothing else, the road is dull. Add `notes` only for a danger the road does not show by itself.
 4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
 5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
 6. **Build and drive it.** Run the computer driver, then take pictures and look at every one.

@@ -225,8 +225,9 @@ export class Race {
       for (const e of this.entrants) this.follow(e);
       [...this.entrants].sort((a, b) => (a.time ?? 1e9) - (b.time ?? 1e9) || b.distance - a.distance).forEach((e, i) => e.position = i + 1);
       if (this.entrants.every(e => e.time !== null)) this.state = 'over';
-      const next = this.road.notes[this.note];
-      if (next && this.you.distance + Math.max(this.you.car.speed * 3.5, 25) >= next.at) { this.note++; this.on.call?.(next); }
+      // A note that follows right after another comes with it, as in "left 4 and right 3".
+      const { notes } = this.road, next = notes[this.note];
+      if (next && this.you.distance + Math.max(this.you.car.speed * 3.5, 25) >= (next.into ? notes[this.note - 1] : next).at) { this.note++; this.on.call?.(next); }
     }
     findContacts(this.entrants.map(e => e.car));
     const go = this.state === 'racing' || this.state === 'over';

@@ -19,7 +19,7 @@ Cars must be in the scene before you add them. To race again, free the race and 
 | `RivalDriver.cs` | Steers and brakes one rival, goes around other cars and passes them |
 | `RacingLine.cs` | The fastest line down the road, and how fast a car can take each bend |
 | `RivalPace.cs` | How fast a rival is, and what Easy, Medium and Hard do to that |
-| `RaceHud.cs` | Menu, countdown, position, gaps, speed, corner calls and results |
+| `RaceHud.cs` | Menu, countdown, position, gaps, speed, pace notes and results |
 
 ## How rivals drive
 

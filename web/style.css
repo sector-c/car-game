@@ -15,7 +15,17 @@ button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 #order .you, #results .you { color: var(--sun); }
 #order span:last-child { color: var(--quiet); }
 #clock { position: absolute; top: 0; right: 0; font-size: clamp(26px, 6vmin, 46px); font-variant-numeric: tabular-nums; }
-#call { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6vmin, 46px); color: var(--sun); transition: opacity .2s; }
+#call { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-size: clamp(20px, 4.4vmin, 34px); --icon: clamp(54px, 13vmin, 100px); }
+#call p { transition: opacity .2s; }
+.notes { display: flex; justify-content: center; align-items: center; gap: calc(var(--icon) * .2); height: var(--icon); }
+.notes span { display: flex; align-items: center; opacity: .85; }
+.notes img { width: calc(var(--icon) * .74 * .62); }
+.notes span:not(.linked) img:first-child, .notes .and + img { width: calc(var(--icon) * .74); }
+.notes span:first-child { opacity: 1; }
+.notes span:first-child img { width: calc(var(--icon) * .62); }
+.notes span:first-child img:first-child { width: var(--icon); }
+.notes .linked { margin-left: calc(var(--icon) * -.2); }
+.notes .and { width: calc(var(--icon) * .5); margin: 0 calc(var(--icon) * -.07); }
 #middle { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(110px, 30vmin, 230px); line-height: 1; color: var(--sun); opacity: 0; }
 #middle.pop { animation: pop .95s ease-out; }
 @keyframes pop { 0% { opacity: 1; transform: scale(1.35); } 25% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }

@@ -6,8 +6,10 @@ using Godot;
 
 namespace LevelKit;
 
-/// <summary>One co-driver call. Grade runs from 1, the slowest corner, to 6.</summary>
-public sealed record PaceNote(float At, string Call, int Grade, string Side, float Radius, int Gap, bool Into);
+/// <summary>One co-driver call, for the road from At to End. Kind is turn, narrow, widen, jump, bump, dip, water, caution,
+/// dont_cut or finish. Grade runs from 1, the slowest corner, to 6. Call is the call in words, and Icons are the pictures
+/// for it in pace_notes/, in order. Into means that it follows right after the one before.</summary>
+public sealed record PaceNote(float At, string Call, int Grade, string Side, float Radius, int Gap, bool Into, string Kind, float End, IReadOnlyList<string> Icons);
 /// <summary>A side road that opens off the racing road and is closed a little way in. Route runs from the racing road's edge,
 /// 2 m a point. Block is where the barrier stands, in metres along it, and Barrier what it is, such as forcefield.</summary>
 public sealed record Spur(string Name, string Kind, string Side, float At, float Block, string Barrier, Vector3[] Route);
@@ -24,7 +26,7 @@ public partial class Level : Node3D
     [Signal] public delegate void FinishedEventHandler();
     /// <summary>A lap of a circuit is complete. lap counts from 1, seconds is its time.</summary>
     [Signal] public delegate void LapCompletedEventHandler(int lap, float seconds);
-    /// <summary>It is time to call this corner. Index is its place in PaceNotes.</summary>
+    /// <summary>It is time for this call. Index is its place in PaceNotes.</summary>
     [Signal] public delegate void PaceNoteDueEventHandler(int index);
 
     [Export(PropertyHint.Dir)] public string Folder { get; set; } = "res://levels/cedar_pass";
@@ -36,7 +38,7 @@ public partial class Level : Node3D
     [Export] public Node3D? Follow { get; set; }
     /// <summary>Laps until Finished, on a circuit. Other levels ignore it.</summary>
     [Export(PropertyHint.Range, "1,99")] public int Laps { get; set; } = 1;
-    /// <summary>How long before a corner its call is due, so a faster car hears it from farther away.</summary>
+    /// <summary>How long before its place a call is due, so a faster car hears it from farther away.</summary>
     [Export] public float CallSeconds { get; set; } = 3.5f;
     /// <summary>Collision layer of the ground and the roadside walls.</summary>
     [Export(PropertyHint.Layers3DPhysics)] public uint GroundLayer { get; set; } = 1;
@@ -86,7 +88,7 @@ public partial class Level : Node3D
     private float _step = 4, _startAt;
     private int _nextCheckpoint, _nextNote;
     private bool _finished;
-    private float _driven, _lapTime;                        // metres since the line, less what was driven backward
+    private float _driven, _lapTime, _speed;                // metres since the line, less what was driven backward
     private Vector3 _last;
     private Vector3[] _lamps = Array.Empty<Vector3>();      // street lamps first, then tunnel lamps
     private int _street;
@@ -143,6 +145,7 @@ public partial class Level : Node3D
     {
         _nextCheckpoint = _nextNote = 0;
         _finished = false;
+        _speed = 0;
         Progress = _startAt;
         Lap = 1;
         _driven = _startAt - FinishAt;
@@ -160,6 +163,12 @@ public partial class Level : Node3D
         var basis = new Basis(Vector3.Up, -heading);
         return new Transform3D(basis, _road[i].Lerp(_road[i + 1], t) + basis.X * right);
     }
+
+    /// <summary>Meters from the followed node to a place farther along the road, less than 0 behind it. On a circuit the shorter way round counts.</summary>
+    public float Until(float distance) => IsCircuit ? Mathf.Wrap(distance - Progress, -Length / 2, Length / 2) : distance - Progress;
+
+    /// <summary>The place a call warns of. One that follows right after another comes with it, as in "left 4 and right 3".</summary>
+    private float CallPoint(int i) => PaceNotes[i].Into && i > 0 ? PaceNotes[i - 1].At : PaceNotes[i].At;
 
     public float WidthAt(float distance) => _width[Math.Clamp((int)((IsCircuit ? Mathf.PosMod(distance, Length) : distance) / _step), 0, _width.Length - 1)];
 
@@ -202,7 +211,8 @@ public partial class Level : Node3D
         if (_fields && Follow is CollisionObject3D racer && (racer.CollisionMask & FieldLayer) == 0) HoldBack(racer);
         if (Follow == null || _road.Length == 0) return;
         Vector3 now = ToLocal(Follow.GlobalPosition);
-        float speed = now.DistanceTo(_last) / (float)delta;
+        // A car that is put somewhere seems very fast for a moment. That must not bring far calls forward.
+        _speed = Math.Min(now.DistanceTo(_last) / (float)delta, _speed + 60 * (float)delta);
         // A jump means the car was put somewhere else, so look along the whole road.
         bool moved = now.DistanceTo(_last) > 20;
         _last = now;
@@ -235,8 +245,12 @@ public partial class Level : Node3D
             // Over the end of the road but not yet over the line, or backed up behind the line at the start.
             if (_driven < 0 || _driven > Length - FinishAt) return;
         }
-        while (_nextNote < PaceNotes.Count && Progress + Math.Max(speed * CallSeconds, 25) >= PaceNotes[_nextNote].At)
-            EmitSignal(SignalName.PaceNoteDue, _nextNote++);
+        while (_nextNote < PaceNotes.Count && Progress + Math.Max(_speed * CallSeconds, 25) >= CallPoint(_nextNote))
+        {
+            // On a circuit only the last lap ends at the finish.
+            if (PaceNotes[_nextNote].Kind != "finish" || !IsCircuit || Lap >= Laps) EmitSignal(SignalName.PaceNoteDue, _nextNote);
+            _nextNote++;
+        }
         while (_nextCheckpoint < Checkpoints.Count && Progress >= Checkpoints[_nextCheckpoint])
             EmitSignal(SignalName.CheckpointReached, _nextCheckpoint++);
         if (IsCircuit || _finished || Progress < FinishAt) return;
@@ -283,10 +297,19 @@ public partial class Level : Node3D
         }
         _surfaces = d.GetProperty("surfaces").EnumerateArray().Select(x => (x[0].GetSingle(), x[1].GetString() ?? "")).ToArray();
         Checkpoints = Floats(d.GetProperty("checkpoints"));
-        PaceNotes = d.GetProperty("pace_notes").EnumerateArray().Select(p => new PaceNote(
+        PaceNotes = d.GetProperty("pace_notes").EnumerateArray().Select(Note).ToArray();
+    }
+
+    /// <summary>Levels from before the icons know corners only.</summary>
+    private static PaceNote Note(JsonElement p)
+    {
+        bool full = p.TryGetProperty("icons", out JsonElement icons);
+        return new PaceNote(
             p.GetProperty("at").GetSingle(), p.GetProperty("call").GetString() ?? "", p.GetProperty("grade").GetInt32(),
             p.GetProperty("side").GetString() ?? "", p.GetProperty("radius").GetSingle(), p.GetProperty("gap").GetInt32(),
-            p.GetProperty("into").GetBoolean())).ToArray();
+            p.GetProperty("into").GetBoolean(), full ? p.GetProperty("kind").GetString() ?? "" : "turn",
+            p.GetProperty(full ? "end" : "at").GetSingle(),
+            full ? icons.EnumerateArray().Select(i => i.GetString() ?? "").ToArray() : new[] { $"{p.GetProperty("side").GetString()}_{p.GetProperty("grade").GetInt32()}" });
     }
 
     /// <summary>Names carry the meaning: drive_Gravel_... is ground, stop_... a wall, overlay_... lies on the road, roof_... covers a tunnel.

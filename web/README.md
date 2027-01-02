@@ -10,6 +10,7 @@ The race from `godot/demo/race_demo.tscn` as a web page, because Godot cannot ex
 |---|---|
 | `js/car.js` | `slide_car`: handling, suspension and hits between cars. Ground and wall lookups replace Godot's physics |
 | `js/race.js` | `racing`, and the road part of `level_kit/Level.cs` |
+| `js/notes.js` | `level_kit/PaceNoteStrip.cs`, the co-driver's calls |
 | `js/view.js` | `Level.cs` and `CarVisual.cs`. Its light is matched to pictures of the Godot version |
 | `js/controls.js`, `js/sound.js`, `js/main.js` | New: touch controls, made-up sounds, menu and screens |
 

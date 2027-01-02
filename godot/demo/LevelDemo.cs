@@ -58,7 +58,6 @@ public partial class LevelDemo : Node3D
         AddChild(_car);
         _car.Place(_level.Start);
         _level.Follow = _car;
-        _level.PaceNoteDue += i => { _call = (_level.PaceNotes[i].Into ? "into " : "") + _level.PaceNotes[i].Call; _callAge = 0; };
         _level.Finished += Finish;
         _level.LapCompleted += (lap, seconds) =>
         {
@@ -75,6 +74,10 @@ public partial class LevelDemo : Node3D
         _label.AddThemeConstantOverride("outline_size", 6);
         var layer = new CanvasLayer { Visible = _shots == null };
         layer.AddChild(_label);
+        var notes = new PaceNoteStrip { Level = _level, Font = GD.Load<Font>("res://addons/racing/fonts/BarlowCondensed-ExtraBold.ttf") };
+        layer.AddChild(notes);
+        notes.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        notes.OffsetTop = 18;
         AddChild(layer);
         if (_shots != null) Shoot();
     }

@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using LevelKit;
 
 namespace Racing;
 
 /// <summary>
-/// What the player reads during a race: the menu before it, the countdown, position, gaps, speed, corner calls and
+/// What the player reads during a race: the menu before it, the countdown, position, gaps, speed, pace notes and
 /// the results. Set Race for every new race. It only shows things; the scene decides what happens.
 /// </summary>
 public partial class RaceHud : CanvasLayer
@@ -17,14 +18,17 @@ public partial class RaceHud : CanvasLayer
     public string Title { get; set; } = "";
     public Difficulty Difficulty { get; set; } = Difficulty.Medium;
 
+    /// <summary>The co-driver's calls. Set its Level, and clear it for a new race.</summary>
+    public PaceNoteStrip Notes { get; } = new();
+
     private readonly Control _driving = new(), _menu = new(), _results = new();
     private readonly List<(Label Name, Label Gap)> _rows = new();
     private readonly Label[] _choices = new Label[3];
     private FontVariation _font = null!;
-    private Label _place = null!, _of = null!, _time = null!, _speed = null!, _middle = null!, _call = null!, _title = null!;
+    private Label _place = null!, _of = null!, _time = null!, _speed = null!, _middle = null!, _title = null!;
     private GridContainer _table = null!;
     private Label _verdict = null!;
-    private float _middleAge = 9, _callAge = 9;
+    private float _middleAge = 9;
     private string _shown = "";
 
     public override void _Ready()
@@ -43,7 +47,10 @@ public partial class RaceHud : CanvasLayer
                 Write(_driving, 27, Quiet, Control.LayoutPreset.TopLeft, new Vector2(150, 142 + i * 32))));
         _time = Write(_driving, 46, Ink, Control.LayoutPreset.TopRight, new Vector2(-36, 18), HorizontalAlignment.Right);
         _speed = Write(_driving, 76, Ink, Control.LayoutPreset.BottomRight, new Vector2(-36, -104), HorizontalAlignment.Right);
-        _call = Write(_driving, 46, Accent, Control.LayoutPreset.CenterTop, new Vector2(0, 20), HorizontalAlignment.Center);
+        Notes.Font = _font;
+        _driving.AddChild(Notes);
+        Notes.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        Notes.OffsetTop = 18;
         _middle = Write(_driving, 210, Accent, Control.LayoutPreset.Center, new Vector2(0, -230), HorizontalAlignment.Center);
 
         VBoxContainer card = Card(_menu, Control.LayoutPreset.BottomWide, 26);
@@ -62,9 +69,6 @@ public partial class RaceHud : CanvasLayer
         Row(board, 25, Quiet).Text = "Enter or A to race again";
     }
 
-    /// <summary>Shows a corner call for a moment.</summary>
-    public void Call(string text) => (_call.Text, _callAge) = (text, 0);
-
     /// <summary>Connect this to Race.Counted.</summary>
     public void Count(int number) => (_middle.Text, _middleAge) = (number == 0 ? "GO!" : $"{number}", 0);
 
@@ -72,7 +76,6 @@ public partial class RaceHud : CanvasLayer
     {
         if (Race?.Player is not { } you) return;
         _middleAge += (float)delta;
-        _callAge += (float)delta;
         bool finished = you.Time != null;
         _menu.Visible = Race.State == RaceState.Grid;
         _driving.Visible = !_menu.Visible && !finished;
@@ -96,7 +99,6 @@ public partial class RaceHud : CanvasLayer
         _speed.Text = $"{you.Car.SpeedMs * 3.6f:0} km/h";
         _middle.Visible = _middleAge < 0.95f;
         _middle.Modulate = new Color(1, 1, 1, Math.Clamp((0.95f - _middleAge) * 4, 0, 1));
-        _call.Visible = _callAge < 2.5f;
         int i = 0;
         foreach (Entrant e in Race.Order.Take(_rows.Count))
         {

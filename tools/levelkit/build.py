@@ -1,7 +1,8 @@
-"""python3 build.py levels/NAME.py OUTDIR [--check] [--night]
+"""python3 build.py levels/NAME.py OUTDIR [--check] [--night] [--notes]
 
 Writes OUTDIR/NAME/ with level.glb, plants.glb, sky.jpg, level.json and map.png. --check stops after the checks and
-the map, which takes a few seconds. --night builds the same level after dark, as NAME_night. Exits 1 if a check fails.
+the map, which takes a few seconds. --night builds the same level after dark, as NAME_night. --notes only
+brings the co-driver calls of a level that is already in OUTDIR up to date. Exits 1 if a check fails.
 """
 import argparse
 import importlib.util
@@ -31,7 +32,8 @@ from alpine import Alpine
 from alpine import materials as alpine_materials
 from photos import load
 from mesh import Bag, box, panel, strip
-from route import STEP, Lap, outside, pace_notes, surface_height
+from pacenotes import ADDED, pace_notes, short
+from route import STEP, Lap, outside, surface_height
 
 SURFACES = ("Tarmac", "Gravel", "Dirt", "Snow", "Wet", "Water", "Tunnel",
             "Tarmac2", "Gravel2", "Dirt2", "Snow2", "Wet2", "Water2", "Tunnel2")       # the names slide_car reads
@@ -54,6 +56,7 @@ def validate(spec):
         wrong += [f"{key}: an alpine level needs it" for key in ("rim", "peaks", "treeline", "snowline") if key not in spec]
     if spec.get("loop") and city:
         wrong.append("loop: city levels cannot be circuits yet")
+    wrong += [f"notes: {kind!r} is not one of {', '.join(ADDED)}" for q in [spec, *spec.get("layouts", [])] for _, kind in q.get("notes", []) if kind not in ADDED]
     for b in spec.get("branches", []):
         for key, known in (("surface", SURFACES), ("left", sides), ("right", sides)):
             wrong += [f"{b['name']} {key}: {n!r} is not one of {', '.join(known)}" for n in sorted(names(b.get(key, known[0] if key == "surface" else "verge")) - set(known))]
@@ -545,7 +548,13 @@ def layout(lv, q):
     out.checkpoints.sort()
     views = {v.name: v for v in lv.roads}
     ground = np.concatenate([views[n].surface[i] for n, i in out.parts])
-    out.surface = ground[nearest(out.pos[:, [0, 2]], np.concatenate([views[n].route.pos[i][:, [0, 2]] for n, i in out.parts]))[1]]
+    near = nearest(out.pos[:, [0, 2]], np.concatenate([views[n].route.pos[i][:, [0, 2]] for n, i in out.parts]))[1]
+    out.surface = ground[near]
+    # the two sides swap on a part that is driven against its direction
+    against = np.concatenate([np.full(len(i), len(i) > 1 and i[1] < i[0]) for _, i in out.parts])
+    left, right = (np.concatenate([views[n].stop[side][i] for n, i in out.parts]) for side in ("left", "right"))
+    out.stop = dict(left=np.where(against, right, left)[near], right=np.where(against, left, right)[near])
+    out.notes = q.get("notes", [])
     return out
 
 
@@ -655,7 +664,7 @@ def start_right(lv):
 
 
 def write_map(lv, notes, path):
-    """Plan view with corner calls, and the height profile under it."""
+    """Plan view with the co-driver's calls, and the height profile under it."""
     r, W = lv.route, 1500
     font, small = ImageFont.load_default(20), ImageFont.load_default(15)
     lo, hi = r.pos.min(0)[[0, 2]] - 45, r.pos.max(0)[[0, 2]] + 45
@@ -703,11 +712,13 @@ def write_map(lv, notes, path):
         d.rectangle([box_[0] - 4, box_[1] - 3, box_[2] + 4, box_[3] + 3], fill=(18, 20, 22))
         d.text((x, y), text, font=f, fill=fill)
     for n in notes:
-        i = int((n["at"] + 8)/STEP)
+        if n["kind"] == "finish":
+            continue
+        i = min(int((n["at"] + 8)/STEP), r.n - 1)
         s = -1 if n["side"] == "right" else 1
-        q = r.pos[i, [0, 2]] + r.right[i, [0, 2]]*s*(r.width[i]/2 + 9)
+        q = r.pos[i, [0, 2]] + r.right[i, [0, 2]]*s*(r.width[i]/2 + (9 if n["kind"] == "turn" else 36))       # clear of a corner at the same place
         x, y = px(q)
-        tag((x - 8, y - 8), str(n["grade"]), small, [(255, 90, 80), (255, 140, 80), (255, 200, 90), (220, 220, 120), (170, 220, 140), (150, 210, 200)][n["grade"] - 1])
+        tag((x - 8, y - 8), short(n)[0], small, short(n)[1])
     tag((pts[0][0] + 14, pts[0][1] - 10), "START", font, (255, 255, 255))
     if not r.loop:
         tag((pts[-1][0] + 14, pts[-1][1] - 10), "FINISH", font, (255, 255, 255))
@@ -720,13 +731,37 @@ def write_map(lv, notes, path):
         d.line([(fx(r.s[i]), fy(hy[i])), (fx(r.s[i + 1]), fy(hy[i + 1]))], fill=color.get(lv.surface[i].rstrip("2"), (236, 236, 236)), width=5)
     for s in range(0, int(r.length), 250):
         d.text((fx(s), y0 + 18), f"{s} m", font=small, fill=(200, 205, 200))
-    d.text((60, H + 18), f"{lv.spec['title']}   {r.length/1000:.2f} km   {np.ptp(hy):.0f} m climb   {len(notes)} corners   numbers: 1 slowest, 6 fastest", font=font, fill=(240, 240, 240))
+    d.text((60, H + 18), f"{lv.spec['title']}   {r.length/1000:.2f} km   {np.ptp(hy):.0f} m climb   {sum(n['kind'] == 'turn' for n in notes)} corners   1 slowest to 6 fastest, HP hairpin, SQ square, AC acute", font=font, fill=(240, 240, 240))
     im.save(path)
+
+
+def flat_route(r):
+    """x, y, z, heading and width of every second sample in one list, as level.json has them."""
+    return np.round(np.column_stack([r.pos, r.heading, r.width])[::2], 3).ravel().tolist()
+
+
+def refresh(lv, notes, folder):
+    """Writes new co-driver calls into a level that is already built, if its road is still the one in the level file."""
+    path = os.path.join(folder, "level.json")
+    if not os.path.exists(path):
+        sys.exit(f"FAIL there is no {path} to update")
+    with open(path) as f:
+        data = json.load(f)
+    parts = [(data, lv.route, notes)] + [(old, q, q.notes) for old, q in zip(data.get("layouts", []), lv.laps)]
+    for old, r, new in parts:
+        now = flat_route(r)
+        if len(old["route"]) != len(now) or not np.allclose(old["route"], now, atol=.02):
+            sys.exit(f"FAIL the road in {path} differs from the level file, so build the level again")
+        old["pace_notes"] = new
+    with open(path, "w") as f:
+        json.dump(data, f, separators=(",", ":"))
+    write_map(lv, notes, os.path.join(folder, "map.png"))
+    print(f"{lv.spec['title']}: {len(notes)} calls")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--check", action="store_true"); ap.add_argument("--night", action="store_true")
+    ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--check", action="store_true"); ap.add_argument("--night", action="store_true"); ap.add_argument("--notes", action="store_true")
     o = ap.parse_args()
     m = importlib.util.spec_from_file_location("level_spec", o.spec)
     mod = importlib.util.module_from_spec(m)
@@ -740,13 +775,19 @@ def main():
         spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
     lv = {"city": City, "alpine": Alpine}.get(spec.get("place"), Level)(spec)
     lv.corners = lv.route.corners()
-    notes = pace_notes(lv.route)
+    r = lv.route
+    finish = 16.0 if r.loop else r.length - spec.get("run_out", 60)           # a lap ends where it began
+    notes = pace_notes(r, lv.surface, lv.stop, r.length if r.loop else finish, spec.get("notes", []))
     lv.laps = [layout(lv, q) for q in spec.get("layouts", [])]
+    for q in lv.laps:
+        q.notes = pace_notes(q, q.surface, q.stop, q.length, q.notes)
     for v in lv.roads[1:]:
         v.corners = v.route.corners()
     spec["_surfaces"] = sorted({n for v in lv.roads for n in v.surface} | {sp.surface for sp in lv.spurs})
     folder = os.path.join(o.out, spec["name"])
     os.makedirs(folder, exist_ok=True)
+    if o.notes:
+        return refresh(lv, notes, folder)
     write_map(lv, notes, os.path.join(folder, "map.png"))
     shut = closings(lv, lv.laps) if lv.laps else []
     lv.closings = [(names, barrier(lv, None, None, names, *where, None)) for names, *where in shut]
@@ -761,7 +802,6 @@ def main():
     mats = materials(g, spec, seed)
     far, tris = lv.far_strips(), 0
     chunks = lv.chunks()
-    finish = 16.0 if r.loop else r.length - spec.get("run_out", 60)           # a lap ends where it began
     gates = [16.0] + list(spec.get("checkpoints", [])) + ([] if r.loop else [finish])
     made = []
     for n, (names, *where) in enumerate(shut):
@@ -881,7 +921,7 @@ def main():
         night=lv.night, lamps=np.round(lv.heads, 3).ravel().tolist() if lv.night else [], lamp_reach=getattr(lv, "lamp_reach", 7.0)*2.3,
         tunnel_lamps=np.round(getattr(lv, "tube_heads", np.zeros((0, 3))), 3).ravel().tolist(), lamp_color=(spec["_night"]["lamp"] if lv.night else []),
         haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0, loop=r.loop, start_right=start_right(lv),
-        route=np.round(np.column_stack([r.pos, r.heading, r.width])[::2], 3).ravel().tolist(), route_step=STEP*2,
+        route=flat_route(r), route_step=STEP*2,
         pace_notes=notes, planting=planting, props=props,
         surfaces=surfaces(lv.surface))
     if lv.spurs:
@@ -889,7 +929,7 @@ def main():
     if lv.laps:
         data["layouts"] = [dict(
             name=q.name, title=q.title, length=round(q.length, 1), start=12.0, finish=16.0, loop=True, checkpoints=q.checkpoints, surfaces=surfaces(q.surface),
-            route=np.round(np.column_stack([q.pos, q.heading, q.width])[::2], 3).ravel().tolist(), pace_notes=pace_notes(q)) for q in lv.laps]
+            route=flat_route(q), pace_notes=q.notes) for q in lv.laps]
     with open(os.path.join(folder, "level.json"), "w") as f:
         json.dump(data, f, separators=(",", ":"))
     km = r.length/1000
