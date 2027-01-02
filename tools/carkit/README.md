@@ -158,7 +158,7 @@ Every car wears its maker's badge on the nose and the tail. The badges are drawn
     p.emblem("front", (0, .645), .11)      # in stickers(p): centre on the sheet, height in metres
     p.emblem("rear", (0, .73), .11, style="white")
 
-The emblem belongs to the car, not the livery, so a plain car and every trim keep it. `style="color"` is the default and paints in the `metal` finish; `white` is sticker `vinyl`. `maker=` draws another maker's badge, and `angle=` turns it. `build.py` fails a car with no emblem on the front or the rear sheet. Give a badge 7 to 14 cm of height: a grille or the panel between the tail lamps is the usual place, and on most current cars it took the place of the maker's name there. `Painter.emblem` looks up `SPEC["maker"]`, and `paint.EMBLEM_FILE` names the file for a maker whose badge file isn't its full name, such as Oso for Oso Motor Co.
+The emblem belongs to the car, not the livery, so a plain car and every trim keep it. `style="color"` is the default and paints in the `metal` finish, and so does `chrome`, an all-chrome badge; `white` and `black` are sticker `vinyl`. `chrome` and `black` are made from the white badge's outline. Pick `black` where the color badge doesn't stand out from the paint, as on the Motogi Tabi's white body. `maker=` draws another maker's badge, and `angle=` turns it. `build.py` fails a car with no emblem on the front or the rear sheet. Give a badge 7 to 14 cm of height: a grille or the panel between the tail lamps is the usual place, and on most current cars it took the place of the maker's name there. `Painter.emblem` looks up `SPEC["maker"]`, and `paint.EMBLEM_FILE` names the file for a maker whose badge file isn't its full name, such as Oso for Oso Motor Co.
 
 ## Lettering
 

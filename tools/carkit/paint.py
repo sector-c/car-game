@@ -253,21 +253,29 @@ class Painter:
 
     def emblem(self, sheet, centre, height, style="color", angle=0, maker=None, finish=None):
         """The maker's own badge, from Branding/, with its centre at centre and height metres high. It belongs to the car,
-        not the livery, so a plain car and every trim keep it. style "color" is the chrome and enamel badge, in the metal
-        finish; "white" is the flat white one, as sticker vinyl. maker defaults to the car's own."""
+        not the livery, so a plain car and every trim keep it. style "color" is the chrome and enamel badge and "chrome" an
+        all-chrome one, both in the metal finish; "white" and "black" are flat ones, as sticker vinyl. chrome and black are
+        made from the white badge's outline. maker defaults to the car's own."""
         maker = maker or self.maker
         if not maker:
             raise EmblemError("emblem: no maker; give the Painter the car's SPEC['maker']")
-        path = os.path.join(EMBLEMS, style, EMBLEM_FILE.get(maker, maker) + ".png")
+        if style not in ("color", "white", "chrome", "black"):
+            raise EmblemError(f"emblem style {style!r}: use color, white, chrome or black")
+        path = os.path.join(EMBLEMS, "color" if style == "color" else "white", EMBLEM_FILE.get(maker, maker) + ".png")
         if not os.path.isfile(path):
             raise EmblemError(f"emblem {maker!r}: no badge at {path}; add it to Branding/ and run emblems.py")
         src = Image.open(path).convert("RGBA")
+        if style == "chrome":
+            from emblems import chrome
+            src = chrome(src)
+        elif style == "black":
+            src = Image.merge("RGBA", (*Image.new("RGB", src.size, (20, 21, 23)).split(), src.getchannel("A")))
         px = height*self.a.density*SUPER
         im = src.resize((max(1, round(src.width*px/src.height)), max(1, round(px))), Image.LANCZOS)
         if angle:
             im = im.rotate(angle, expand=True, resample=Image.BICUBIC)
         mask = im.getchannel("A")
-        finish = finish or ("metal" if style == "color" else "vinyl")
+        finish = finish or ("metal" if style in ("color", "chrome") else "vinyl")
         for s in self.sheets(sheet):
             def go(d, t, tile, v):
                 x, y = t(centre)
