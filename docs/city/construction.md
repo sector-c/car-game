@@ -59,7 +59,7 @@ Gradients are mostly under 1%, with ramps of 5 to 12%. Hakone, by comparison, ha
 ## What levelkit does with it
 
 - The height of the road decides what it is: on piers above 4.5 m, in a cutting below 0, and under the city where the surface is `Tunnel`.
-- Facades are ten photographed fronts and sixteen Japanese ones put together from photos of tile, plaster, metal and windows (all free, CC0). The builder lights single windows at night, and the furniture in the photos shows against the light. By day the glass mirrors the sky.
+- Facades are ten photographed fronts, six cut out of street photos of buildings in Japan, and sixteen Japanese ones put together from photos of tile, plaster, metal and windows (all free, CC0). The builder lights single windows at night, and the furniture in the photos shows against the light. By day the glass mirrors the sky.
 - Shadows of buildings, poles and wires are baked onto the road as a sharp layer by day. Lamp pools and light from the shops are baked at night.
 - Tunnels have orange lamps by day and night. Their roof casts a real shadow, so the sun leaves the car, and real lights follow it inside.
 - A second carriageway can run beside the road, for show only.
@@ -110,7 +110,7 @@ Our triangle count is high because rooftops, signs and wires are all modeled, an
 2. **Something above.** Footbridges, lattice sign gantries, a raised road on piers. They frame the view and throw shade across the road.
 3. **A street dressed for a race.** Concrete blocks with a tall catch fence on bent posts, banners, boards on stands, water barriers, distance boards, raised stands.
 4. **Paint.** Words, arrows and diamonds about every 8 m, and brown anti-skid tarmac (56, 44, 34) in the corners.
-5. **Neutral buildings.** Walls average (100, 101, 102). Nearly every building near the road has photos of its own: 769 pictures on walls alone. Far ones share a few sheets. We had ten facades. There are 26 now, and this is still the largest gap.
+5. **Neutral buildings.** Walls average (100, 101, 102). Nearly every building near the road has photos of its own: 769 pictures on walls alone. Far ones share a few sheets. We had ten facades. There are 32 now, and this is still the largest gap.
 6. **Deep shade.** The road lies mostly in shade, with sharp patches of sun. Sun and sky are baked per vertex, and shadow pictures lie over the road at about 6 pixels per metre, 4 at 8 to 20 m and 2 farther out.
 7. **Detail where it shows.** 36% of the triangles are low things within 22 m of the road, 37% buildings, 14% plants, 5% things above, 8% road and ground. A typical triangle is 15 m2 on the road and over 300 beyond 60 m.
 
@@ -120,7 +120,7 @@ Trees stand 4 m apart counting both sides, lamps 16 m, signal arms about 88 m.
 
 ### What levelkit took over
 
-`event` sides, `setback`, `lanes`, `overheads`, `grip` and `tree_gap`, all described in the [README](../../tools/levelkit/README.md#city-levels), and a new race gantry of our own design. Sixteen more facades came after that, in `fronts.py`. Not done: raised stands with people, water barriers, hedged medians, and a long raised road that follows the street from above.
+`event` sides, `setback`, `lanes`, `overheads`, `grip` and `tree_gap`, all described in the [README](../../tools/levelkit/README.md#city-levels), and a new race gantry of our own design. Twenty-two more facades came after that, in `fronts.py` and `snaps.py`. Not done: raised stands with people, water barriers, hedged medians, and a long raised road that follows the street from above.
 
 ## Japanese roads
 

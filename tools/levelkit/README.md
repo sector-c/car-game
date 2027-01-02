@@ -19,6 +19,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
 | `overhead.py` | Footbridges and raised roads that cross above a city road |
 | `fronts.py` | Sixteen Japanese building fronts, put together from photos of walls and windows. `python3 fronts.py sheet.png` draws them all |
+| `snaps.py` | Six Japanese building fronts, cut out of street photos and straightened. `python3 snaps.py FOLDER` makes them again from the downloaded photos |
 | `gate.py` | The race gantry over the start, the finish and the checkpoints |
 | `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
 | `stores.py` | The 48 stores of a city: names, fronts, and the signs they hang out. Lettered with the faces in [signkit](../signkit/README.md) |
@@ -80,11 +81,12 @@ The palette can also have `grass` (two colours, for `setback`) and `grip` (one).
 
 The roads follow Japanese rules, because the stores and signs are Japanese. Traffic keeps left, so the car starts in the left lane (`Level.StartRight`), `twin` lies on the right and ramps leave on the left unless told otherwise. Words on the road are `スピード落せ`, `急カーブ` and `止まれ`. Direction signs are green on expressways and blue on streets. [docs/city/construction.md](../../docs/city/construction.md#japanese-roads) has the list and the sources.
 
-Facade styles, all used unless `styles` picks some:
+Facade styles, all used unless `styles` picks some. Name a style more than once to see it more often:
 
 | Kind | Styles |
 |---|---|
 | Photographed fronts | `glass`, `ribbon`, `office`, `fins`, `piers`, `slab`, `flats`, `punched`, `stone`, `brick`. `walls` sets the colour of their solid parts |
+| Real fronts in Japan, from street photos | `danchi`, `walkway`, `hotel`, `square`, `blue_bands`, `steel_bands` |
 | Japanese homes | `mansion_white`, `mansion_beige`, `mansion_brown`, `gallery` (balconies or open walkways), `stucco`, `siding` |
 | Small shared buildings on shopping streets | `pencil`, `striped` (firms' names on the windows), `metal` |
 | Japanese offices | `cast`, `bank`, `stone_grid`, `bands_dark`, `bands_grey`, `curtain`, `louvres` |

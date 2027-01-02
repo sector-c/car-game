@@ -196,7 +196,7 @@ class City(Level):
                     shop = bool(b["shops"]) and band < 2
                     floors = max(2, int(round((tall + over*.5)/ct.FLOOR)))
                     high = floors*ct.FLOOR + (4.0 if shop else 0)
-                    style = str(rng.choice(["glass", "ribbon", "fins", "piers", "office", "curtain", "louvres", "bands_dark", "bands_grey", "bank"])) if tower else str(rng.choice(list(b["styles"])))
+                    style = str(rng.choice(["glass", "ribbon", "fins", "piers", "office", "curtain", "louvres", "bands_dark", "bands_grey", "bank", "blue_bands", "steel_bands", "square", "hotel"])) if tower else str(rng.choice(list(b["styles"])))
                     board = not tower and band < 3 and rng.random() < b["signs"]
                     boxes.append((c, f, n, half))
                     self.houses.append(dict(c=c, f=f, n=n, half=half, high=high, floors=floors, style=style, band=band, shop=shop, board=board, tower=tower,

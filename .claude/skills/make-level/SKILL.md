@@ -147,7 +147,7 @@ Set `place="city"`. The ground is flat at height 0, and `heights` decides what t
 - Allow 170 m of ramp for 10 m of height. Change from `street` to `parapet` just before the ramp starts to rise.
 - Use `railing` where there is something to see, and `panel` to close a side before a view opens. `twin` makes an expressway feel wide. It is scenery, 10 m across, and needs that room. It goes on the right, because traffic keeps left.
 - `buildings` sets their usual `height`, the share of `towers`, `density`, `styles` and wall colours. Low `flats`, `punched` and `brick` with `density=.6` read as a suburb. `glass`, `ribbon`, `office` and `fins` with more towers read as a business district.
-- There are 26 facade styles, and all are used unless `styles` picks some. Sixteen are Japanese: homes with balconies and washing (`mansion_*`, `gallery`, `stucco`, `siding`), shared buildings with firms' names on the windows (`pencil`, `striped`), and offices (`bands_*`, `curtain`, `bank` and more). The README has the list. For a city elsewhere, name the styles that fit. Variety of fronts is what a real street has most of, so add fronts before you add props.
+- There are 32 facade styles, and all are used unless `styles` picks some. Name a style more than once to see it more often. The six cut from street photos of buildings in Japan look the most real, so use them most: `danchi`, `walkway`, `hotel`, `square`, `blue_bands`, `steel_bands`. Sixteen more are Japanese: homes with balconies and washing (`mansion_*`, `gallery`, `stucco`, `siding`), shared buildings with firms' names on the windows (`pencil`, `striped`), and offices (`bands_*`, `curtain`, `bank` and more). The README has the list. For a city elsewhere, name the styles that fit. Variety of fronts is what a real street has most of, so add fronts before you add props.
 - **Make streets lopsided** with `setback`: `setback=dict(left=0, right=[(0, 26), (215, 0)])` puts 26 m of park with rows of trees on the right, then buildings again. Swap sides every 200 m or so, and never open both at once for long.
 - **Widen the main street** to 12 to 13 m with `lanes=3`. Keep 9 to 9.5 m and two lanes for side districts and expressways.
 - **Put something overhead** every 100 to 300 m with `overheads`: a `footbridge` on a street, a `viaduct` at 45 to 65 degrees to the road over a street or a deck. Buildings, trees and lamps make room by themselves.
@@ -188,10 +188,11 @@ A city in another country needs more than new names: its own side of the road, m
 
 ## Textures
 
-- The photos are in `tools/levelkit/photos`, all CC0 from ambientCG and Poly Haven. `photos/SOURCES.md` lists them.
+- The photos are in `tools/levelkit/photos`, all CC0 or public domain, from ambientCG, Poly Haven and Wikimedia Commons. `photos/SOURCES.md` lists them.
 - To add or change one, edit the tables at the top of `photos.py` and run `python3 photos.py NAME`. Both sites must be reachable: `ambientcg.com` and `dl.polyhaven.org`.
 - Only use pictures whose licence allows use and redistribution in a game. Check it at the source, and keep the credit list complete.
-- Whole-front photos are scarce. When there are none left, put a front together in `fronts.py`: a wall photo, windows cut from another front, and painted slabs, rails, pipes and washing. `python3 fronts.py sheet.png` draws them all.
+- A street photo of a building makes the best front. Wikimedia Commons has many that are CC0 or public domain, but it turns scripts away: give the user links to candidates and ask them to drop the files in. Good ones are in even daylight, show four storeys or more, and have little in front. An angle is fine. Enter the corners of the part that repeats in `snaps.py`, which straightens it and marks the glass. Leave out signs, logos and people, and credit the photo.
+- With no photo, put a front together in `fronts.py`: a wall photo, windows cut from another front, and painted slabs, rails, pipes and washing. `python3 fronts.py sheet.png` draws them all.
 - Good finds for a new place: a building front with its own window grid, a local paving, a bark or leaf, another sky.
 
 ## Night

@@ -1,6 +1,6 @@
 # Where these pictures come from
 
-All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them.
+All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them, except where the line says otherwise.
 
 | Picture | Source |
 |---|---|
@@ -30,6 +30,12 @@ All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them.
 | leaf_oak | [ambientCG LeafSet016](https://ambientcg.com/a/LeafSet016) |
 | leaf_maple | [ambientCG LeafSet027](https://ambientcg.com/a/LeafSet027) |
 | leaf_sprig | [ambientCG LeafSet019](https://ambientcg.com/a/LeafSet019) |
+| facade_square | part of [YOMIURI Osaka Building.JPG](https://commons.wikimedia.org/wiki/File:YOMIURI_Osaka_Building.JPG) on Wikimedia Commons, straightened by `snaps.py` |
+| facade_blue_bands | part of [Osaka National Government Building No.4.JPG](https://commons.wikimedia.org/wiki/File:Osaka_National_Government_Building_No.4.JPG) on Wikimedia Commons, straightened by `snaps.py` |
+| facade_steel_bands | part of [TOSHIBA OSAKA BUILDING.JPG](https://commons.wikimedia.org/wiki/File:TOSHIBA_OSAKA_BUILDING.JPG) on Wikimedia Commons, straightened by `snaps.py` |
+| facade_hotel | part of [Osaka Maru Building.JPG](https://commons.wikimedia.org/wiki/File:Osaka_Maru_Building.JPG) on Wikimedia Commons, straightened by `snaps.py` |
+| facade_danchi | part of [Minami Nagata Danchi 01.jpg](https://commons.wikimedia.org/wiki/File:Minami_Nagata_Danchi_01.jpg) on Wikimedia Commons, straightened by `snaps.py` |
+| facade_walkway | part of [神宮前二丁目アパート (67077).jpg](https://commons.wikimedia.org/wiki/File:%E7%A5%9E%E5%AE%AE%E5%89%8D%E4%BA%8C%E4%B8%81%E7%9B%AE%E3%82%A2%E3%83%91%E3%83%BC%E3%83%88_%2867077%29.jpg) on Wikimedia Commons, straightened by `snaps.py` |
 | paving | [Poly Haven concrete_pavement_02](https://polyhaven.com/a/concrete_pavement_02) |
 | yard | [Poly Haven asphalt_02](https://polyhaven.com/a/asphalt_02) |
 | litter | [Poly Haven forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) |
