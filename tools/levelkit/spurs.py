@@ -38,9 +38,11 @@ KINDS = {
     "farm_gate": dict(width=4.2, angle=90, length=24, block=7, barrier="gate", corner=5.0, sides="verge", surface="Dirt"),
     "track_entrance": dict(width=5.0, angle=70, length=40, block=7, barrier="bales", corner=6.0, sides="verge", surface="Gravel"),
     "spectator_lane": dict(width=3.0, angle=90, length=30, block=4, barrier="tape", corner=3.0, sides="verge", surface="Dirt"),
+    # the rest of a paved road that the race leaves or joins, in the mountains
+    "highway": dict(width=10.0, angle=22, length=150, block=18, barrier="banners", corner=0.0, sides="verge", surface="Tarmac", lines=True, fence="none"),
 }
 CITY = ("side_street", "crossroads", "driveway", "parking", "off_ramp", "on_ramp")
-BARRIERS = ("jersey", "boom", "fence", "cones", "tape", "gate", "bales", "logs", "forcefield")
+BARRIERS = ("jersey", "boom", "fence", "cones", "tape", "gate", "bales", "logs", "banners", "forcefield")
 STOP = {"street": .45, "deck": .5, "verge": 1.2}          # how far past the spur's edge its wall stands
 GATE_ANGLE = math.radians(50)                             # below this a corner is a gore: a nose between two roads, not a rounded kerb
 
@@ -279,7 +281,8 @@ class Spur:
 def plan(lv):
     if not lv.spec.get("spurs"):
         return []
-    return [Spur(n, q, lv) for n, q in enumerate(settings(lv.spec))]
+    from split import Highway
+    return [(Highway if q["kind"] == "highway" else Spur)(n, q, lv) for n, q in enumerate(settings(lv.spec))]
 
 
 def mouths(lv):
@@ -374,7 +377,9 @@ def checks(lv):
             bad.append("in a tunnel")
         if sp.kind in ("side_street", "crossroads", "driveway", "parking") and city and np.abs(r.pos[k, 1]).max() > .45:
             bad.append(f"a street-level spur where the road is {np.abs(r.pos[k, 1]).max():.1f} m off the ground")
-        if not sp.clear_t + .5 < sp.block < sp.L - 2:
+        if sp.kind == "highway":
+            bad += sp.checks()
+        elif not sp.clear_t + .5 < sp.block < sp.L - 2:
             bad.append(f"barrier at {sp.block:.0f} m should be between {sp.clear_t + .5:.0f} and {sp.L - 2:.0f}")
         far = sp.t > sp.clear_t + 4
         if far.any():
@@ -426,7 +431,7 @@ def leaks(lv):
         reach = flood(seed_, wall)
         tq = np.concatenate([np.argmin(((P[a:a + 20000, None] - sp.c[None])**2).sum(2), 1) for a in range(0, len(P), 20000)])
         dist = np.sqrt(((P - sp.c[tq])**2).sum(1))
-        past = ((sp.t[tq] > sp.block + 2.0) & (dist < sp.w/2)).reshape(H, W)
+        past = (sp.past(P, sp.t[tq], dist) if sp.kind == "highway" else (sp.t[tq] > sp.block + 2.0) & (dist < sp.w/2)).reshape(H, W)
         out = (~on_road & reach & ~nearby(sp, P).reshape(H, W))
         if os.environ.get("SPUR_DEBUG") == sp.name:          # a picture of the flood, to find a gap
             from PIL import Image
@@ -496,6 +501,8 @@ def walls2d(sp, lv, lo, hi):
         for W in stop_walls(other):
             F = W[:, 0][:, [0, 2]]
             segs += list(zip(F[:-1], F[1:]))
+        if other.kind == "highway":
+            continue
         A, B = other.barrier_line()
         segs.append((A[[0, 2]], B[[0, 2]]))
     return segs
@@ -504,6 +511,8 @@ def walls2d(sp, lv, lo, hi):
 # ---------------------------------------------------------------- meshes
 def stop_walls(sp):
     """The walls along both sides and across the end, as foot and top rows."""
+    if sp.kind == "highway":
+        return sp.stop_walls()
     lv, r = sp.lv, sp.lv.route
     out = []
     for side in ("left", "right"):
@@ -557,11 +566,13 @@ def build(lv, g, mats, tint_road, Bag):
         across = np.linspace(-sp.w/2, sp.w/2, 5)
         U = np.stack([np.broadcast_to(across[None]/3, R.shape[:2]), np.repeat(T[:, None]/3, 5, 1)], -1)
         tri = facing_up(Q, strip(R))
-        road.add("road_" + surf, Q, tri, U.reshape(-1, 2), tint_road(Q))
+        worn = (.85 if lv.night else .70) if sp.kind == "highway" else 1          # as dark as the racing road with its wear on top
+        road.add("road_" + surf, Q, tri, U.reshape(-1, 2), tint_road(Q)*worn)
         g.mesh(f"drive_{sp.surface}_spur_{sp.n}", [dict(pos=Q, tri=tri, material=0)])
         for s in ("left", "right"):
             if sp.fans[s] is None:
-                gore(sp, s, road, over, lv, tint_road)
+                if sp.kind != "highway":
+                    gore(sp, s, road, over, lv, tint_road)
                 continue
             X, B = sp.fans[s]
             pts = np.concatenate([X[None], B])
@@ -572,6 +583,14 @@ def build(lv, g, mats, tint_road, Bag):
             road.add("road_" + surf, P, t, P[:, [0, 2]]/3, tint_road(P))
             g.mesh(f"drive_{sp.surface}_spur_{sp.n}_{s}", [dict(pos=P, tri=t, material=0)])
         sides(sp, side, lv)
+        if sp.kind == "highway":
+            sp.build(road, side, over, lv, tint_road)
+            G = sp.gravel_rows()
+            g.mesh(f"drive_Gravel_spur_{sp.n}_wedge", [dict(pos=G.reshape(-1, 3), tri=facing_up(G.reshape(-1, 3), strip(G)), material=0)])
+            for k, W in enumerate(stop_walls(sp)):
+                g.mesh(f"stop_spur_{sp.n}_{k}", [dict(pos=W.reshape(-1, 3), tri=two_sided(W), material=0)])
+            tris += road.write(g, f"road_spur_{sp.n}", mats) + side.write(g, f"side_spur_{sp.n}", mats) + over.write(g, f"overlay_spur_{sp.n}", mats)
+            continue
         if sp.q.get("lines") and surf in ("Tarmac", "Wet"):
             lines(sp, over, lv)
         barrier(sp, side, field, lv)
@@ -691,7 +710,7 @@ def lines(sp, over, lv):
     """A stop line where the spur meets the road, and a broken line down its middle."""
     t0 = sp.clear_t
     tint = lv.open_tint if hasattr(lv, "open_tint") else lv.tint
-    def bar(ta, tb, u0, u1):
+    def bar(ta, tb, u0, u1, mat="paint"):
         P = []
         for t in (ta, tb):
             c, x = sp.centre_at(t), sp.rs[np.argmin(np.abs(sp.t - t))]
@@ -700,7 +719,7 @@ def lines(sp, over, lv):
         y = sp.height(P.reshape(-1, 2), np.repeat([ta, tb], 2)) + .018
         P3 = np.dstack([P[..., 0], y.reshape(2, 2), P[..., 1]])
         t = facing_up(P3.reshape(-1, 3), strip(P3))
-        over.add("paint", P3.reshape(-1, 3), t, [[0, ta/2], [.14, ta/2], [0, tb/2], [.14, tb/2]],
+        over.add(mat, P3.reshape(-1, 3), t, [[0, ta/2], [.14, ta/2], [0, tb/2], [.14, tb/2]],
                  np.hstack([tint(P3.reshape(-1, 3)), np.full((4, 1), .9)]))
     if sp.kind in ("off_ramp", "on_ramp"):
         for u in (-sp.w/2 + .35, sp.w/2 - .35):
@@ -813,6 +832,19 @@ def barrier(sp, bag, field, lv):
         a, b = A + x*.15 + up*.35, B - x*.15 + up*1.1
         m, d = (a + b)/2, (b - a)/2
         box(bag, "post", m, d, np.cross(f, unit(d))*.045, f*.03, wood*col(m))
+        return
+    if kind == "banners":                                  # printed boards on a row of stone blocks
+        n = max(2, int(round(span/2.4)))
+        for k in range(n):
+            p = A + x*(k + .5)*span/n
+            c = col(p)
+            box(bag, "parapet" if "city" in str(type(lv)).lower() else "post", p + up*.17, x*(span/n/2 - .03), up*.17, f*.30, np.array((.66, .64, .60))*c)
+            box(bag, "post", p + up*.72 - f*.02, x*(span/n/2 - .02), up*.40, f*.015, np.array((.3, .3, .3))*c)
+            for way in (1, -1):
+                X, j = np.cross(up, f*way)*(span/n/2 - .02), (sp.n*3 + k) % 8
+                m = p + up*.72 + f*way*.03
+                P = np.array([m - X - up*.40, m + X - up*.40, m + X + up*.40, m - X + up*.40])
+                bag.add("adverts", P, [[0, 1, 2], [0, 2, 3]], [[0, (j + 1)/8], [1, (j + 1)/8], [1, j/8], [0, j/8]], np.repeat([c], 4, 0))
         return
     if kind in ("bales", "logs"):
         tone = np.array((.86, .74, .42)) if kind == "bales" else np.array((.42, .32, .22))

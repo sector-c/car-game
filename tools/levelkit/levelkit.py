@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from route import STEP, Branch, Route, labels, outside, smooth, surface_height, zones
+import bridges
 import spurs
 from textures import noise
 
@@ -27,6 +28,7 @@ SIDES = {
                  mats=["gutter", "gutter", "wall", "wall", "gutter", "grass"], slope=.40, stop=.7),
     "rail": dict(pts=[(0, 0), (.35, .02), (1.0, 0), (1.7, -.25), (3, -1.2), (4.5, -2.5), (6.5, -4.1)],
                  mats=["shoulder", "shoulder", "grass", "grass", "grass", "grass"], slope=-.52, stop=.55),
+    "bridge": bridges.SIDE,
 }
 STRIPS = ("shoulder", "gutter", "grass", "rock", "wall")
 GORE = 1.8           # metres between two roads that part, below which there is no room for a roadside
@@ -37,6 +39,8 @@ class Level:
     sides, tile = SIDES, TILE
     open_kind, open_reach = "verge", 3                # the roadside beside a spur's mouth, and for how many samples each way
     along = 8.0                                        # metres of road in one picture
+    far_rows = ((38, 13), (62, 15), (95, 18))          # painted tree lines: metres from the road, and their height
+    crown, tree_room = (1.8, 9.5), 3.4                 # foot and top of the trees that throw shade, and the least room beside the road
 
     def __init__(self, spec):
         self.spec, self.seed = spec, spec.get("seed", 1)
@@ -64,6 +68,8 @@ class Level:
             lv._lamps()
         self.heads = np.concatenate([lv.heads for lv in self.roads])
         self._plant()
+        if spec.get("bridges"):
+            bridges.clear(self)
         if self.spurs:
             spurs.clear(self)
             self.heads = np.concatenate([lv.heads for lv in self.roads])
@@ -114,6 +120,8 @@ class Level:
         for side, cut in self.cut.items():                # flat and open where roads meet
             self.kind[side][np.convolve(cut & ~self.mouth[side], np.ones(2*int(16/STEP) + 1), "same") > 0] = "verge"
             self.kind[side][np.convolve(self.mouth[side], np.ones(2*self.open_reach + 1), "same") > 0] = self.open_kind
+        if self.name == "main":
+            bridges.sides(self)
         self.trees = {k: zones(spec.get("trees", .8) if not isinstance(spec.get("trees"), dict) else spec["trees"][k], r.s) for k in ("left", "right")}
 
     def _together(self):
@@ -245,7 +253,7 @@ class Level:
         for side in ("left", "right"):
             pts = np.array([self.sides[k]["pts"] for k in self.kind[side]])
             off, h = self.smooth(pts[..., 0], 8), self.smooth(pts[..., 1], 8)
-            rough = self.smooth(np.array([{"rock": 1.0, "bank": .45, "drop": .05, "street": 0}.get(k, .12) for k in self.kind[side]]), 8)
+            rough = self.smooth(np.array([{"rock": 1.0, "bank": .45, "drop": .05, "street": 0, "bridge": 0}.get(k, .12) for k in self.kind[side]]), 8)
             n = np.stack([self.smooth(self.rng.normal(0, 1, r.n), 5)*1.6 for _ in range(7)], 1)
             off[:, 3:] += (n*rough[:, None]*.20)[:, 3:]
             h[:, 3:] += (np.roll(n, 2, 1)*rough[:, None]*np.array([0, 0, 0, .25, .4, .5, .5]))[:, 3:]
@@ -317,7 +325,7 @@ class Level:
         out = self._asked(P)
         # The exact nearest distance matters beside the road, where samples 6 m apart are too coarse.
         d, i = nearest(P, self.all.pos[:, [0, 2]])
-        return out + self._rolling(P, d), d, i
+        return bridges.carve(self, P, out + self._rolling(P, d)), d, i
 
     def _asked(self, P):
         """Every stretch of road asks for its own hillside and the nearest ones win."""
@@ -417,8 +425,8 @@ class Level:
                 kind = lv.kind[side][i]
                 if lv.room[side][i] < 1.5 or lv.cut[side][i]:
                     continue
-                first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3, "alp": 2.9, "drop": 1.8, "street": 9}[kind]
-                n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5, "alp": 4.0, "drop": 3.5, "street": 0}[kind])
+                first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3, "alp": 2.9, "drop": 1.8, "street": 9, "runoff": 9.8, "bridge": bridges.PLANTS}[kind]
+                n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5, "alp": 4.0, "drop": 3.5, "street": 0, "runoff": 1.0, "bridge": 1.0}[kind])
                 for _ in range(n):
                     o = first + (off[i, 6] - first)*rng.random()**1.4
                     if o > off[i, 6]:
@@ -440,11 +448,10 @@ class Level:
         e = d - r.width[i]/2
         want = np.where(side < 0, r.trees["left"][i], r.trees["right"][i])
         reach = np.where(side < 0, r.prof["left"][0][i, 6], r.prof["right"][0][i, 6])
-        clump = .55 + .75*np.sin(P[:, 0]*.071 + 1.3)*np.sin(P[:, 1]*.063 + .4)
-        chance = want*np.clip(clump + .25, .12, 1)*np.where(e < 26, .95, np.where(e < 50, .60, .34))
+        chance = want*self._density(P, e)
         ends = ((i < 2) | (i > r.n - 3)) & (not self.route.loop)                       # past the ends, trees close the view
         chance = np.where(ends, np.maximum(chance, .6*(e < 40)), chance)
-        ok = (rng.random(len(P)) < chance) & (e > np.where(ends, 5, np.maximum(3.4, reach*.8)))
+        ok = (rng.random(len(P)) < chance) & (e > np.where(ends, 5, np.maximum(self.tree_room, reach*.8)))
         P, e = P[ok], e[ok]
         y = self.grid(self.H, P)
         self.tree_xy = P
@@ -455,6 +462,11 @@ class Level:
                 items.append(("bush", q[0] + rng.uniform(-1.5, 1.5), yy - .2, q[1] + rng.uniform(-1.5, 1.5), rng.random()*6.28, rng.uniform(.9, 1.9)))
             items.append((f"{kinds[k]}_{'tree' if near else 'card'}{rng.integers(2)}", q[0], yy - .25, q[1], rng.random()*6.28, rng.uniform(.75, 1.25)))
         self.items = items
+
+    def _density(self, P, e):
+        """How likely a tree is at each place, 0 to 1. e is the distance from the road's edge."""
+        clump = .55 + .75*np.sin(P[:, 0]*.071 + 1.3)*np.sin(P[:, 1]*.063 + .4)
+        return np.clip(clump + .25, .12, 1)*np.where(e < 26, .95, np.where(e < 50, .60, .34))
 
     def _canopy(self):
         """Canopy cover on the terrain grid, then the baked sun."""
@@ -476,7 +488,7 @@ class Level:
             ray = P[:, 1] + .3 + self.sun[1]*t
             g = self.grid(self.H, q)
             block = np.maximum(block, (np.clip((g - ray)/1.5, 0, 1)*(t > 5)).max(0))
-            inside = np.clip((ray - g - 1.8)/1.2, 0, 1)*np.clip((g + 9.5 - ray)/2, 0, 1)
+            inside = np.clip((ray - g - self.crown[0])/1.2, 0, 1)*np.clip((g + self.crown[1] - ray)/2, 0, 1)
             crown += (self.grid(self.cover, q)*inside*.34).sum(0)
         c = 1 - np.exp(-crown)
         return c*(1 - block) if leafy else np.maximum(block, c)
@@ -535,7 +547,7 @@ class Level:
         """Rows of painted forest across the hillsides, 30 to 110 m out, each following the ground."""
         r, out = self.route, []
         for side, sign in (("left", -1), ("right", 1)):
-            for off, tall in ((38, 13), (62, 15), (95, 18)):
+            for off, tall in self.far_rows:
                 n = int(24/STEP)
                 i = np.arange(0, r.n, n)
                 q = r.pos[i][:, [0, 2]] + r.right[i][:, [0, 2]]*(sign*(off + 5*np.sin(i*.37)))[:, None]
@@ -551,7 +563,7 @@ class Level:
                     u0 = k*.31 + off
                     w = L/(tall*4)
                     V = np.array([[a[0], y[k] - 2, a[1]], [b[0], y[k + 1] - 2, b[1]], [b[0], y[k + 1] - 2 + tall, b[1]], [a[0], y[k] - 2 + tall, a[1]]])
-                    U = np.array([[u0, 1], [u0 + w, 1], [u0 + w, 0], [u0, 0]])
+                    U = np.array([[u0, 1], [u0 + w, 1], [u0 + w, .012], [u0, .012]])       # short of the edge, where the picture would start again
                     if sign > 0:                                # face the road
                         V, U = V[[1, 0, 3, 2]], U[[1, 0, 3, 2]]
                     out.append((V, U, i[k]*STEP, off))
@@ -634,6 +646,34 @@ class Plant:
         return sum(len(np.concatenate(q[1])) for q in self.parts.values())
 
 
+def pine(rng, v):
+    """A tall pine: a bare trunk for the lower half, and above it short boughs in loose tiers. With its flat twin for far away."""
+    tall = 24.0
+    p = Plant()
+    p.trunk("bark", tall*.97, .42, .07, 7, lean=(rng.uniform(-.3, .3), rng.uniform(-.3, .3)), dark=.62)
+    for k in range(3):                                # dead stubs below the crown
+        a = rng.uniform(0, 6.28)
+        y = tall*rng.uniform(.24, .40)
+        p.trunk("bark", .1, .05, .02, 3, lean=(math.cos(a)*1.2, math.sin(a)*1.2), foot=(0, y, 0), dark=.45)
+    for k in range(12):
+        t = k/11
+        y = tall*(.42 + .55*t) + rng.uniform(-.3, .3)
+        reach = 3.5*min(1, .55 + 1.6*t)*(1 - t)**.62 + .5
+        for m in range(4 if k % 3 else 3):
+            a = m*2*math.pi/(4 if k % 3 else 3) + k*1.1 + rng.uniform(-.35, .35)
+            way, cross = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
+            far = reach*rng.uniform(.75, 1.15)
+            x = (way + [0, -.20 + .35*t, 0])*far/2
+            c = np.array([0, y, 0]) + x
+            p.card("pine_needles", c, x, cross*far*.44 + [0, rng.uniform(-.12, .30), 0], (0, 0, 1, 1), (0, y - 1.8, 0), tall*.25, tall, .50)
+    for a in (v*.8, v*.8 + math.pi/2):                 # fills the gaps between the boughs
+        p.card("pine_card", (0, tall/2, 0), np.array([math.cos(a), 0, math.sin(a)])*tall*.19, (0, tall/2, 0), (0, 0, 1, 1), (0, tall*.45, 0), 0, tall, .34)
+    c = Plant()
+    for a in (v*.8, v*.8 + math.pi/2):
+        c.card("pine_card", (0, tall/2, 0), np.array([math.cos(a), 0, math.sin(a)])*tall*.25, (0, tall/2, 0), (1, 0, 0, 1) if v else (0, 0, 1, 1), (0, tall*.45, 0), 0, tall, .40)
+    return p, c
+
+
 def prototypes(mix, seed):
     """Two variants per kind: a modeled tree for beside the road, and a crossed card for behind it."""
     rng = np.random.default_rng(seed)
@@ -641,6 +681,9 @@ def prototypes(mix, seed):
     for kind in mix:
         for v in range(2):
             p = Plant()
+            if kind == "pine":
+                out[f"pine_tree{v}"], out[f"pine_card{v}"] = pine(rng, v)
+                continue
             if kind == "conifer":
                 tall = rng.uniform(10.5, 13)
                 p.trunk("bark", tall*.93, .24, .05)

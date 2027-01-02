@@ -437,8 +437,8 @@ def resolve_source(source):
     here = Path(__file__).resolve().parent
     catalog = json.loads((here / "vehicle-identities.json").read_text())
     for key, item in catalog.items():
-        legacy = here / item["legacySourceFile"]
-        if source.resolve() == legacy.resolve() or (source.suffix == "" and str(source) == key):
+        legacy = [item["legacySourceFile"], *item.get("sourceAliases", [])]
+        if str(source) == key or any(source.resolve() == (here / path).resolve() for path in legacy):
             return here / item["sourceFile"]
     return source
 
