@@ -30,8 +30,8 @@ KINDS = {
     "crossroads": dict(width=8.0, angle=90, length=70, block=12, barrier="jersey", corner=6.0, sides="street", surface="Tarmac", lines=True),
     "driveway": dict(width=4.0, angle=90, length=16, block=5, barrier="boom", corner=1.5, sides="street", surface="Tarmac"),
     "parking": dict(width=6.5, angle=90, length=30, block=8, barrier="boom", corner=3.0, sides="street", surface="Tarmac", booth=True),
-    "off_ramp": dict(width=7.5, angle=12, length=160, block=60, barrier="jersey", corner=12.0, sides="deck", surface="Tarmac", rise=-5.0, lines=True),
-    "on_ramp": dict(width=7.5, angle=168, length=160, block=60, barrier="jersey", corner=12.0, sides="deck", surface="Tarmac", rise=-5.0, lines=True),
+    "off_ramp": dict(width=7.5, angle=12, length=160, block=60, barrier="jersey", corner=12.0, sides="deck", surface="Tarmac", rise=-5.0, lines=True, side="left"),
+    "on_ramp": dict(width=7.5, angle=168, length=160, block=60, barrier="jersey", corner=12.0, sides="deck", surface="Tarmac", rise=-5.0, lines=True, side="left"),
     # country and rally
     "service_path": dict(width=3.6, angle=75, length=45, block=5, barrier="tape", corner=4.0, sides="verge", surface="Dirt"),
     "farm_gate": dict(width=4.2, angle=90, length=24, block=7, barrier="gate", corner=5.0, sides="verge", surface="Dirt"),
@@ -705,7 +705,16 @@ def lines(sp, over, lv):
             for t in np.arange(t0, sp.L - 2, 2.0):
                 bar(t, t + 2, u - .07, u + .07)
         return
-    bar(t0, t0 + .45, -sp.w/2 + .3, sp.w/2 - .3)
+    if sp.city and sp.w >= 6:                                  # traffic keeps left, so those who come out stand on the spur's own right
+        bar(t0, t0 + .45, .1, sp.w/2 - .3)
+        from city import painted, up as high
+        x = sp.rs[np.argmin(np.abs(sp.t - t0))]
+        x = np.array([x[0], 0, x[1]])
+        p, q = (sp.centre_at(t) for t in (t0 + 6.0, t0 + 1.2))
+        p, q = (np.array([c[0], sp.height(c[None], np.array([t]))[0] + .022, c[1]]) + x*sp.w/4 for c, t in ((p, t0 + 6.0), (q, t0 + 1.2)))
+        painted(lv, over, "止まれ", p, q, -x*.9)
+    else:
+        bar(t0, t0 + .45, -sp.w/2 + .3, sp.w/2 - .3)
     if sp.w >= 6:
         for t in np.arange(t0 + 3, sp.L - 2, 6.0):
             bar(t, t + 3, -.07, .07)
@@ -819,7 +828,13 @@ def sign_post(sp, bag, at, f, x, lv, face):
 
 
 def dress(sp, bag, lv):
-    """What stands near an opening: a crash cushion and warning board at a gore, signs at a ramp's mouth."""
+    """What stands near an opening: a crash cushion and warning board at a gore, a stop sign where a side street comes out."""
+    if sp.city and sp.sides == "street" and sp.w >= 6 and sp.q.get("lines"):
+        from city import plate
+        t = sp.clear_t + .6
+        c, j = sp.centre_at(t), int(np.argmin(np.abs(sp.t - t)))
+        c = c + sp.rs[j]*(sp.w/2 + 1.0)
+        plate(lv, bag, "stop", np.array([c[0], sp.y0 + .15, c[1]]), np.array([sp.forward[j][0], 0, sp.forward[j][1]]), 2.3, .44)
     for s in ("left", "right"):
         if sp.gore.get(s):
             P, _, out = sp.sides_3d(s)

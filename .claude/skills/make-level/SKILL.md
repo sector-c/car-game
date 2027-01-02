@@ -46,6 +46,11 @@ Follow these unless the user asks for another style. Details are in `docs/hakone
 - Few wall and window textures serve all buildings. Outlines, billboards, shop signs and direction signs make the difference.
 - At night, windows and signs give off their own light. Lamp pools are painted onto the road.
 - Tunnels are orange by day and night, and so is the car inside them.
+- **Streets are lopsided.** On a modern street course one side is a wall of buildings about 18 m from the middle, and the other opens up to a park or a wide square. The skyline rises 54 degrees on the high side and 16 to 33 on the low one. Our first city had tall fronts close on both sides, which reads as a corridor.
+- **Something passes overhead** at a fifth of the places on its streets and half of those on its expressway: footbridges, sign gantries, raised roads.
+- **It is dressed as an event.** Concrete blocks, a tall catch fence on bent posts, and banners on the blocks.
+- **Roads are wide and covered in paint.** 13 to 15 m with 3 or 4 lanes. Words, arrows and diamonds every few metres, and brown anti-skid tarmac through the corners.
+- **Colour comes from signs and trees.** Walls average a plain grey, tarmac (47, 48, 44), leaves a dark (38, 46, 22).
 - The road is never the only road. Something opens off it every 150 to 300 m, and never more than about 600 m apart: side streets, crossroads, car parks, ramps. Each is closed within a few metres, and the city carries on behind it. See "Openings off the road".
 
 **High mountains and event roads**
@@ -133,18 +138,43 @@ Set `place="city"`. The ground is flat at height 0, and `heights` decides what t
 
 | Height | The road | Sides |
 |---|---|---|
-| 0, within 0.45 m | A street with shops, trees, power lines and pavements | `street` |
+| 0, within 0.45 m | A street with shops, trees, power lines and pavements | `street`, or `event` (closed for a race: concrete blocks, catch fence, banners) |
 | Above 0 | A ramp, then a deck on piers from 4.5 m | `parapet`, `panel` (sound wall), `railing` (open), `fence` (chain link), `twin` (a second carriageway) |
 | Below 0 | A cutting between tiled walls | `cutting` |
 | -6.2 or lower | A tunnel where `surface` is `Tunnel` | Set for you |
 
 - Use all four in one level if it fits. Coming out of a tunnel or up over the roofs is what people remember.
 - Allow 170 m of ramp for 10 m of height. Change from `street` to `parapet` just before the ramp starts to rise.
-- Use `railing` where there is something to see, and `panel` to close a side before a view opens. `twin` makes an expressway feel wide. It is scenery, 10 m across, and needs that room.
+- Use `railing` where there is something to see, and `panel` to close a side before a view opens. `twin` makes an expressway feel wide. It is scenery, 10 m across, and needs that room. It goes on the right, because traffic keeps left.
 - `buildings` sets their usual `height`, the share of `towers`, `density`, `styles` and wall colours. Low `flats`, `punched` and `brick` with `density=.6` read as a suburb. `glass`, `ribbon`, `office` and `fins` with more towers read as a business district.
+- **Make streets lopsided** with `setback`: `setback=dict(left=0, right=[(0, 26), (215, 0)])` puts 26 m of park with rows of trees on the right, then buildings again. Swap sides every 200 m or so, and never open both at once for long.
+- **Widen the main street** to 12 to 13 m with `lanes=3`. Keep 9 to 9.5 m and two lanes for side districts and expressways.
+- **Put something overhead** every 100 to 300 m with `overheads`: a `footbridge` on a street, a `viaduct` at 45 to 65 degrees to the road over a street or a deck. Buildings, trees and lamps make room by themselves.
+- **Use `event` sides** for the start and the busiest street, and plain `street` elsewhere, so the level has both.
+- `grip=70` lays brown anti-skid tarmac through corners under 70 m radius, with bars in front. Higher values cover too much of the road.
+- Use `tree_gap=8` and `lamps=24` on a main avenue. Keep leaves dark, near (22, 38, 16) to (92, 108, 50), and tarmac near 50. Keep most `walls` a neutral grey, with one warm style among them.
 - Put `route_signs` before a ramp or tunnel, and `crossings` on streets.
 - Keep 50 m or more between two stretches of road, so buildings fit between them.
 - Keep `fog` low, about .0006. Haze is what makes a city look washed out.
+
+## Make it the right country
+
+Decide the country in the brief, then get its road rules right. People who know the place notice at once. Look up the official marking and sign rules, and don't guess or fall back on English.
+
+levelkit's cities are Japanese, and these come by themselves:
+
+| | In Japan |
+|---|---|
+| Side of the road | Traffic keeps left. The car starts in the left lane, the other carriageway lies on the right, ramps leave on the left |
+| Words on the road | `スピード落せ` (slow down) before bends, `急カーブ` (sharp bend) before tight ones, `止まれ` (stop) where side streets come out. Written upright, the first character farthest from the driver, and turned around in the oncoming lane |
+| Lines | White. A solid yellow middle line in bends of a two-way street means no overtaking |
+| Numbers | The speed limit is painted in yellow, and stands on a round white sign with a red ring and blue figures |
+| Before a zebra crossing | A white diamond in each lane, and a blue five-sided sign at the crossing |
+| Stop and warning signs | Stop is a red triangle standing on its point. Warnings are yellow diamonds |
+| Direction signs | Green on expressways, blue on other roads, Japanese over Latin letters |
+| Signals | Three lamps lying in a row, green at the driver's left |
+
+A city in another country needs more than new names: its own side of the road, markings, signs, signals, stores and lettering. levelkit has none of that yet, so say so and build it first: the words and plates are in `marks()` and `plates()` in `citytex.py`, and lanes and signals in `city.py`. Country and alpine levels have only plain white lines. Check arrow boards and posts there against the country too.
 
 ## Stores and signs
 
@@ -217,7 +247,9 @@ Put them beside a picture of the style you are after. Differences are easier to 
 - Everything pale and grey: lower `fog`, `ambient` and the tarmac colour.
 - Country: bare ground between road and trees. Raise `plants` and `trees`.
 - Country: trees all one colour. Add a second broadleaf kind to `mix` with autumn or lighter leaves.
-- City: empty ground beside the road. Raise `density`.
+- City: empty ground beside the road. Raise `density`, or turn it into a park with `setback`.
+- City: tall buildings on both sides for more than 200 m, or nothing overhead for 300 m. Use `setback` and `overheads`.
+- City: a sign, a road word or a side of the road from the wrong country, or words that read upside down from the driver's lane.
 - City: a street that is all in shade. Turn `sun` so that it shines along the street.
 - The same roadside on both sides for long stretches.
 - City: shops that look alike. Check that names, scripts, shapes and colours change from door to door.

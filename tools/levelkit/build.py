@@ -21,6 +21,8 @@ from city import City, car, city_materials, dress, zebra
 from city import NIGHT as CITY_NIGHT
 from city import SIDES as CITY_SIDES
 from levelkit import CHUNK, ROW, SIDES, TILE, Level, Plant, grid_tris, nearest, normals, prototypes
+import gate
+import overhead
 import shadow
 import spurs
 from city import marks
@@ -58,6 +60,10 @@ def validate(spec):
         wrong += [f"palette road: no colour for {n!r}, which {b['name']} needs" for n in sorted({n.rstrip("2") for n in names(b.get("surface", "Dirt"))} - set(spec["palette"]["road"]))]
         if not b["name"].isalnum() or b["name"] == "main":
             wrong.append(f"branch {b['name']!r}: a name of letters and digits, other than main")
+    for q in spec.get("overheads", []):
+        if q.get("kind") not in overhead.KINDS or "at" not in q:
+            wrong.append(f"overheads: {q} needs at, and a kind out of {', '.join(overhead.KINDS)}")
+    wrong += [f"{key}: only city levels have it" for key in ("overheads", "setback", "lanes", "grip", "tree_gap") if key in spec and not city]
     if spec.get("branches") and city:
         wrong.append("branches: city levels cannot have them yet")
     for n, q in enumerate(spec.get("spurs", [])):
@@ -180,10 +186,14 @@ def city_checks(lv):
         where = ", ".join(f"{k*STEP:.0f} m" for k in np.flatnonzero(bad)[:1])
         out.append((not bad.any(), text + (f", wrong from {where}" if bad.any() else "")))
     street, cutting = (sum((lv.kind[k] == name).astype(int) for k in ("left", "right")) > 0 for name in ("street", "cutting"))
+    street = street | (lv.kind["left"] == "event") | (lv.kind["right"] == "event")
     say(street & (abs(y) > .45), f"{street.sum()*STEP:.0f} m of street lies at ground level, within 0.45 m")
     say(cutting & (y > .6), f"{cutting.sum()*STEP:.0f} m of cutting lies below ground level")
     say(lv.under & (y > -6.2), f"{lv.under.sum()*STEP:.0f} m of tunnel is at least 6.2 m deep")
     say((y < -.6) & ~cutting & ~lv.under, "every stretch below ground has cutting or tunnel sides")
+    say(lv.kind["left"] == "twin", "traffic keeps left, so a second carriageway lies on the right")
+    for o in lv.over:
+        out.append(o.check(lv))
     return out
 
 
@@ -209,6 +219,8 @@ def materials(g, spec, seed):
     if spec.get("place") == "alpine":
         alpine_materials(g, spec, seed, m)
     m["paint"] = g.material("overlay_paint", tx.paint(seed + 6), alpha="BLEND")
+    if city:
+        m["paint_yellow"] = g.material("overlay_paint_yellow", tx.paint(seed + 6, ct.YELLOW), alpha="BLEND")
     m["wear"] = g.material("overlay_wear", tx.wear(seed + 11), alpha="BLEND")
     m["skid"] = g.material("overlay_skid", tx.skid(seed + 7), alpha="BLEND")
     m["canopy"] = g.material("overlay_canopy", tx.canopy_shadow(seed + 8, p.get("shadow", .72)), alpha="BLEND")
@@ -217,7 +229,7 @@ def materials(g, spec, seed):
     m["sign_left"] = g.material("sign_left", tx.chevron(False), rough=.6)
     m["sign_right"] = g.material("sign_right", tx.chevron(True), rough=.6)
     m["lamp"] = g.material("glow_lamp", color=(1, .86, .62, 1))
-    m["checker"] = g.material("checker", tx.checker(), rough=.7, double=True)
+    gate.materials(g, m, spec.get("time") == "night", ct.washed)
     if spec.get("spurs"):
         m["stripes"] = g.material("stripes", tx.stripes(), rough=.6)
         m["no_entry"] = g.material("sign_no_entry", tx.no_entry(), rough=.6)
@@ -348,11 +360,16 @@ def build_chunk(lv, a, b, far, bag, road, over):
         lines = [(u, .07) for u, side in ((-1 + .30/half[k], "left"), (1 - .30/half[k], "right")) if not (lv.mouth[side][seg[0]] and lv.mouth[side][seg[1]])]
         bend = abs(r.curv[seg[0]]) > 1/70
         if bend or (int(round(r.s[seg[0]]/ROW)) % 3 == 0):
-            lines.append((0, .07))
+            many = min(lv.lanes[seg]) if isinstance(lv, City) else 2
+            lines += [(2*q/many - 1, .07) for q in range(1, many)]
+        for side, u in (("left", -1), ("right", 1)):            # short thick marks across the mouth of a ramp
+            if lv.mouth[side][seg].all() and k % 2 and any(sp.side == side and sp.kind.endswith("ramp") and abs(sp.at - r.s[seg[0]]) < 60 for sp in lv.spurs):
+                lines.append((u*(1 - .30/half[k]), .15))
+        yellow = isinstance(lv, City) and lv.two_way[seg].all() and bend       # no overtaking across this line
         for u, w in lines:
             w = w/half[k]
             P, _ = lv.road_strip(seg, across=1, lift=.016, lo=u - w, hi=u + w)
-            over.add("paint", P, strip(P), [[0, r.s[seg[0]]/2], [.14, r.s[seg[0]]/2], [0, r.s[seg[1]]/2], [.14, r.s[seg[1]]/2]],
+            over.add("paint_yellow" if yellow and u == 0 else "paint", P, strip(P), [[0, r.s[seg[0]]/2], [.14, r.s[seg[0]]/2], [0, r.s[seg[1]]/2], [.14, r.s[seg[1]]/2]],
                      np.hstack([lv.open_tint(P.reshape(-1, 3)) if isinstance(lv, City) else lv.tint(P.reshape(-1, 3)), np.full((4, 1), .9)]))
     # skid marks into the slow corners
     for c in lv.corners:
@@ -409,16 +426,6 @@ def build_chunk(lv, a, b, far, bag, road, over):
             if lv.night:
                 C = np.sqrt(C*lv.spec["_night"]["moon"])
             bag.add("forest", V, [[0, 1, 2], [0, 2, 3]], U, C, np.repeat([[0, 1.0, 0]], 4, 0))
-
-
-def gantry(lv, s, bag):
-    r, up = lv.route, np.array([0, 1.0, 0])
-    k = int(np.clip(s/STEP, 0, r.n - 1))
-    c, x, f = r.pos[k], r.right[k], r.forward[k]
-    w = r.width[k]/2 + 1.0
-    for sgn in (-1, 1):
-        box(bag, "post", c + x*sgn*w + up*2.6, x*.14, up*2.8, f*.14, (.8, .8, .8))
-    panel(bag, "checker", c + up*5.0, -x*w, up*.42, (.55,)*3 if lv.night else (1, 1, 1), both="checker")
 
 
 def drive(lv, g):
@@ -526,7 +533,7 @@ def layout(lv, q):
             return None
         return float(nearest(r.at(s)[None, [0, 2]], out.pos[:, [0, 2]])[1][0]*STEP)
     shared = [16.0, *lv.spec.get("checkpoints", [])]
-    go = q.get("start", 0) + 16.0
+    out.line = go = q.get("start", 0) + 16.0
     if min(abs(go - s) for s in shared) > 3:
         out.gates.append(("main", go))
     for name, s in [("main", s) for s in shared] + list(q.get("gates", [])):
@@ -637,6 +644,14 @@ def leaks(lv, laps):
 def surfaces(names):
     """Where each surface begins."""
     return [[0.0, names[0]]] + [[float(k*STEP), names[k]] for k in np.flatnonzero(names[1:] != names[:-1]) + 1]
+
+
+def start_right(lv):
+    """How far right of the middle the car starts: in its own lane, on the left in a city."""
+    if not isinstance(lv, City):
+        return 0.0
+    k = int(12/STEP)
+    return round(float(-lv.route.width[k]*(.5 - .5/lv.lanes[k])), 2)
 
 
 def write_map(lv, notes, path):
@@ -754,14 +769,15 @@ def main():
     for lap in lv.laps:                                   # a gate at the line of a lap, and where its own times are taken
         for q, at in lap.gates:
             bag = Bag()
-            gantry(next(v for v in lv.roads if v.name == q), at, bag)
+            v = next(v for v in lv.roads if v.name == q)
+            gate.build(v, at, bag, "START / FINISH" if q == "main" and at == lap.line else "CHECKPOINT")
             tris += bag.write(g, f"only_{lap.name}_side_gate_{q}_{int(at)}", mats)
     for n, (a, b) in enumerate(chunks):
         bag, road, over = Bag(), Bag(), Bag()
         build_chunk(lv, a, b, far, bag, road, over)
         for s in gates:
             if a <= s < b:
-                gantry(lv, s, bag)
+                gate.build(lv, s, bag, "CHECKPOINT" if s not in (16.0, finish) else "START / FINISH" if r.loop else "START" if s == 16.0 else "FINISH")
         if isinstance(lv, City):
             town, roof = Bag(), Bag()
             dress(lv, a, b, town, roof, over)
@@ -864,7 +880,7 @@ def main():
         name=spec["name"], title=spec["title"], length=round(r.length, 1), sun=[round(float(x), 4) for x in lv.sun], fog=pal["fog"], ambient=pal.get("ambient", .36 if isinstance(lv, City) else .55), sunlight=0.0 if lv.night else pal.get("sunlight", 1.55 if isinstance(lv, City) else 1.15),
         night=lv.night, lamps=np.round(lv.heads, 3).ravel().tolist() if lv.night else [], lamp_reach=getattr(lv, "lamp_reach", 7.0)*2.3,
         tunnel_lamps=np.round(getattr(lv, "tube_heads", np.zeros((0, 3))), 3).ravel().tolist(), lamp_color=(spec["_night"]["lamp"] if lv.night else []),
-        haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0, loop=r.loop,
+        haze=pal["haze"], checkpoints=[float(x) for x in spec.get("checkpoints", [])], finish=finish, start=12.0, loop=r.loop, start_right=start_right(lv),
         route=np.round(np.column_stack([r.pos, r.heading, r.width])[::2], 3).ravel().tolist(), route_step=STEP*2,
         pace_notes=notes, planting=planting, props=props,
         surfaces=surfaces(lv.surface))

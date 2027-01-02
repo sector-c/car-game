@@ -63,7 +63,7 @@ Gradients are mostly under 1%, with ramps of 5 to 12%. Hakone, by comparison, ha
 - Shadows of buildings, poles and wires are baked onto the road as a sharp layer by day. Lamp pools and light from the shops are baked at night.
 - Tunnels have orange lamps by day and night. Their roof casts a real shadow, so the sun leaves the car, and real lights follow it inside.
 - A second carriageway can run beside the road, for show only.
-- Not included: junctions, overpasses, water, traffic, trams and wet road.
+- Not included: junctions you can drive through, water, traffic and trams.
 
 ## Why the originals looked better than our first city
 
@@ -84,3 +84,52 @@ The original brightness comes from our own viewer, which has no haze and no tone
 5. **Building outlines.** Towers step back, curve and lose their corners.
 
 What they still have and we do not: landmarks modeled one by one, hundreds of different signs, petrol stations, people, and junctions.
+
+## A modern street race
+
+Measured from the user's copy of one more Tokyo course, a 5.1 km street circuit made for a console two generations later. It runs along an office street, an avenue with a park, and a sunken expressway under a raised one. We measured it only. Nothing from it is in this repository, and no picture of it.
+
+"Before" is Lantern Bay as it was, "now" is the level with the rules below. Distances are from the middle of the road, and the middle value of all places measured.
+
+| | The course | Lantern Bay before | Now |
+|---|---:|---:|---:|
+| Road width on main streets | 13 to 15 m, up to 19 | 9 m | 12.6 m |
+| Lanes | 3 to 4 | 2 | 3 |
+| Nearest wall 6 m up, near side / far side | 18 / 95 m | 10 / 33 m | 13 / 38 m |
+| Skyline, higher side / lower side | 54 / 16 degrees, 33 with trees | 65 / 48 | 59 / 35 |
+| Something overhead, streets | 21% of places | 3% | 12% |
+| Something overhead, expressway | 50% | 0% | 15% |
+| Tarmac, 0 to 255 | (47, 48, 44) | (58, 58, 61) | (50, 50, 50) |
+| Triangles per km | 114,000 | 225,000 | 252,000 |
+
+Our triangle count is high because rooftops, signs and wires are all modeled, and half of it is flat ground and roofs. More triangles were not what was missing.
+
+### What makes it look good
+
+1. **Lopsided streets.** One side is tall, the other opens to trees, a square or a lower road. Ours had tall fronts close on both sides.
+2. **Something above.** Footbridges, lattice sign gantries, a raised road on piers. They frame the view and throw shade across the road.
+3. **A street dressed for a race.** Concrete blocks with a tall catch fence on bent posts, banners, boards on stands, water barriers, distance boards, raised stands.
+4. **Paint.** Words, arrows and diamonds about every 8 m, and brown anti-skid tarmac (56, 44, 34) in the corners.
+5. **Neutral buildings.** Walls average (100, 101, 102). Nearly every building near the road has photos of its own: 769 pictures on walls alone. Far ones share a few sheets. We have ten facades, and this is the largest gap that is left.
+6. **Deep shade.** The road lies mostly in shade, with sharp patches of sun. Sun and sky are baked per vertex, and shadow pictures lie over the road at about 6 pixels per metre, 4 at 8 to 20 m and 2 farther out.
+7. **Detail where it shows.** 36% of the triangles are low things within 22 m of the road, 37% buildings, 14% plants, 5% things above, 8% road and ground. A typical triangle is 15 m2 on the road and over 300 beyond 60 m.
+
+Sharpness in pixels per metre: tarmac 114, road paint 82 to 211, pavement 35 to 54, blocks and kerbs 127 to 226, signs 100 to 260, walls near the street 35 (the best tenth over 149), far towers 2 to 5.
+
+Trees stand 4 m apart counting both sides, lamps 16 m, signal arms about 88 m.
+
+### What levelkit took over
+
+`event` sides, `setback`, `lanes`, `overheads`, `grip` and `tree_gap`, all described in the [README](../../tools/levelkit/README.md#city-levels), and a new race gantry of our own design. Not done: more facades, raised stands with people, water barriers, hedged medians, and a long raised road that follows the street from above.
+
+## Japanese roads
+
+Lantern Bay had an English "SLOW" on the road and the oncoming carriageway on the left. Cities now follow Japanese rules:
+
+- Traffic keeps left ([JAF](https://english.jaf.or.jp/driving-in-japan/traffic-rules)). The car starts in the left lane, `twin` lies on the right, and ramps leave on the left.
+- Words are white and stand upright, the first character farthest from the driver. 止まれ is normally written that way, and 急カーブ is one of the examples for slow-down marks ([rules for extra markings, Gifu](https://www.pref.gifu.lg.jp/uploaded/attachment/20574.pdf)). スピード落せ is our choice of common wording; that document does not list it.
+- Coloured tarmac for lanes is brown, never close to white or yellow ([Shizuoka police](https://www.pref.shizuoka.jp/police/_res/projects/project_police/_page_/002/005/384/kijyun08.pdf)). Our corners use the same brown.
+- Expressway signs are green and others blue, both in Japanese and Latin letters. Stop is a red triangle standing on its point. Warnings are yellow diamonds ([overview](https://en.wikipedia.org/wiki/Road_signs_in_Japan)).
+- From general knowledge, not checked against the official text: the yellow line and yellow speed numbers, the white diamond before a crossing, the speed and crossing signs, and lying signals with green at the left.
+
+Signs and words are painted by code in `marks()`, `plates()` and `route_signs()` in `citytex.py`. A city in another country needs its own set.

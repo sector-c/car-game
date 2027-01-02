@@ -3,7 +3,7 @@
 The facades and signs come as two pictures, what you see by day and the light they give off at night. All names are invented.
 """
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from photos import FACADES, load, toned
 from stores import CREAM, GOLD, GREEN, INK, NAVY, ORANGE, PINK, PLUM, RED, SKY, WHITE, dim, missing, phone, upright, write
@@ -126,18 +126,20 @@ def place(d, text, box, ink):
 
 
 def route_signs(rows):
-    """Overhead direction signs, one row each: straight on to the first place, turn off to the second."""
+    """Overhead direction signs, one row each: (ahead, turn off, on an expressway). Green on expressways and blue on other
+    roads, as in Japan, where the traffic keeps left and so turns off to the left."""
     im = Image.new("RGB", (2048, 512*max(1, len(rows))), (16, 92, 66))
     d, white = ImageDraw.Draw(im), (242, 246, 242)
-    for k, (ahead, turn) in enumerate(rows):
+    for k, (ahead, turn, fast) in enumerate(rows):
         y = k*512
+        d.rectangle([0, y, 2047, y + 511], fill=(16, 92, 66) if fast else (18, 66, 148))
         d.rounded_rectangle([20, y + 20, 2027, y + 491], 44, outline=white, width=12)
-        d.line([(1180, y + 32), (1180, y + 480)], fill=white, width=8)
-        d.polygon([(140, y + 400), (140, y + 220), (88, y + 220), (176, y + 108), (264, y + 220), (212, y + 220), (212, y + 400)], fill=white)
-        d.line([(1300, y + 400), (1300, y + 280), (1432, y + 168)], fill=white, width=64, joint="curve")
-        d.polygon([(1380, y + 100), (1504, y + 104), (1492, y + 232)], fill=white)
-        place(d, ahead, (320, y + 80, 1140, y + 432), white)
-        place(d, turn, (1540, y + 80, 1990, y + 432), white)
+        d.line([(868, y + 32), (868, y + 480)], fill=white, width=8)
+        d.polygon([(1012, y + 400), (1012, y + 220), (960, y + 220), (1048, y + 108), (1136, y + 220), (1084, y + 220), (1084, y + 400)], fill=white)
+        d.line([(300, y + 400), (300, y + 280), (168, y + 168)], fill=white, width=64, joint="curve")
+        d.polygon([(220, y + 100), (96, y + 104), (108, y + 232)], fill=white)
+        place(d, ahead, (1180, y + 80, 1990, y + 432), white)
+        place(d, turn, (370, y + 80, 840, y + 432), white)
     return im
 
 
@@ -191,32 +193,109 @@ def washed(im, light, strength):
     return image(np.asarray(im, float)*np.array(light)*strength)
 
 
+# Road paint, one cell each. The words stand upright, so that a driver reads them from the far end to the near one.
+MARKS = ("スピード落せ", "ahead", "right", "cover", "diamond", "40", "left", "急カーブ", "止まれ")
+YELLOW = (226, 170, 44)
+
+
 def marks(seed, n=512):
-    """Road paint in four cells: a word, straight on, turn right, and a round cover."""
-    im = Image.new("L", (n*4, n*2))
+    """Japanese road paint: words, lane arrows, a cover, the diamond before a zebra crossing, and the speed limit in yellow."""
+    many = len(MARKS)
+    im = Image.new("L", (n*many, n*2))
     d = ImageDraw.Draw(im)
-    word = Image.new("L", (n, n//2))
-    write(ImageDraw.Draw(word), "SLOW", "highway", (34, 4, n - 34, n//2 - 4), 255, .95)
-    im.paste(word.resize((n, n*2)), (0, 0))
-    for k in (1, 2):
+    for k, name in enumerate(MARKS):
         x = k*n + n//2
-        if k == 1:
+        if name == "ahead":
             d.rectangle([x - 42, 430, x + 42, 1000], fill=255)
             d.polygon([(x, 20), (x - 180, 450), (x + 180, 450)], fill=255)
-        else:
-            d.rectangle([x - 120, 430, x - 36, 1000], fill=255)
-            d.rectangle([x - 120, 330, x + 60, 470], fill=255)
-            d.polygon([(x + 230, 400), (x + 40, 170), (x + 40, 630)], fill=255)
+        elif name in ("left", "right"):
+            s = 1 if name == "right" else -1
+            for box in ((-120, 430, -36, 1000), (-120, 330, 60, 470)):
+                d.rectangle([min(x + s*box[0], x + s*box[2]), box[1], max(x + s*box[0], x + s*box[2]), box[3]], fill=255)
+            d.polygon([(x + s*230, 400), (x + s*40, 170), (x + s*40, 630)], fill=255)
+        elif name == "diamond":
+            d.polygon([(x, 30), (x - 200, 512), (x, 994), (x + 200, 512)], fill=255)
+            d.polygon([(x, 220), (x - 122, 512), (x, 804), (x + 122, 512)], fill=0)
+        elif name == "40":
+            word = Image.new("L", (n, n//2))
+            write(ImageDraw.Draw(word), name, "highway", (34, 4, n - 34, n//2 - 4), 255, .95)
+            im.paste(word.resize((n, n*2)), (k*n, 0))
+        elif name != "cover":
+            wide = 2*n//len(name)
+            word = Image.new("RGB", (wide, n*2))
+            upright(word, name, "gothic_black", (4, 6, wide - 4, 2*n - 6), (255, 255, 255), .96)
+            im.paste(word.convert("L").resize((n - 40, n*2)).filter(ImageFilter.MaxFilter(5)), (k*n + 20, 0))      # road words are painted heavy
     a = np.asarray(im, float)/255
     worn = step(.5*noise(n*4, .1, seed)[:n*2] + .5*noise(n*4, .01, seed + 1, .3)[:n*2], .26, .44)
-    out = np.zeros((n*2, n*4, 4)) + np.array([226, 224, 214, 0])
+    worn = np.tile(worn, (1, many//4 + 1))[:, :n*many]
+    out = np.zeros((n*2, n*many, 4)) + np.array([226, 224, 214, 0])
+    c = MARKS.index("40")*n
+    out[:, c:c + n, :3] = YELLOW
+    for k, name in enumerate(MARKS):
+        if len(name) > 2 and name[0] > "z":                                  # thin strokes must survive the wear
+            worn[:, k*n:(k + 1)*n] = .35 + .65*worn[:, k*n:(k + 1)*n]
     out[..., 3] = 255*a*worn
     y, x = np.mgrid[-1:1:n*2j, -1:1:n*1j]
     q = np.hypot(x, y)
     grid = (np.abs(np.sin(x*22)) > .35) & (np.abs(np.sin(y*22)) > .35)
-    out[:, n*3:, :3] = np.where(((q > .86) | grid)[..., None], (74, 72, 70), (34, 34, 36))
-    out[:, n*3:, 3] = 255*(q < .97)
+    c = MARKS.index("cover")*n
+    out[:, c:c + n, :3] = np.where(((q > .86) | grid)[..., None], (74, 72, 70), (34, 34, 36))
+    out[:, c:c + n, 3] = 255*(q < .97)
     return image(out)
+
+
+PLATES = ("stop", "limit", "crossing", "bend")
+
+
+def plates(n=512):
+    """Japanese traffic signs: stop (a red triangle on its point), the speed limit, a zebra crossing, and a bend ahead."""
+    im = Image.new("RGBA", (n*len(PLATES), n), (128, 128, 128, 0))
+    d, white, red, blue, yellow = ImageDraw.Draw(im), (244, 244, 240, 255), (200, 24, 30, 255), (22, 70, 160, 255), (250, 196, 20, 255)
+    shrink = lambda P, f: [(256 + (x - 256)*f, 236 + (y - 236)*f) for x, y in P]
+    tri = [(14, 30), (498, 30), (256, 490)]
+    for f, c in ((1, red), (.95, white), (.90, red)):
+        m = (256, 183)
+        d.polygon([(m[0] + (x - m[0])*f, m[1] + (y - m[1])*f) for x, y in tri], fill=c)
+    write(d, "止まれ", "road_jp", (110, 84, 402, 196), white, .95)
+    write(d, "STOP", "highway", (170, 206, 342, 276), white, .9)
+    x = n
+    d.ellipse([x + 10, 10, x + 501, 501], fill=white)
+    d.ellipse([x + 18, 18, x + 493, 493], fill=red)
+    d.ellipse([x + 76, 76, x + 435, 435], fill=white)
+    write(d, "40", "highway", (x + 104, 130, x + 408, 384), blue, .95)
+    x = 2*n
+    home = [(256, 20), (492, 226), (492, 492), (20, 492), (20, 226)]
+    d.polygon([(x + a, b) for a, b in home], fill=blue)
+    d.polygon([(x + a, b) for a, b in ((256, 96), (420, 430), (92, 430))], fill=white)
+    d.ellipse([x + 236, 156, x + 276, 196], fill=blue)                       # someone walking, from four strokes
+    for stroke in (((256, 204), (254, 300)), ((254, 296), (222, 372)), ((254, 296), (290, 368)), ((256, 226), (222, 276)), ((256, 226), (292, 270))):
+        d.line([(x + a, b) for a, b in stroke], fill=blue, width=24)
+    for k in range(4):
+        d.rectangle([x + 128 + k*70, 392, x + 166 + k*70, 420], fill=blue)
+    x = 3*n
+    d.polygon([(x + 256, 8), (x + 504, 256), (x + 256, 504), (x + 8, 256)], fill=(20, 20, 22, 255))
+    d.polygon([(x + 256, 30), (x + 482, 256), (x + 256, 482), (x + 30, 256)], fill=yellow)
+    d.line([(x + 226, 390), (x + 226, 290), (x + 290, 210)], fill=(20, 20, 22, 255), width=44, joint="curve")
+    d.polygon([(x + 236, 178), (x + 342, 138), (x + 326, 252)], fill=(20, 20, 22, 255))
+    return im
+
+
+def banners(names=NAMES):
+    """Long boards for the blocks beside a closed street, two across and eight down, six times as wide as high."""
+    known, im = {q[0]: q for q in BILLBOARDS}, Image.new("RGB", (2048, 1368))
+    for k, name in enumerate(names[:16]):
+        _, role, _, _, back, ink = known.get(name) or (name, "gothic_black", "", "", *BILLBOARDS[k][4:])
+        one = Image.new("RGB", (1024, 171), back)
+        write(ImageDraw.Draw(one), name, role, (60, 14, 964, 157), ink, .95)
+        im.paste(one, (k % 2*1024, k//2*171))
+    return im
+
+
+def lawn(seed, tones=None, n=1024):
+    """Park grass: mown, a little worn, and darker than it seems in memory."""
+    lo, hi = np.array((tones or ((44, 54, 26), (92, 102, 52))), float)
+    a = mix(toned("grass", lo*.5 + hi*.5, n, 1.1, .3), toned("earth", (104, 92, 72), n, 1.0, .5), step(noise(n, .25, seed), .68, .95)*.6)
+    return image(a*(.84 + .3*noise(n, .4, seed + 1))[..., None])
 
 
 def chain_link(n=512):
