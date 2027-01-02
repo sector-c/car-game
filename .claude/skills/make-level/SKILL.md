@@ -196,6 +196,27 @@ Country and alpine levels have only plain white lines. Check arrow boards and po
 - Race gantries and tyre brands use `race`, a wide, squared motorsport face. Keep the Japanese display faces for Japanese words and shops: English set in `action` looks like a fake Asian font.
 - Add a font only if its licence lets the file itself be passed on, and keep the licence beside it.
 
+### Use free pictures on signs and ads
+
+Lettering on a flat colour looks generic once a street has more than a few of them. Start from free material and add only the words by hand.
+
+| For | Source | Licence |
+|---|---|---|
+| Product photos: food, radios, glasses, furniture | Poly Haven models, rendered on a coloured backdrop by `adphotos.py` | CC0 |
+| Travel, hotel, film and theatre ads | A window cut from a Poly Haven panorama | CC0 |
+| Beer, tea, jazz, old-fashioned brands, murals | Smithsonian Open Access: Japanese prints, textiles, old advertising art. Free to fetch from its public Amazon bucket, where `metadata/edan/` is the catalogue | CC0, marked on each picture |
+| More art | The Met's Open Access pictures, in the public Google bucket `gcs-public-data--met` | CC0 only for works the Met marks as public domain. Check each one |
+| What a shop sells | Phosphor pictograms, `tools/signkit/icons.py` | MIT, keep the licence file |
+| Tyres, race sponsors | Our own cars, rendered the same way | Ours |
+
+- **A new ad:** add a row to `VIEWS`, `ART` or `STUDIO` in `adphotos.py`, run it with that name, then lay the words out in `ADS` in `ads.py`. Add the source to `photos/SOURCES.md`.
+- **Free pictures don't clear brands.** A free licence covers the picture, not a real company's name or logo in it. Keep the invented names, and look at every picture at full size for labels, stickers, shop names and recognisable products. `SMEAR` blurs small ones. Choose another picture when the shape itself is a known product.
+- **Skip licences that bind the game:** "non-commercial", "no derivatives" and "share alike" (CC BY-SA). CC BY is usable, but needs a credit for each picture.
+- **Mix the kinds of sign.** Upright signs dominate the driver's view, more than billboards. `LOOKS` in `ads.py` has neon, light bulbs, a pictogram, a picture, and plain. Leave a few plain.
+- **Give every ad its own layout and backdrop colour.** Use strong, dark backdrops. White and pale ones burn out on lit boards, by day and by night.
+- **Judge them from the driver's seat**, in the same views before and after. A picture that looks good on its own can vanish at 40 m.
+- Only `country="us"` uses pictures so far. A Japanese set needs its own rows for the names in `BILLBOARDS` and `BLADES` in `citytex.py`, then `ads` and `blade_looks` in `countries.py`.
+
 ## Textures
 
 - The photos are in `tools/levelkit/photos`, all CC0 from ambientCG and Poly Haven. `photos/SOURCES.md` lists them.

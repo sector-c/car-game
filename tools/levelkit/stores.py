@@ -16,6 +16,7 @@ from textures import image
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "signkit"))
 from fonts import face, missing          # noqa: E402
+from icons import stamp                  # noqa: E402
 
 ACROSS, DOWN = 8, 6
 CELL_W, CELL_H = 512, 640               # one shop front, 3.2 m wide and 4 m high
@@ -42,6 +43,7 @@ class Store:
     layout: str = "centre"              # centre, emblem, block, strips or split
     extra: str = ""                     # any of: disc, stand, lantern, noren
     hours: str = "10:00–20:00"
+    icon: str = ""                      # a pictogram from signkit/icons, drawn instead of the mark
 
 
 STORES = (
@@ -159,6 +161,13 @@ WORDS = dict(
 
 
 # ---------------------------------------------------------------- one sign
+def badge(im, s, box, ink, most=.95):
+    """A store's pictogram, or its mark where it has none."""
+    if s.icon:
+        return stamp(im, s.icon, box, ink)
+    write(ImageDraw.Draw(im), s.mark, s.font if not missing(s.font, s.mark) else "gothic_black", box, ink, most)
+
+
 def sign(im, box, s, k, tel=phone):
     """A store's name board in any box, laid out its own way, with the small print a real one has."""
     d = ImageDraw.Draw(im)
@@ -176,7 +185,7 @@ def sign(im, box, s, k, tel=phone):
         r = h*.36
         cx, cy = x0 + h*.48, y0 + h*.5
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=s.accent)
-        write(d, s.mark, s.font if not missing(s.font, s.mark) else "gothic_black", (cx - r*.66, cy - r*.7, cx + r*.66, cy + r*.7), s.back, .95)
+        badge(im, s, (cx - r*.66, cy - r*.7, cx + r*.66, cy + r*.7), s.back)
         left = (h*.96)/w
         write(d, s.trade, "gothic", at(left, .07, .96, .25), small, align="start")
         write(d, s.name, s.font, at(left, .26, .96, .74), s.ink, .88)
@@ -184,7 +193,7 @@ def sign(im, box, s, k, tel=phone):
     elif s.layout == "block":
         d.rectangle(at(0, 0, h/w, 1), fill=s.accent)
         on = s.back if sum(abs(a - b) for a, b in zip(s.back, s.accent)) > 90 else s.ink if s.ink != s.accent else WHITE
-        write(d, s.mark, s.font if not missing(s.font, s.mark) else "gothic_black", at(.03, .1, h/w - .03, .9), on, .9)
+        badge(im, s, at(.03, .1, h/w - .03, .9), on, .9)
         write(d, s.name, s.font, at(h/w + .03, .06, .97, .66), s.ink, .88)
         write(d, s.trade, "gothic", at(h/w + .03, .72, .97, .93), small, align="start", most=.85)
     elif s.layout == "strips":
@@ -240,7 +249,7 @@ def hung(night, items=STORES, words=WORDS):
         a, b, c, e = put(DISC)
         d.rectangle([a, b, c - 1, e - 1], fill=s.ink)
         d.ellipse([a + 6, b + 6, c - 7, e - 7], fill=s.back)
-        write(d, s.mark, s.font if not missing(s.font, s.mark) else "gothic_black", (a + 26, b + 18, c - 26, e - 42), s.ink, .95)
+        badge(im, s, (a + 26, b + 14 if s.icon else b + 18, c - 26, e - 42), s.ink)
         write(d, s.other if not missing("gothic", s.other) else s.name, "gothic", (a + 24, e - 42, c - 24, e - 22), s.ink)
         lit(DISC, .75)
         a, b, c, e = put(STAND)
@@ -321,10 +330,11 @@ def fronts(seed, night, items=STORES, words=WORDS):
                 draw(q, e, v)
         text = s.trade.replace("・", " ").replace(", ", "  ")
         stuck(lambda q, e, v: (e.rectangle([x0, y + 208, x1, y + 250], fill=dim(s.back, v)), write(e, text, "gothic_black", (x0 + 10, y + 210, x1 - 10, y + 248), dim(s.ink, v), .8)))
+        printed = bool(words.get("pictures")) and k % 3 and x1 - x0 > 200          # a printed advertisement in the corner of the window
         for t in range(int(rng.integers(1, 4))):
             word, back, ink = words["posters"][int(rng.integers(len(words["posters"])))]
             px, py = x0 + 12 + t*82, y + 388 + int(rng.integers(-16, 16))
-            if px + 70 > x1 - 8:
+            if px + 70 > x1 - (126 if printed else 8):
                 break
             def poster(q, e, v, px=px, py=py, word=word, back=back, ink=ink):
                 e.rectangle([px, py, px + 70, py + 100], fill=dim(back, v*.9))
@@ -333,6 +343,9 @@ def fronts(seed, night, items=STORES, words=WORDS):
                 else:
                     upright(q, word, "poster", (px + 16, py + 6, px + 54, py + 94), dim(ink, v))
             stuck(poster)
+        if printed:
+            for q, v in ((im, 1), (gl, .5 if night else 0)):
+                q.paste(image(np.asarray(words["pictures"](k), float)*v), (x1 - 118, y + 262))
         cx = (doors[0] + doors[1])//2
         stuck(lambda q, e, v: (e.rectangle([cx - 54, y + 480, cx + 54, y + 538], fill=dim(CREAM, v)),
                                write(e, words["hours"] if k % 2 else "OPEN", "gothic", (cx - 46, y + 484, cx + 46, y + 508), dim(RED, v)),

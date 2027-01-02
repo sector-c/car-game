@@ -26,6 +26,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
 | `stores.py` | The 48 stores of a city: names, fronts, and the signs they hang out. Lettered with the faces in [signkit](../signkit/README.md) |
 | `photos/`, `photos.py` | Free photo textures (CC0, public domain) from ambientCG and Poly Haven, and the script that fetches and prepares them. [SOURCES.md](photos/SOURCES.md) lists every one |
+| `ads.py`, `adphotos.py`, `photos/ads/` | Billboards, upright signs and window posters with pictures on them, and the script that makes the pictures from free panoramas, 3D scans and museum art. Used where a country sets `ads` and `blade_looks` in `countries.py`: the United States so far |
 | `textures.py`, `citytex.py` | Brings the photos to the level's colours, and paints what has no photo: wear, road paint, signs, glow at night |
 | `shadow.py` | Sharp shadows of buildings, poles and wires, baked onto the road of a city by day |
 | `build.py` | Checks, map, meshes, driving surface and export |
