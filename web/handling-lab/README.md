@@ -30,3 +30,6 @@ The physical pressure state machine and final 3D chase assembly now have indepen
 
 ## Native follow-up and sharper livery viewing
 Standalone reference checks: `node check-native-force-reference.mjs`, `node check-native-pivot-reference.mjs`. See [Force consumers](../../godot/DRVSF-NATIVE-FORCE-CONSUMERS.md) and [Chase pivot](../../godot/DRVSF-NATIVE-PIVOT.md). These changes do not replace the live solver. The browser now requests up to 16x anisotropic filtering for car livery maps; it preserves the source atlas files. Run `node check-texture-filter.mjs` after setup.
+
+## V12 collision comparison
+DRVSF modes default to a native-informed planar point-impulse pilot; Legacy push remains selectable, alongside free drive and controlled rear/offset/wall scenarios. Vehicle momentum and off-center yaw response use model dimensions and donor mass/inertia. The earlier boost and camera paths are unchanged. Run `node check-collision-pilot.mjs` and `node check-native-collision-reference.mjs`. See [native collision evidence and pilot limitations](../../godot/DRVSF-NATIVE-COLLISION.md) and [separate gameplay damage research](../../godot/DRVSF-NATIVE-COLLISION-DAMAGE.md).
