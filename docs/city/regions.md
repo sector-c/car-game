@@ -1,6 +1,6 @@
 # Cities outside Japan
 
-Our cities are Japanese down to the paint on the road. This is a study of what has to change for a city somewhere else. It has three parts: measurements of three console street courses (New York, Seattle and Seoul), the road rules of seven countries, and what `levelkit` needs before it can build them.
+Our cities are Japanese down to the paint on the road. This is a study of what has to change for a city somewhere else. It has three parts: measurements of three console street courses (New York, Seattle and Seoul), the road rules of seven countries, and what `levelkit` can build of them so far.
 
 Only measurements were taken from the courses, which are the user's copies. No model, texture, sign, layout or name from them is in this repository.
 
@@ -87,7 +87,7 @@ Each rule was looked up, except those marked with a star. Those are general know
 | | Zebra crossing | Stop | Warning | Speed limit |
 |---|---|---|---|---|
 | Japan | white bars, a diamond before it | red triangle on its point | yellow diamond | round, red ring, blue figures |
-| United States | white bars .3 to .6 m wide | red octagon | yellow\* diamond | **white upright rectangle**, black figures\*, in miles per hour |
+| United States | white bars .3 to .6 m wide | red octagon | yellow\* diamond | **white upright rectangle**, black border and figures, in miles per hour |
 | South Korea | white bars | red octagon\*, `정지` | **yellow triangle**, red edge | round, red ring |
 | Britain | black and white, **yellow globes** on posts, white zigzags before it | red octagon\* | white triangle\*, red edge | round, red ring, miles per hour\* |
 | France | bars .5 m wide, gaps .5 to .8 m | red octagon\* | white triangle\*, red edge | round, red ring\* |
@@ -106,7 +106,7 @@ Each rule was looked up, except those marked with a star. Those are general know
 
 Japan is from [construction.md](construction.md#japanese-roads), which says what was checked there. For the others:
 
-- **United States:** [national manual, part 3](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/part3.pdf) for paint, [chapter 2A](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/Chapter2a.pdf) for sign shapes, and [an older part 4](https://mutcd.fhwa.dot.gov/HTm/2003/part4/part4d.htm) for signals (bottom of the housing at least 4.6 m above the road).
+- **United States:** [national manual, part 3](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/part3.pdf) for paint, [chapter 2A](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/Chapter2a.pdf) for sign shapes, [a figure of the 2003 edition](https://mutcd.fhwa.dot.gov/htm/2003r1/part2/fig2b-01_longdesc.htm) for the stop and speed limit signs, and [an older part 4](https://mutcd.fhwa.dot.gov/HTm/2003/part4/part4d.htm) for signals (bottom of the housing at least 4.6 m above the road).
 - **South Korea:** [official marking rules](https://www.law.go.kr/flDownload.do?flSeq=79139155) for paint colours, the [driver's manual](https://taas.koroad.or.kr/web/shp/dre/initSpecification.do), [signs overview](https://en.wikipedia.org/wiki/Road_signs_in_South_Korea) and [a driving guide](https://korea.stripes.com/travel/guide-driving-korea.html) for signals.
 - **Britain:** [Traffic Signs Manual, chapter 5](https://assets.publishing.service.gov.uk/media/5c4ace6ded915d38a0611abc/traffic-signs-manual-chapter-05.pdf), [Know Your Traffic Signs](https://assets.publishing.service.gov.uk/media/655dca78046ed4000d8b9de7/know-your-traffic-signs-dft.pdf) and [the 1997 crossing rules](https://legislation.gov.uk/uksi/1997/2400/schedule/1/made), since replaced (globes about 30 cm wide, 2.1 to 3.1 m up).
 - **France:** [official marking rules, part 7](https://equipementsdelaroute.cerema.fr/IMG/pdf/iisr_7epartie_vc_20250404.pdf).
@@ -150,34 +150,24 @@ Starting values for a level, to adjust by eye. The first three come from the mea
 - **Paris type:** even stone fronts up to 20 m to the top edge on streets wider than 20 m, then a sloped zinc roof ([height rules](https://www.techno-science.net/fr/definitions/reglements-d-urbanisme-de-paris)). Hardly any gaps, chamfered corners, rows of trees on the avenues, stone setts at the edges. The opposite of New York: every roof at one height.
 - **British high street, German centre, Italian old town:** not studied. Each needs reference photos and its buildings looked up first.
 
-## What levelkit has to learn
+## What levelkit can do now
 
-Everything below assumes Japan today. None of it has been changed by this study.
-
-| Where | What is fixed now | What a country has to set |
-|---|---|---|
-| `city.py`, `lanes()` and `two_way` | oncoming lanes are on the right | side of the road |
-| `build.py`, `start_right()` | the car starts in the left lane | side of the road. The game already reads the value |
-| `build.py`, road lines | middle line white, yellow only in bends | colour, double or single, dash and gap |
-| `build.py`, the `twin` check | `twin` must be on the right | the other side where traffic keeps right |
-| `citytex.py`, `MARKS` and `city.py`, `marks()` | the words, yellow numbers, diamond before a crossing | words, their reading order, colours |
-| `citytex.py`, `PLATES` and `city.py`, `signs()` | Japanese signs, on the left | four signs, and which side they stand on |
-| `citytex.py`, `route_signs()` | Japanese over Latin, turn-off arrow to the left | colours, script, arrow side |
-| `city.py`, signals at `crossings` | three lamps lying | standing or lying, on an arm, a post or a cable |
-| `city.py`, `poles()` | power poles on every street | on or off, and wood or concrete |
-| `spurs.py` | ramps leave on the left, side-street traffic keeps left | side of the road |
-| `stores.py`, `BILLBOARDS`, `BLADES` | 48 Japanese stores, upright signs | a list of stores for each country |
-| `fronts.py`, `photos.py` | 16 Japanese fronts, 10 that look Western | fronts for each city type |
-| `_build()` | rows with small random gaps | blocks: closed walls, then a side street at a fixed spacing |
-
-### Proposed shape
-
-Two settings in a level file:
+`country` and `district` are in place, with Japan and the United States filled in. Lantern Bay, which sets neither, still builds to the same files, byte for byte. [`alder_avenue.py`](../../tools/levelkit/levels/alder_avenue.py) is the first level outside Japan, an original New York type city of 2.4 km.
 
     country="us",            # side of the road, paint, signs, signals, lettering, stores. "japan" when left out
-    district="grid",         # block length, wall heights, gaps, setbacks, roof and street furniture
+    district="grid",         # closed blocks, each kind of building with its own width and height
 
-Countries go in a table in one new file, so that adding one means filling in a row and painting four signs. Levels without these settings must build exactly as they do now.
+| What a country sets | Where |
+|---|---|
+| Side of the road, and with it the start lane, ramps, `twin`, sign side and side-street traffic | `keeps` in `countries.py` |
+| Words, arrows and road lines | `words`, `marks` and `yellow` in `countries.py`, `american_lines()` in `build.py` |
+| Traffic signs and direction signs | `plates()` and `route_signs()` in `usa.py` and `citytex.py` |
+| Signals, lying or standing, with crosswalks and stop lines | `signals` in `countries.py`, `usa_parts.py` |
+| Stores, billboards, upright signs, window posters | `usa.py` and `stores.py` |
+| Building fronts, and how wide and high each is built | `FRONTS` and `LOTS` in `usa.py` |
+| Power lines, pavement fences, shop canopies, fire escapes and roofs | `wires`, `fence`, `canopy`, `steps` in `countries.py` |
+
+Still missing: blocks for Japan (`grid` needs widths and heights for each front), signals hanging from cables, wooden poles, slopes between flat crossings, steam, and everything for the other countries.
 
 ### Lettering
 
@@ -188,8 +178,8 @@ Countries go in a table in one new file, so that adding one means filling in a r
 
 ### Order of work
 
-1. `country`, with Japan moved into it and nothing else changed. Lantern Bay must come out the same as before.
-2. United States rules, with an original New York type level: a grid, a park edge, one bright district. It tests the most new things at once, and its lettering is ready.
+1. Done: `country`, with Japan moved into it and nothing else changed.
+2. Done: United States rules, with an original New York type level.
 3. The hill town type, with the same country and a new district. This proves that the two settings are really separate.
 4. South Korea, after adding the lettering.
 5. One European country, after a study of its own.

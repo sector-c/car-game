@@ -22,6 +22,7 @@ from city import NIGHT as CITY_NIGHT
 from city import SIDES as CITY_SIDES
 from levelkit import CHUNK, ROW, SIDES, TILE, Level, Plant, grid_tris, nearest, normals, prototypes
 import gate
+import countries
 import overhead
 import shadow
 import spurs
@@ -52,6 +53,18 @@ def validate(spec):
         wrong.append(f"place: {spec['place']!r} should be country, city or alpine")
     if spec.get("place") == "alpine":
         wrong += [f"{key}: an alpine level needs it" for key in ("rim", "peaks", "treeline", "snowline") if key not in spec]
+    if spec.get("country", "japan") not in countries.COUNTRIES:
+        wrong.append(f"country: {spec['country']!r} is not one of {', '.join(countries.COUNTRIES)}")
+        spec = {**spec, "country": "japan"}
+    if spec.get("district", "loose") not in countries.DISTRICTS:
+        wrong.append(f"district: {spec['district']!r} is not one of {', '.join(countries.DISTRICTS)}")
+    if spec.get("district") == "grid" and not countries.of(spec).lots:
+        wrong.append("district: this country has no measured blocks yet, so the grid works only with country=\"us\"")
+    wrong += [f"{key}: only city levels have it" for key in ("country", "district", "two_way", "street_names") if key in spec and not city]
+    if city and "styles" in spec.get("buildings", {}):
+        asked = spec["buildings"]["styles"]
+        asked = asked if isinstance(asked[0], str) else [n for _, v in asked for n in v]
+        wrong += [f"buildings styles: there is no front called {n!r}" for n in sorted(set(asked) - set(ct.GRID))]
     if spec.get("loop") and city:
         wrong.append("loop: city levels cannot be circuits yet")
     for b in spec.get("branches", []):
@@ -116,7 +129,8 @@ def checks(lv):
     k = np.abs(r.curv).max()
     say(1/k > r.width.min()*.5 + 6, f"tightest corner {1/k:.0f} m radius, and the inside edge needs {r.width.min()*.5 + 6:.0f} or more")
     say(np.abs(r.grade).max() < .17, f"steepest stretch {np.abs(r.grade).max()*100:.0f}%, limit 17")
-    say(6 <= r.width.min() and r.width.max() <= 14, f"road {r.width.min():.1f} to {r.width.max():.1f} m wide, range 6 to 14")
+    widest = 18 if isinstance(lv, City) else 14
+    say(6 <= r.width.min() and r.width.max() <= widest, f"road {r.width.min():.1f} to {r.width.max():.1f} m wide, range 6 to {widest}")
     c, worst = r.pos[:, [0, 2]], 1e9
     where = (0, 0)
     gap = int(60/STEP)
@@ -133,7 +147,7 @@ def checks(lv):
     cs = r.corners()
     share = sum(x["end"] - x["start"] for x in cs)/r.length
     city = isinstance(lv, City)
-    low, far = (15, 500) if city or lv.spec.get("fast") else (30, 320)              # city roads run straighter
+    low, far = (8, 500) if city and lv.closed else (15, 500) if city or lv.spec.get("fast") else (30, 320)              # city roads run straighter
     say(low/100 <= share <= .85, f"{len(cs)} corners on {share*100:.0f}% of the road, range {low} to 85")
     straight = max([b["start"] - a["end"] for a, b in zip(cs, cs[1:])] + ([cs[0]["start"] + r.length - cs[-1]["end"]] if r.loop else []) + [0])
     say(straight <= far, f"longest straight between corners {straight:.0f} m, limit {far}")
@@ -191,7 +205,7 @@ def city_checks(lv):
     say(cutting & (y > .6), f"{cutting.sum()*STEP:.0f} m of cutting lies below ground level")
     say(lv.under & (y > -6.2), f"{lv.under.sum()*STEP:.0f} m of tunnel is at least 6.2 m deep")
     say((y < -.6) & ~cutting & ~lv.under, "every stretch below ground has cutting or tunnel sides")
-    say(lv.kind["left"] == "twin", "traffic keeps left, so a second carriageway lies on the right")
+    say(lv.kind[lv.country.keeps] == "twin", f"traffic keeps {lv.country.keeps}, so a second carriageway lies on the {lv.country.far_side}")
     for o in lv.over:
         out.append(o.check(lv))
     return out
@@ -274,6 +288,22 @@ def road_uv(lv, seg):
     """Asphalt repeats every three metres, both ways."""
     half = lv.route.width[seg]/2
     return np.stack([np.linspace(-1, 1, 5)[None]*half[:, None]/3, np.repeat(lv.route.s[seg][:, None]/3, 5, 1)], -1)
+
+
+def american_lines(lv, seg, half, lines):
+    """Lines of four metres of road as (across, half width, yellow): a double yellow one between the two directions, or a yellow
+    left edge where all lanes run one way. Lanes are parted by broken white lines, which run solid up to a crossing."""
+    both, many, s = lv.two_way[seg].all(), min(lv.lanes[seg]), lv.route.s[seg[0]]
+    out = [(u, w, not both and u < 0) for u, w in lines if abs(u) > 1 - .5/half]
+    if any(abs(s + ROW/2 - at) < wide + 6.5 for at, wide in lv.junctions):      # nothing but crosswalks where streets cross
+        return []
+    near = any(0 < at - wide - 7 - s < 22 for at, wide in lv.junctions)
+    for q in range(1, many):
+        if both and q == many//2:
+            out += [(.13/half, .055, True), (-.13/half, .055, True)]
+        elif near or int(round(s/ROW)) % 3 == 0:
+            out.append((2*q/many - 1, .06, False))
+    return out
 
 
 def build_chunk(lv, a, b, far, bag, road, over):
@@ -366,10 +396,12 @@ def build_chunk(lv, a, b, far, bag, road, over):
             if lv.mouth[side][seg].all() and k % 2 and any(sp.side == side and sp.kind.endswith("ramp") and abs(sp.at - r.s[seg[0]]) < 60 for sp in lv.spurs):
                 lines.append((u*(1 - .30/half[k]), .15))
         yellow = isinstance(lv, City) and lv.two_way[seg].all() and bend       # no overtaking across this line
-        for u, w in lines:
+        if isinstance(lv, City) and lv.country.yellow == "always":             # yellow parts the two directions, white the lanes of one
+            lines = american_lines(lv, seg, half[k], lines)
+        for u, w, *tone in lines:
             w = w/half[k]
             P, _ = lv.road_strip(seg, across=1, lift=.016, lo=u - w, hi=u + w)
-            over.add("paint_yellow" if yellow and u == 0 else "paint", P, strip(P), [[0, r.s[seg[0]]/2], [.14, r.s[seg[0]]/2], [0, r.s[seg[1]]/2], [.14, r.s[seg[1]]/2]],
+            over.add("paint_yellow" if tone and tone[0] or not tone and yellow and u == 0 else "paint", P, strip(P), [[0, r.s[seg[0]]/2], [.14, r.s[seg[0]]/2], [0, r.s[seg[1]]/2], [.14, r.s[seg[1]]/2]],
                      np.hstack([lv.open_tint(P.reshape(-1, 3)) if isinstance(lv, City) else lv.tint(P.reshape(-1, 3)), np.full((4, 1), .9)]))
     # skid marks into the slow corners
     for c in lv.corners:
@@ -647,11 +679,11 @@ def surfaces(names):
 
 
 def start_right(lv):
-    """How far right of the middle the car starts: in its own lane, on the left in a city."""
+    """How far right of the middle the car starts: in a city in the lane beside the pavement, on the side its country drives on."""
     if not isinstance(lv, City):
         return 0.0
     k = int(12/STEP)
-    return round(float(-lv.route.width[k]*(.5 - .5/lv.lanes[k])), 2)
+    return round(float(lv.country.near*lv.route.width[k]*(.5 - .5/lv.lanes[k])), 2)
 
 
 def write_map(lv, notes, path):
@@ -756,6 +788,8 @@ def main():
     bad = [t for ok, t in found if not ok]
     if o.check or bad:
         sys.exit(bool(bad))
+    if isinstance(lv, City) and lv.closed:
+        spec["_styles"] = sorted({q["style"] for q in lv.houses})
     seed, r = lv.seed*101, lv.route
     g = Glb()
     mats = materials(g, spec, seed)

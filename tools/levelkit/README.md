@@ -13,6 +13,9 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 |---|---|
 | `levels/cedar_pass.py`, `levels/frost_hollow.py` | Two finished levels to copy from: a wooded mountain pass with a gravel crest, and a snow stage |
 | `levels/lantern_bay.py` | A finished city level: a shopping street, a raised expressway, a cutting and a tunnel |
+| `levels/alder_avenue.py` | A finished city level in the style of New York: one way avenues, house streets, a park and a bright district |
+| `countries.py` | What changes from country to country in a city: one entry for Japan, one for the United States |
+| `usa.py`, `usa_parts.py` | The American stores, signs, paint and building fronts, and the things that stand in an American street |
 | `levels/murmel_ring.py` | A finished alpine circuit of 7.3 km: villages, a climb through the wood, a gallery, gravel over the pass. Takes one to two minutes to build |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
@@ -65,11 +68,15 @@ Set `place="city"`. The ground is flat at height 0, and the road's `heights` dec
 
 | Key | Meaning |
 |---|---|
-| `buildings` | `dict(height=22, spread=.42, towers=.06, density=.86, signs=.30, shops=True, styles=[...], walls={style: colour})`. `height` is the usual height in metres, `towers` the share of very tall ones. `density` can be a list along the road |
+| `country` | `"japan"` unless set, or `"us"`. See [Countries](#countries) |
+| `district` | `"loose"` unless set: rows of buildings with small gaps. `"grid"` builds closed blocks, wall to wall, along the road and every side street. Each building front has its own usual width and height then, so `height`, `spread` and `towers` have no effect. Only with `country="us"` so far |
+| `buildings` | `dict(height=22, spread=.42, towers=.06, density=.86, signs=.30, shops=True, styles=[...], walls={style: colour})`. `height` is the usual height in metres, `towers` the share of very tall ones. `density` can be a list along the road. In a grid, `styles` and `shops` can be lists too, such as `styles=[(0, [...]), (500, [...])]`, and `screens=[(0, 0), (1180, .85)]` is the share of fronts covered in bright boards |
 | `route_signs` | `(distance, "straight on", "turn off")`: direction signs over the road. `"港\|Harbour"` sets the Japanese name over the Latin one |
 | `crossings` | Distances of zebra crossings with signals. Put them on streets |
 | `signs_names` | Up to sixteen names for the billboards, in any script. A name from `BILLBOARDS` in `citytex.py` keeps its design. Leave it out for all sixteen |
 | `lamps` | 30 by day and night unless set |
+| `two_way` | `1` where a street carries both directions and `0` where it does not, or a list along the road. Leave it out and the number of lanes decides |
+| `street_names` | Up to sixteen names for the boards at American street corners |
 | `lanes` | Lanes across the road, 2 unless set, or a list along it. A street with 2 carries both directions. With 3 or more, and on decks and in tunnels, all lanes run your way |
 | `setback` | Metres that the buildings of a street stand back, such as `dict(left=0, right=[(0, 26), (215, 0)])`. Grass and rows of trees fill the space. 0 unless set |
 | `overheads` | What crosses above: `dict(kind="footbridge", at=188)`, which needs a pavement on both sides, or `dict(kind="viaduct", at=276, angle=62)`, a raised road on piers. `wide`, `reach`, `clear` and `deep` change their size in metres |
@@ -78,9 +85,18 @@ Set `place="city"`. The ground is flat at height 0, and the road's `heights` dec
 
 The palette can also have `grass` (two colours, for `setback`) and `grip` (one).
 
-The roads follow Japanese rules, because the stores and signs are Japanese. Traffic keeps left, so the car starts in the left lane (`Level.StartRight`), `twin` lies on the right and ramps leave on the left unless told otherwise. Words on the road are `スピード落せ`, `急カーブ` and `止まれ`. Direction signs are green on expressways and blue on streets. [docs/city/construction.md](../../docs/city/construction.md#japanese-roads) has the list and the sources.
+### Countries
 
-Facade styles, all used unless `styles` picks some:
+A city level stands in Japan unless it sets `country`. The setting brings its own side of the road, paint, signs, signals, stores, billboards and building fronts.
+
+**Japan.** Traffic keeps left, so the car starts in the left lane (`Level.StartRight`), `twin` lies on the right and ramps leave on the left unless told otherwise. Words on the road are `スピード落せ`, `急カーブ` and `止まれ`. Direction signs are green on expressways and blue on streets. [docs/city/construction.md](../../docs/city/construction.md#japanese-roads) has the list and the sources.
+
+**United States** (`country="us"`). Traffic keeps right, so the car starts in the right lane, `twin` lies on the left and ramps leave on the right. The middle line is double yellow, lanes are parted by white dashes, and a one way road has a yellow left edge. Each side street or crossroads 6 m wide or more gets crosswalks, stop lines, standing signals on mast arms, and a street name. Words are `SLOW`, `ONLY` and `STOP`. Streets have no power lines. Older houses carry fire escapes, cornices and water tanks by themselves, and there are hydrants, scaffold roofs, subway stairs and parked cars. [docs/city/regions.md](../../docs/city/regions.md) has the measurements and the sources.
+
+To add a country, add a `Country` to the table in `countries.py`. What it shares with another one it can take from there. Road words, signs, stores and fronts of its own go in a file like `usa.py`.
+
+
+Facade styles. Unless `styles` picks some, a city uses all that its country lists, photographed fronts included:
 
 | Kind | Styles |
 |---|---|
@@ -88,6 +104,8 @@ Facade styles, all used unless `styles` picks some:
 | Japanese homes | `mansion_white`, `mansion_beige`, `mansion_brown`, `gallery` (balconies or open walkways), `stucco`, `siding` |
 | Small shared buildings on shopping streets | `pencil`, `striped` (firms' names on the windows), `metal` |
 | Japanese offices | `cast`, `bank`, `stone_grid`, `bands_dark`, `bands_grey`, `curtain`, `louvres` |
+| American houses | `tenement_red`, `tenement_tan` and `brownstone` (4 to 6 floors), `apartment`, `prewar` (6 to 16) |
+| American business streets | `loft`, `loft_green` (cast iron, 5 to 8 floors), `limestone` (11 to 20), `deco`, `deco_brick` (towers that step back, 18 to 40) |
 
 The palette needs no grass, rock, bush or tuft colours, but `road` needs a colour for `Tunnel` if there is one. Keep 50 m or more between stretches of road, so that buildings fit.
 

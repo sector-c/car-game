@@ -8,11 +8,13 @@ import math
 import numpy as np
 
 import citytex as ct
+import countries
 import fronts
 import spurs
 import stores
 import textures as tx
-from levelkit import CELL, ROW, Level, nearest
+import usa_parts
+from levelkit import CELL, ROW, Level, nearest, steps
 from mesh import Bag, box, strip
 import overhead
 from route import STEP, labels, smooth, zones
@@ -56,13 +58,16 @@ class City(Level):
     lamp_reach = 7.5
 
     def _roadsides(self):
+        self.country, self.closed = countries.of(self.spec), self.spec.get("district") == "grid"
         super()._roadsides()
         r, back = self.route, self.spec.get("setback", 0)
         self.lanes = zones(self.spec.get("lanes", 2), r.s).astype(int)
         self.setback = {k: zones(back.get(k, 0) if isinstance(back, dict) else back, r.s) for k in ("left", "right")}
-        # Traffic keeps left. Streets carry both directions unless they have more than two lanes. Decks and tunnels never do.
+        # Streets carry both directions unless they have more than two lanes. Decks and tunnels never do.
         flat = np.isin(self.kind["left"], WALK + ("mouth",)) | np.isin(self.kind["right"], WALK + ("mouth",))
-        self.two_way = flat & (self.lanes == 2)
+        self.two_way = flat & (zones(self.spec["two_way"], r.s) > 0 if "two_way" in self.spec else self.lanes == 2)
+        # Where streets cross and signals stand, in countries that put them at the corners: (distance, half the width of the other street)
+        self.junctions = sorted({(sp.at, sp.w/2) for sp in self.spurs if sp.sides == "street" and sp.w >= 6}) if self.country.signals == "standing" else []
         self.over = [overhead.Over(q, self) for q in self.spec.get("overheads", [])]
 
     def _clearance(self):
@@ -150,7 +155,7 @@ class City(Level):
         """Rows of buildings along both sides, the nearest row first. Each new one must clear the road and the others."""
         r, spec = self.route, self.spec
         rng = np.random.default_rng(self.seed + 900)
-        b = dict(height=22, spread=.42, towers=.06, density=.86, styles=ct.STYLES, signs=.30, shops=True)
+        b = dict(height=22, spread=.42, towers=.06, density=.86, styles=self.country.styles, signs=.30, shops=True)
         b.update(spec.get("buildings", {}))
         fill = zones(b["density"], r.s)
         open_road = r.pos[~self.under][:, [0, 2]], (r.width/2)[~self.under]
@@ -168,7 +173,9 @@ class City(Level):
             open_road = np.concatenate([open_road[0], c]), np.concatenate([open_road[1], np.full(len(c), o.wide/2 - 1.5)])
         self.houses, self.lots = [], []
         boxes = []                                  # centre, axis along the road, half sizes, for the overlap test
-        for band, back in enumerate((0, 24, 50, 82, 122, 170)):
+        if self.closed:
+            self._blocks(b, rng, open_road, boxes)
+        for band, back in enumerate((0, 24, 50, 82, 122, 170) if not self.closed else ()):
             for side, sign in (("left", -1), ("right", 1)):
                 s = float(rng.uniform(2, 14))
                 while s < r.length:
@@ -196,14 +203,14 @@ class City(Level):
                     shop = bool(b["shops"]) and band < 2
                     floors = max(2, int(round((tall + over*.5)/ct.FLOOR)))
                     high = floors*ct.FLOOR + (4.0 if shop else 0)
-                    style = str(rng.choice(["glass", "ribbon", "fins", "piers", "office", "curtain", "louvres", "bands_dark", "bands_grey", "bank"])) if tower else str(rng.choice(list(b["styles"])))
+                    style = str(rng.choice(list(self.country.towers))) if tower else str(rng.choice(list(b["styles"])))
                     board = not tower and band < 3 and rng.random() < b["signs"]
                     boxes.append((c, f, n, half))
                     self.houses.append(dict(c=c, f=f, n=n, half=half, high=high, floors=floors, style=style, band=band, shop=shop, board=board, tower=tower,
                                             tint=TINTS[rng.integers(len(TINTS))]*rng.uniform(.86, 1.0), shift=int(rng.integers(8)), at=m*STEP, street=street and band == 0,
                                             pick=rng.integers(0, 1000, 4), shape=self._shape(rng, tower, w, deep, tall)))
         # buildings line the side streets too, facing them, so that each reads as a street and not a gap
-        for sp in self.spurs:
+        for sp in self.spurs if not self.closed else ():
             if sp.sides != "street" or sp.kind == "driveway":
                 continue
             for side, sgn in (("left", -1), ("right", 1)):
@@ -236,6 +243,7 @@ class City(Level):
                                         shop=bool(b["shops"]), board=False, tower=False, tint=TINTS[rng.integers(len(TINTS))], shift=int(rng.integers(8)),
                                         at=sp.at, street=True, pick=rng.integers(0, 1000, 4), shape="box"))
         # a row across each end closes the view
+        end_styles = b["styles"] if isinstance(b["styles"][0], str) else b["styles"][-1][1]
         for k, way in ((0, -1), (r.n - 1, 1)):
             f, n = r.right[k][[0, 2]], r.forward[k][[0, 2]]*way
             for row, back in enumerate((26, 58)):
@@ -244,15 +252,15 @@ class City(Level):
                     if self._clear(c, f, n, half, open_road, 8) and not any(overlap(c, f, n, half, q) for q in boxes if abs(c - q[0]).max() < 48):
                         floors = max(4, int(b["height"]*math.exp(rng.normal(.15, .35))/ct.FLOOR))
                         boxes.append((c, f, n, half))
-                        self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR + 4*(row == 0), floors=floors, style=str(rng.choice(list(b["styles"]))),
+                        self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR + 4*(row == 0), floors=floors, style=str(rng.choice(list(end_styles))),
                                                 band=row, shop=row == 0, board=rng.random() < .5, tower=False, tint=TINTS[rng.integers(len(TINTS))], shift=int(rng.integers(8)),
                                                 at=min(k*STEP, r.length - 1), street=False, pick=rng.integers(0, 1000, 4), shape="box"))
         # Stores follow one another along each side of the road, so that none comes back until all the others have passed
-        next_store = {1: 0, -1: len(stores.STORES)//2}
+        next_store = {1: 0, -1: len(self.country.stores)//2}
         for q in sorted((q for q in self.houses if q["shop"]), key=lambda q: (q["band"], q["at"])):
             side = 1 if (q["c"] - r.pos[int(q["at"]/STEP)][[0, 2]]) @ r.right[int(q["at"]/STEP)][[0, 2]] > 0 else -1
             q["store"] = next_store[side]
-            next_store[side] = (next_store[side] + max(1, round(2*q["half"][0]/ct.BAY))) % len(stores.STORES)
+            next_store[side] = (next_store[side] + max(1, round(2*q["half"][0]/ct.BAY))) % len(self.country.stores)
         # Roof heights on a fine grid, for the shadows
         self.fx, self.fz = np.arange(self.gx[0], self.gx[-1], FINE), np.arange(self.gz[0], self.gz[-1], FINE)
         self.tops = np.full((len(self.fz), len(self.fx)), GROUND)
@@ -267,6 +275,83 @@ class City(Level):
         for o in self.over:
             X, Z = np.meshgrid(self.fx, self.fz)
             self.tops = np.where(o.covers(np.stack([X, Z], -1)), np.maximum(self.tops, o.top), self.tops)
+
+    def _blocks(self, b, rng, road, boxes):
+        """Closed blocks, as in a city built on a grid: buildings stand wall to wall along every street, and each kind has its
+        own width and height. Where one does not fit, a narrower one is tried, and then the same a metre further on."""
+        r, lots = self.route, self.country.lots
+        pick = lambda v, s: v if not isinstance(v, (list, tuple)) or isinstance(v[0], str) else [q for a, q in v if s >= a][-1]
+        spots = np.full((20000, 2), 1e9)                       # the middle of every building, to find the near ones at once
+        def fits(c, f, n, half, need):
+            near = np.flatnonzero(np.abs(spots[:len(boxes)] - c).max(1) < 60)
+            return not any(overlap(c, f, n, half, boxes[q], -.15) for q in near) and self._clear(c, f, n, half, road, need)
+        def claim(c, f, n, half):
+            spots[len(boxes)] = c
+            boxes.append((c, f, n, half))
+        def row(place, t, end, s_of, band, need, tight):
+            while t < end - 4:
+                s = s_of(t)
+                style = str(rng.choice(list(pick(b["styles"], s))))
+                lo, hi, low, top = lots.get(style, (4, 7, 5, 12))
+                bays = int(rng.integers(lo, hi + 1))
+                wide = tight(t)
+                deep = ct.BAY*int(rng.integers(4, 7) if band else 6 if bays > 4 else 5)
+                found = None
+                for w in dict.fromkeys(min(wide, ct.BAY*q) for q in (bays, max(2, bays//2), 3, 2)):
+                    p, f, n = place(t + w/2)
+                    if p is not None and fits(p + n*deep/2, f, n, (w/2, deep/2), need):
+                        found = w
+                        break
+                if found is None:
+                    t += 1.0
+                    continue
+                if band and rng.random() > pick(b["density"], s):
+                    t += found
+                    continue
+                if found < ct.BAY*lo*.7 and top > 12:                 # a sliver between two others is no place for a tower
+                    style, low, top = "tenement_tan", 4, 6
+                floors = int(rng.integers(low, top + 1))
+                shop = bool(pick(b["shops"], s)) and band < 2 and style != "brownstone"
+                tower = floors > 20
+                c, half = p + n*deep/2, (found/2, deep/2)
+                shape = "setback" if style in usa_parts.usa.STEPPED and found > 18 else "step" if floors > 12 and rng.random() < .4 else "box"
+                claim(c, f, n, half)
+                self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR + 4.0*shop, floors=floors, style=style, band=band, shop=shop,
+                                        board=not tower and floors < 16 and band < 3 and rng.random() < b["signs"], tower=tower, tint=TINTS[rng.integers(len(TINTS))]*rng.uniform(.80, 1.0),
+                                        shift=int(rng.integers(8)), at=min(s, r.length - 1), street=band == 0, pick=rng.integers(0, 1000, 4), shape=shape,
+                                        screens=band == 0 and rng.random() < pick(b.get("screens", 0), s), corner=False))
+                t += found + (rng.uniform(1, 9) if band > 1 else .02)
+        def beside(side, sign, back):
+            def place(s):
+                m = min(int(s/STEP), r.n - 1)
+                k = self.kind[side][m]
+                p = r.at(min(s, r.length), sign*(r.width[m]/2 + 5.5 + self.setback[side][m] + (0 if k in WALK or k == "mouth" else 1.5) + back))
+                return p[[0, 2]], r.forward[m][[0, 2]], r.right[m][[0, 2]]*sign
+            return place
+        bend = lambda s: 9.6 if abs(r.curv[max(0, int(s/STEP) - 6):int(s/STEP) + 7]).max() > 1/80 else 99.0
+        for side, sign in (("left", -1), ("right", 1)):
+            row(beside(side, sign, 0), 1.0, r.length, lambda s: s, 0, 5.3, bend)
+        for sp in self.spurs:
+            if sp.sides != "street" or sp.kind == "driveway":
+                continue
+            for sgn in (-1, 1):
+                def place(t):
+                    j = int(np.argmin(np.abs(sp.t - t)))
+                    return sp.centre_at(t) + sp.rs[j]*sgn*(sp.w/2 + 3.7), sp.forward[j], sp.rs[j]*sgn
+                for band, t0, t1 in ((0, sp.clear_t + 1, min(48, sp.L)), (1, min(48, sp.L), sp.L)):
+                    row(place, t0, t1, lambda t: sp.at, band, 5.2, lambda t: 99.0)
+            f, n = sp.rs[-1], sp.forward[-1]                          # and one across its end
+            half = (ct.BAY*round((sp.w + 10)/ct.BAY)/2, ct.BAY*2)
+            c = sp.centre_at(sp.L) + n*(2.6 + half[1])
+            if fits(c, f, n, half, 1.0):
+                style = str(rng.choice(list(pick(b["styles"], sp.at))))
+                floors = int(rng.integers(6, 16))
+                claim(c, f, n, half)
+                self.houses.append(dict(c=c, f=f, n=n, half=half, high=floors*ct.FLOOR, floors=floors, style=style, band=2, shop=False, board=False, tower=False, tint=TINTS[rng.integers(len(TINTS))],
+                                        shift=int(rng.integers(8)), at=sp.at, street=False, pick=rng.integers(0, 1000, 4), shape="box"))
+        for band, back in enumerate((24, 50, 82, 122), 1):
+            for side, sign in (("left", -1), ("right", 1)):
+                row(beside(side, sign, back), 1.0, r.length, lambda s: s, band, 5.3, lambda s: 99.0)
 
     @staticmethod
     def _shape(rng, tower, w, deep, tall):
@@ -310,6 +395,17 @@ class City(Level):
         self.tubes = [(s, sgn) for s in np.arange(4, r.length, 12) if self.under[int(s/STEP)] for sgn in (-1, 1)]
         self.tube_heads = np.array([r.at(s, sgn*(r.width[int(s/STEP)]/2 - .4)) + up*(ROOF - .25) for s, sgn in self.tubes]).reshape(-1, 3)
 
+    def hidden(self, A, B):
+        """How high the buildings next door cover a wall, above the ground. In closed blocks most side walls stand against another."""
+        if not self.closed:
+            return 0.0
+        out = unit(np.cross(B - A, up))
+        t = np.linspace(.12, .88, 7)[:, None]
+        P = np.concatenate([A + (B - A)*t + out*d for d in (1.9, 3.0)])
+        i = np.clip(np.round((P[:, 0] - self.fx[0])/FINE).astype(int), 0, len(self.fx) - 1)
+        j = np.clip(np.round((P[:, 2] - self.fz[0])/FINE).astype(int), 0, len(self.fz) - 1)
+        return max(float(self.solid[j, i].min() - GROUND), 0.0)
+
     def near_mouth(self, s, reach=10):
         k = int(s/STEP)
         return any(m[max(0, k - int(reach/STEP)):k + int(reach/STEP)].any() for m in self.mouth.values())
@@ -348,12 +444,12 @@ class City(Level):
         P = np.asarray(P, float)
         c = super().shade(P, leafy)
         block = np.zeros(len(P))
-        for t in np.arange(1.5, 100, 2.5):
-            q = P[:, [0, 2]] + self.sun[[0, 2]]*t
+        for t in steps(1.5, 100, 2.5, len(P)):
+            q = P[:, [0, 2]] + self.sun[[0, 2]]*t[..., None]
             ray = P[:, 1] + .2 + self.sun[1]*t
-            i = np.clip(((q[:, 0] - self.fx[0])/FINE + .5).astype(int), 0, len(self.fx) - 1)
-            j = np.clip(((q[:, 1] - self.fz[0])/FINE + .5).astype(int), 0, len(self.fz) - 1)
-            block = np.maximum(block, np.clip((self.tops[j, i] - ray)/1.5, 0, 1))
+            i = np.clip(((q[..., 0] - self.fx[0])/FINE + .5).astype(int), 0, len(self.fx) - 1)
+            j = np.clip(((q[..., 1] - self.fz[0])/FINE + .5).astype(int), 0, len(self.fz) - 1)
+            block = np.maximum(block, np.clip((self.tops[j, i] - ray)/1.5, 0, 1).max(0))
         d, i = nearest(P[:, [0, 2]], self.route.pos[:, [0, 2]])
         below = (d < self.route.width[i]/2 + 1.5) & (self.route.pos[i, 1] - P[:, 1] > DECK - .2)
         block = np.where(below, 1, block)
@@ -379,6 +475,7 @@ class City(Level):
         kinds, share = zip(*spec["mix"].items())
         share = np.array(share, float)/sum(share)
         self.items, trees = [], []
+        paints = PAINTS if self.country.paints is None else self.country.paints
         tree = lambda x, y, z: (self.items.append((f"{kinds[rng.choice(len(kinds), p=share)]}_tree{rng.integers(2)}", x, y, z, rng.random()*6.28, rng.uniform(.75, 1.0))), trees.append((x, z)))
         gap = spec.get("tree_gap", 13)
         for side, sign in (("left", -1), ("right", 1)):
@@ -410,13 +507,18 @@ class City(Level):
                     if rng.random() < .5:
                         tree(p[0], GROUND, p[1])
                 elif rng.random() < .6:
-                    self.items.append(("car", p[0], GROUND, p[1], math.atan2(n[0], n[1]) + (math.pi if rng.random() < .3 else 0), 1.0, PAINTS[rng.integers(len(PAINTS))]))
+                    self.items.append(("car", p[0], GROUND, p[1], math.atan2(n[0], n[1]) + (math.pi if rng.random() < .3 else 0), 1.0, paints[rng.integers(len(paints))]))
         # more cars under the raised road, where there is nothing else to see
         for k in range(0, r.n, 3):
             if r.pos[k, 1] > PIER_FROM + 2 and rng.random() < .45:
                 p = r.pos[k] + r.right[k]*rng.choice([-3.2, 3.2])
-                self.items.append(("car", p[0], GROUND, p[2], -r.heading[k], 1.0, PAINTS[rng.integers(len(PAINTS))]))
+                self.items.append(("car", p[0], GROUND, p[2], -r.heading[k], 1.0, paints[rng.integers(len(paints))]))
         self.tree_xy = np.array(trees).reshape(-1, 2)
+
+    def _canopy(self):
+        if self.country.steps:                      # cars stand along the side streets, past their barriers
+            usa_parts.parked(self, self.country.paints)
+        super()._canopy()
 
     def lawn_free(self, P, pad=0.0):
         """Points on the ground with no building, road or side road on them."""
@@ -437,12 +539,12 @@ class City(Level):
         return []
 
 
-def overlap(c, f, n, half, other):
-    """Do two rectangles on the ground overlap? Axes that separate them settle it."""
+def overlap(c, f, n, half, other, gap=.4):
+    """Do two rectangles on the ground overlap, or come closer than gap? Axes that separate them settle it."""
     c2, f2, n2, half2 = other
     d = c2 - c
     for ax in (f, n, f2, n2):
-        if abs(d @ ax) > half[0]*abs(f @ ax) + half[1]*abs(n @ ax) + half2[0]*abs(f2 @ ax) + half2[1]*abs(n2 @ ax) + .4:
+        if abs(d @ ax) > half[0]*abs(f @ ax) + half[1]*abs(n @ ax) + half2[0]*abs(f2 @ ax) + half2[1]*abs(n2 @ ax) + gap:
             return False
     return True
 
@@ -454,27 +556,32 @@ def expressway(spec, s):
 
 
 def city_materials(g, spec, seed, m):
-    night, b = spec.get("time") == "night", spec.get("buildings", {})
+    night, b, land = spec.get("time") == "night", spec.get("buildings", {}), countries.of(spec)
     walls = dict(ribbon=(172, 172, 168), punched=(170, 150, 128), glass=(70, 84, 94), flats=(168, 164, 154), brick=(140, 96, 78), fins=(166, 156, 136),
                  stone=(134, 134, 132), piers=(150, 112, 92), office=(96, 104, 110), slab=(150, 152, 154))
+    walls.update(land.walls)
     walls.update(b.get("walls", {}))
-    for k, style in enumerate(ct.STYLES):
+    styles = land.styles if "_styles" not in spec else spec["_styles"]       # the grid district says which ones it used
+    for k, style in enumerate(styles):
         day, glow, relief, slick = ct.facade(style, seed + 20 + k, walls.get(style), night)
         m["facade_" + style] = g.material("facade_" + style, day, glow=glow, normal=None if night else relief, slick=None if night else slick, rough=1)
-    day, glow = stores.fronts(seed + 30, night)
+    day, glow = stores.fronts(seed + 30, night, land.stores, land.shop_words)
     m["shops"] = g.material("shops", day, glow=glow, rough=.5)
-    day, glow = stores.hung(night)
+    day, glow = stores.hung(night, land.stores, land.shop_words)
     m["hung"] = g.material("sign_hung", day, glow=glow, rough=.6)
-    for name, im in (("boards", ct.signs(spec.get("signs_names", ct.NAMES))), ("blades", ct.blades()),
-                     ("routes", ct.route_signs([(q[1], q[2], expressway(spec, q[0])) for q in spec.get("route_signs", [])]))):
+    names = spec.get("signs_names", tuple(q[0] for q in land.billboards))
+    for name, im in (("boards", ct.signs(names, land.billboards, land.shop_words["phone"])), ("blades", ct.blades(land.blades)),
+                     ("routes", land.draw_routes([(q[1], q[2], expressway(spec, q[0])) for q in spec.get("route_signs", [])]))):
         m[name] = g.material("sign_" + name, im, glow=ct.washed(im, (1, 1, 1), .8 if name != "routes" else .45) if night else None, rough=.6)
     for name, im in (("kerb", tx.concrete(seed + 33, dict(concrete=(150, 150, 146)))), ("pave", ct.paving(seed + 34)), ("lot", ct.lot(seed + 35)),
                      ("parapet", ct.parapet(seed + 36)), ("tile", ct.tiles(seed + 37)), ("panel", ct.sound_panel(seed + 38)), ("lawn", ct.lawn(seed + 43, spec["palette"].get("grass")))):
         m[name] = g.material(name, im)
-    m["marks"] = g.material("overlay_marks", ct.marks(seed + 41), alpha="BLEND")
-    im = ct.banners(spec.get("signs_names", ct.NAMES))
-    m["plates"] = g.material("sign_plates", ct.plates(), alpha="MASK", cutoff=.5, rough=.5, double=True)
+    m["marks"] = g.material("overlay_marks", ct.marks(seed + 41, land.marks), alpha="BLEND")
+    im = ct.banners(names, land.billboards)
+    m["plates"] = g.material("sign_plates", land.draw_plates(), alpha="MASK", cutoff=.5, rough=.5, double=True)
     m["banners"] = g.material("sign_banners", im, glow=ct.washed(im, (1, 1, 1), .25) if night else None, rough=.6)
+    if land.steps:
+        usa_parts.materials(g, spec, seed, m, names)
     m["grip"] = g.material("overlay_blend_Grip", tx.asphalt(seed, spec["palette"].get("grip", (62, 46, 36))), alpha="BLEND", rough=.92)
     m["mesh"] = g.material("mesh", ct.chain_link(), alpha="MASK", cutoff=.4, double=True)
     m["unit"] = g.material("unit", ct.cooler(seed + 42), rough=.6)
@@ -542,6 +649,9 @@ def house(lv, bag, b):
     parts = [("box", hw, hd, 0.0, top)]
     if b["shape"] in ("round", "cut"):
         parts = [(b["shape"], hw, hd, 0.0, top)]
+    elif b["shape"] == "setback":                              # a tower that steps back twice on its way up
+        a, c2 = (base + ct.FLOOR*round((top - base)/ct.FLOOR*t) for t in (.30, .66))
+        parts = [("box", hw, hd, 0.0, a), ("box", hw - ct.BAY, hd - ct.BAY*.75, a, c2), ("box", hw - ct.BAY*2, hd - ct.BAY*1.5, c2, top)]
     elif b["shape"] == "step":
         low = base + ct.FLOOR*max(1, round((top - base)/ct.FLOOR*(.18 if b["tower"] else .62)))
         parts = [("box", hw, hd, 0.0, low), ("box", hw - ct.BAY, hd - ct.BAY, low, top)]
@@ -558,9 +668,14 @@ def house(lv, bag, b):
         ny = max(1, int(round((y1 - levels[-1])/(9 if near else 22))))
         levels += list(levels[-1] + (y1 - levels[-1])*np.arange(1, ny + 1)/ny)
         y = np.array(levels)
+        # A wall against the next house is not built. Upper parts that step back stand over their own roof, so they are all built
+        hidden = np.array([lv.hidden(W[q], W[(q + 1) % len(W)]) if pw == hw and pd == hd else 0.0 for q in range(len(W))])
         for q in range(len(W)):
             A, B = W[q], W[(q + 1) % len(W)]
             out = unit(np.cross(B - A, up))
+            if hidden[q] >= y1:
+                u0 += runs[q]*k_u
+                continue
             nx = max(1, int(round(runs[q]/(8 if near else 16))))
             t = np.linspace(0, 1, nx + 1)
             P = A + (B - A)*t[None, :, None] + up*y[:, None, None]
@@ -568,11 +683,11 @@ def house(lv, bag, b):
             u = u0 + t*runs[q]*k_u
             v = -(y - base)/(ct.FLOOR*rows)
             shop = b["shop"] and y0 == 0
-            G = slice(1 if shop else 0, None)
+            G = slice(max(1 if shop else 0, int(np.searchsorted(y, hidden[q], "right")) - 1), None)
             bag.add("facade_" + b["style"], P[G], strip(P[G]), np.stack(np.broadcast_arrays(u[None], v[G, None]), -1), C[G])
             u0 += runs[q]*k_u
         if b["shop"] and y0 == 0:
-            storefronts(bag, b, W, f, n, paint, shape == "box")
+            storefronts(bag, b, W, f, n, paint, shape == "box" and lv.country.canopy, lv.country.stores, hidden > base)
         R = W + up*y1
         shade = lv.tint(R + up*.5 - unit(R - R.mean(0))*1.5).mean(0)
         T = np.array([[0, q, q + 1] for q in range(1, len(R) - 1)])
@@ -593,7 +708,7 @@ def house(lv, bag, b):
     cw, cd = f*flip*-1, n                                      # a right-handed set for the boxes
     at = roof + f*hw*(.1 + .4*(k[0] % 2)) + n*hd*.2
     box(bag, "parapet", at + up*1.9, cw*hw*.32, up*1.9, cd*hd*.38, edge*.95)                       # stairs and lift
-    if k[1] % 3:
+    if k[1] % 3 and not lv.country.steps:
         box(bag, "kerb", roof - f*hw*.55 + n*hd*.3 + up*1.5, cw*1.3, up*1.2, cd*1.3, edge*1.05)     # water tank
     clutter(bag, roof, cw, cd, hw, hd, k, edge, b["tower"])
     if near and parts[0][0] == "box":
@@ -622,14 +737,16 @@ def house(lv, bag, b):
             for s in range(0, b["floors"] + 1, 1 if b["style"] == "ribbon" else 2):
                 y = base + s*ct.FLOOR
                 box(bag, "parapet", face + up*(y + .06) - n*.13, cw*(hw + .12), up*.14, cd*.16, paint((face + up*y - n*1.2)[None], -n)[0])
-        if b["shop"]:
+        if b["shop"] and lv.country.canopy:
             col = paint((face + up*3 - n*2)[None], -n)[0]
             box(bag, "parapet", face + up*3.98 - n*.55, cw*hw, up*.10, cd*.58, col)
+    if lv.country.steps:
+        usa_parts.dress_house(lv, bag, b, c, f, n, (cw, cd), parts, base, roof, paint, edge)
     if b["board"]:
         board(lv, bag, b, roof, f, n, k)
-    if b["street"] and k[3] % 3 < 2:
+    if b["street"] and k[3] % 3 < lv.country.blade_share and (b["shop"] or not lv.country.steps):
         for t in range(1 + int(k[1]) % 2):                          # one at either end of the front, or one alone
-            i = (int(k[3]) + t*5) % len(ct.BLADES)
+            i = (int(k[3]) + t*5) % len(lv.country.blades)
             tall = min(2.0 + .35*(int(k[0] + t) % 4), (top - .4)/2)
             u, v, wide = i % ct.BLADES_ACROSS/ct.BLADES_ACROSS, i//ct.BLADES_ACROSS/ct.BLADES_DOWN, tall/4
             at = c - n*(hd + .30 + wide) + f*hw*(.86 if (k[2] + t) % 2 else -.86) + up*((6.0 if b["shop"] else 4.9) + tall)
@@ -643,7 +760,7 @@ def house(lv, bag, b):
                 quad(bag, "blades", P, [[u, v + 1/ct.BLADES_DOWN], [u + 1/ct.BLADES_ACROSS, v + 1/ct.BLADES_DOWN], [u + 1/ct.BLADES_ACROSS, v], [u, v]], np.repeat([lit], 4, 0))
 
 
-def storefronts(bag, b, W, f, n, paint, canopy):
+def storefronts(bag, b, W, f, n, paint, canopy, items, hidden):
     """The ground floor: whole stores side by side on every wall, and on the walls toward the road the signs they hang out.
 
     W holds the corners in order. Walls that bend only a little count as one, so a store can follow a curved front."""
@@ -660,13 +777,16 @@ def storefronts(bag, b, W, f, n, paint, canopy):
     for g, wall in enumerate(order):
         ends = np.concatenate([[0], np.cumsum(runs[wall])])
         bays = max(1, round(ends[-1]/ct.BAY))
+        if hidden[wall].all():
+            store += bays
+            continue
         cut = np.unique(np.round(np.concatenate([ends, np.linspace(0, ends[-1], bays + 1)]), 6))
         at = lambda s: (lambda k: (W[wall[k]] + way[wall[k]]*(s - ends[k]), np.cross(way[wall[k]], up)))(min(max(int(np.searchsorted(ends, s, "right")) - 1, 0), len(wall) - 1))
         for s0, s1 in zip(cut[:-1], cut[1:]):
             if s1 - s0 < .01:
                 continue
             bay = int((s0 + s1)/2/ends[-1]*bays)
-            k = (store + bay) % len(stores.STORES)
+            k = (store + bay) % len(items)
             (A, _), out = at(s0), at((s0 + s1)/2)[1]
             B = A + way[wall[min(int(np.searchsorted(ends, s0 + 1e-6, "right")) - 1, len(wall) - 1)]]*(s1 - s0)
             u0, u1 = ((k % stores.ACROSS + np.clip(s/ends[-1]*bays - bay, .002, .998))/stores.ACROSS for s in (s0, s1))
@@ -675,11 +795,11 @@ def storefronts(bag, b, W, f, n, paint, canopy):
             quad(bag, "shops", P, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], paint(P, out))
         signed = b["band"] == 0 and g < (1 if canopy else 3) and np.cross(way[wall[len(wall)//2]], up) @ n < -.3
         for bay in range(bays):
-            k, (p, out) = (store + bay) % len(stores.STORES), at(ends[-1]*(bay + .5)/bays)
+            k, (p, out) = (store + bay) % len(items), at(ends[-1]*(bay + .5)/bays)
             x, wide, col = -np.cross(out, up), ends[-1]/bays, paint((p + up*3 + out)[None], out)[0]/b["tint"]
             if signed:
-                hang(bag, k, p, x, out, wide, canopy, col, -f if b["street"] else None)
-            elif stores.STORES[k].shape != "flat":          # round the corner the same board lies flat on the wall
+                hang(bag, items[k], k, p, x, out, wide, canopy, col, -f if b["street"] else None)
+            elif items[k].shape != "flat":          # round the corner the same board lies flat on the wall
                 half, mid = x*(wide/2 - .10), p + up*3.36 + out*.03
                 quad(bag, "hung", np.array([mid - half - up*.5, mid + half - up*.5, mid + half + up*.5, mid - half + up*.5]), art(k, stores.BOARD), np.repeat([col], 4, 0))
         store += bays
@@ -693,11 +813,10 @@ def art(k, box):
     return [[u[0], v[1]], [u[1], v[1]], [u[1], v[0]], [u[0], v[0]]]
 
 
-def hang(bag, k, p, x, out, wide, canopy, col, traffic):
+def hang(bag, s, k, p, x, out, wide, canopy, col, traffic):
     """One store's signs. p is the foot of its wall, x points to the reader's right and out toward the road.
 
     traffic points at the cars that come along the street, and is None where there is no pavement to stand a board on."""
-    s = stores.STORES[k]
     def plate(at, x, y, piece, thick):
         """A box with a piece of the art on its front."""
         face = unit(np.cross(x, y))
@@ -796,6 +915,8 @@ def board(lv, bag, b, roof, f, n, k):
 
 def poles(lv, a, b, bag):
     """Power poles along one side of every street, with their wires sagging from one to the next."""
+    if not lv.country.wires:
+        return
     r, side, sign = lv.route, "right", 1
     spots = [s for s in np.arange(14.0, r.length - 6, 34) if lv.kind[side][int(s/STEP)] in WALK and not lv.covered(r.pos[int(s/STEP)], 2)]
     foot = {s: lv._edge[side][int(s/STEP)] + r.right[int(s/STEP)]*sign*1.05 + up*.15 for s in spots}
@@ -826,16 +947,16 @@ def poles(lv, a, b, bag):
 
 def painted(lv, over, name, near, far, across, alpha=.9):
     """One piece of road paint, read by a driver who comes from `near` and goes to `far`. across points to their right."""
-    k, n = ct.MARKS.index(name), len(ct.MARKS)
+    k, n = lv.country.marks.index(name), len(lv.country.marks)
     P = np.array([near - across, near + across, far - across, far + across])
     over.add("marks", P, [[0, 1, 2], [1, 3, 2]], [[(k + .03)/n, .99], [(k + .97)/n, .99], [(k + .03)/n, .01], [(k + .97)/n, .01]],
              np.hstack([lv.open_tint(P), np.full((4, 1), alpha)]))
 
 
 def marks(lv, a, b, over):
-    """What is painted or cut into the road besides its lines. Traffic keeps left: on a street with two directions each
-    lane has its words and arrows turned toward its own drivers."""
-    r = lv.route
+    """What is painted or cut into the road besides its lines. On a street with two directions each lane has its words and
+    arrows turned toward its own drivers."""
+    r, land, words = lv.route, lv.country, lv.country.words
     def put(name, s, u, wide, long, alpha=.9, back=False):
         k = min(int(s/STEP), r.n - 2)
         lift = up*(.022 + .05*max(0, 1 - 2*abs(u)/r.width[k]))                  # the road is domed
@@ -844,21 +965,28 @@ def marks(lv, a, b, over):
     def lanes(s):
         """(offset, oncoming) of each lane."""
         k = min(int(s/STEP), r.n - 1)
-        return [(r.width[k]*((q + .5)/lv.lanes[k] - .5), bool(lv.two_way[k]) and q >= lv.lanes[k]/2) for q in range(lv.lanes[k])]
+        return [(r.width[k]*((q + .5)/lv.lanes[k] - .5), bool(lv.two_way[k]) and (q >= lv.lanes[k]/2) == (land.near < 0)) for q in range(lv.lanes[k])]
     taken = []
     for c in lv.corners:
         s = c["start"] - 62
+        while any(abs(s + 2 - q) < half + 14 for q, half in lv.junctions):       # not on a crosswalk, but before it
+            s -= 4
         if c["radius"] < 90 and s > 30:
             taken.append(s)
             for u, back in lanes(s) if a <= s < b else ():
                 if not back:
-                    put("スピード落せ" if c["radius"] >= 50 else "急カーブ", s, u, 2.0, 11 if c["radius"] >= 50 else 8)
+                    word, wide, long = words["slow" if c["radius"] >= 50 else "sharp"]
+                    put(word, s, u, wide, long)
     for s in lv.spec.get("crossings", []):                  # a diamond warns of a zebra crossing ahead
         taken += [s - 32, s - 3, s + 27]
         for u, back in lanes(s):
             at = s + 27 if back else s - 32
             if a <= at < b:
-                put("diamond", at, u, 1.5, 5, back=back)
+                if "cross" in words:
+                    put(words["cross"][0], at, u, *words["cross"][1:], back=back)
+    for s, half in lv.junctions:
+        taken += [s - half - 12, s, s + half + 12]
+    off, arrow = (0, "left") if land.near < 0 else (-1, "right")             # the lane and the arrow of the way off
     for q in lv.spec.get("route_signs", []):
         for k in (1, 2):
             s = q[0] - 26.0*k
@@ -866,16 +994,19 @@ def marks(lv, a, b, over):
             if a <= s < b:
                 row = [u for u, back in lanes(s) if not back]
                 for u in row:
-                    put("left" if u == row[0] and len(row) > 1 else "ahead", s, u, 1.5, 5)
+                    put(arrow if u == row[off] and len(row) > 1 else "ahead", s, u, 1.5, 5)
     for n, s in enumerate(np.arange(40.0, r.length - 40, 46)):            # arrows on a road of many lanes, and the limit everywhere
         k = int(s/STEP)
         if a <= s < b and not lv.under[k] and min([abs(s - q) for q in taken] + [99]) > 14 and not lv.near_mouth(s):
             row = lanes(s)
             for u, back in row:
-                if n % 3 == 2:
-                    put("40", s, u, 1.5, 4.5, back=back)
+                if n % 3 == 2 and "limit" in words:
+                    put(words["limit"][0], s, u, *words["limit"][1:], back=back)
                 elif len(row) > 2:
-                    put("left" if u == row[0][0] and n % 3 else "ahead", s, u, 1.5, 5)
+                    turns = u == row[off][0] and n % 3
+                    put(arrow if turns else "ahead", s, u, 1.5, 5)
+                    if turns and "ONLY" in land.marks:
+                        put("ONLY", s + 9, u, 2.4, 4.2)
     rng = np.random.default_rng(lv.seed + 77)
     for s in np.arange(10.0, r.length - 10, 21):
         u, jump = rng.uniform(-.8, .8), rng.uniform(0, 12)
@@ -893,7 +1024,7 @@ def marks(lv, a, b, over):
 
 def plate(lv, bag, name, foot, toward, high=2.3, size=.36):
     """A traffic sign on its post. toward points at the drivers who should read it."""
-    k, n = ct.PLATES.index(name), len(ct.PLATES)
+    k, n = lv.country.plates.index(name), len(lv.country.plates)
     toward = unit(toward*[1, 0, 1])
     x, col = np.cross(up, toward), np.maximum(lv.tint(foot[None] + up)[0], .25)
     box(bag, "post", foot + up*(high + size)/2, x*.03, up*(high + size)/2, toward*.03, col*.9)
@@ -903,13 +1034,13 @@ def plate(lv, bag, name, foot, toward, high=2.3, size=.36):
 
 
 def signs(lv, a, b, bag):
-    """Speed limits and bend warnings on the left, where drivers in Japan look for them."""
-    r = lv.route
+    """Speed limits and bend warnings on the side where the country's drivers look for them: their own."""
+    r, near, sgn = lv.route, lv.country.keeps, lv.country.near
     spots = [("limit", s) for s in np.arange(30.0, r.length - 30, 180)] + [("bend", c["start"] - 50) for c in lv.corners if c["radius"] < 90 and c["start"] > 70]
     for name, s in spots:
         k = int(s/STEP)
-        if a <= s < b and lv.kind["left"][k] in WALK and not lv.covered(r.pos[k], 4):
-            plate(lv, bag, name, lv._edge["left"][k] - r.right[k]*1.25 + up*.15, -r.forward[k], 2.5 if name == "limit" else 2.4, .34 if name == "limit" else .46)
+        if a <= s < b and lv.kind[near][k] in WALK and not lv.covered(r.pos[k], 4):
+            plate(lv, bag, name, lv._edge[near][k] + r.right[k]*sgn*1.25 + up*.15, -r.forward[k], 2.5 if name == "limit" else 2.4, .34 if name == "limit" else .46)
 
 
 def grip(lv, a, b, over):
@@ -1015,7 +1146,7 @@ def dress(lv, a, b, bag, roof, over):
             box(bag, "post", e[0] + up*.62, r.right[i[k]]*.06, up*.44, r.forward[i[k]]*-.06, col[0]*.9)
         # a low pipe fence keeps cars off the pavement
         on = lv.kind[side][i] == "street"
-        for k in np.flatnonzero(on[:-1] & on[1:]):
+        for k in np.flatnonzero(on[:-1] & on[1:]) if lv.country.fence else ():
             if any(abs(r.s[i[k]] - s) < 7 for s in spec.get("crossings", [])):
                 continue
             e = lv._edge[side][i[k:k + 2]] + r.right[i[k:k + 2]]*sign*.42 + up*.15
@@ -1109,7 +1240,9 @@ def dress(lv, a, b, bag, roof, over):
             P = np.array([at - x*3.6 - up*.9, at + x*3.6 - up*.9, at + x*3.6 + up*.9, at - x*3.6 + up*.9])
             quad(bag, "routes", P, [[0, (n + 1)/rows], [1, (n + 1)/rows], [1, n/rows], [0, n/rows]], np.repeat([col], 4, 0))
             box(bag, "post", at + f*.06, x*3.6, up*.9, -f*.04, col*.5)
-    for s in spec.get("crossings", []):
+    if lv.country.steps:
+        usa_parts.street(lv, a, b, bag)
+    for s in spec.get("crossings", []) if lv.country.signals == "lying" else ():
         if a <= s < b:
             k = int(s/STEP)
             for sgn in (-1, 1):
@@ -1131,6 +1264,8 @@ def dress(lv, a, b, bag, roof, over):
 
 def zebra(lv, a, b, over):
     r = lv.route
+    if lv.country.signals == "standing":
+        return usa_parts.crosswalks(lv, a, b, over)
     for s in lv.spec.get("crossings", []):
         if a <= s < b:
             half = r.width[int(s/STEP)]/2
