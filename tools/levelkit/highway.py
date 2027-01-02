@@ -97,15 +97,10 @@ def turnoffs(lv):
             continue
         spur = next((sp for sp in getattr(lv, "spurs", []) if sp.kind == "highway" and abs(sp.at - s) < 45), None)
         f, n = r.forward[k][[0, 2]], r.right[k][[0, 2]]
-        if spur:
-            leaves = spur.a < math.pi/2
-            side = spur.down if leaves else ("left" if spur.down == "right" else "right")
-            d = spur.forward[0]
-            p = spur.edge_at(side, spur.t_meet[side])
-            n2 = np.array([-d[1], d[0]])
-            n2 = n2 if (n2 @ f > 0) == leaves else -n2                 # towards the loose road
-            reach = r.width[k]/abs(math.sin(spur.a))
-            ends = sorted((spur.mouth_s[side], spur.mouth_s[side] - reach*math.cos(spur.a)))
+        if spur:                                          # the highway's near edge, from where the two are one road to where they part
+            d, p = spur.forward[0], spur.edge_at(spur.near, -spur.t0)
+            n2 = spur.rs[0]*(1 if spur.near == "right" else -1)
+            ends = sorted((spur.from_, spur.cross[spur.near]))
         else:
             d = (n + .35*f)/np.hypot(1, .35)
             p = r.pos[k][[0, 2]]
@@ -145,27 +140,11 @@ def changeover(lv, k, over):
     rough = grain[(P[..., 0]*3).astype(int) % 256, (P[..., 2]*3).astype(int) % 256]
     wheel = np.exp(-((np.abs(u)*half[:, None] - 1.9)/.75)**2)
     t = np.clip(.95*np.exp(-np.clip(away, 0, None)/11)*(.25 + 1.1*rough)*(1 - .55*wheel), 0, .8)*(away > -.5)
+    if q["spur"]:                                     # only what the wheels bring over the edge line
+        before = np.clip((q["lo"] - s) if way < 0 else (s - q["hi"]), 0, None)[:, None]
+        t *= np.exp(-np.clip(away, 0, None)/2.5)*np.exp(-before/14)
     t *= np.clip(np.minimum(s - s[0], s[-1] - s)/3, 0, 1)[:, None] if way < 0 else np.clip((s[-1] - s)/3, 0, 1)[:, None]
     _lay(lv, over, loose, P, t, s)
-    # the highway's own edge line runs on across the mouth
-    if q["spur"]:
-        reach = (q["hi"] - q["lo"])*1.02
-        g = np.linspace(-reach, reach, 61)
-        c = q["p"] + q["d"]*g[:, None] - q["n"]*.30
-        from route import beside
-        i, _, o = beside(c, r)
-        on = np.abs(o) < r.width[i]/2 - .1
-        c = c[on]
-        if len(c) > 2:
-            from route import surface_height
-            W = np.stack([c - q["n"]*.055, c + q["n"]*.055], 1)
-            y = surface_height(W.reshape(-1, 2), r).reshape(W.shape[:2]) + .05*np.clip(1 - np.abs(o[on])/(r.width[i[on]]/2), 0, 1)[:, None] + .020
-            W = np.dstack([W[..., 0], y, W[..., 1]])
-            T = strip(W)
-            n = np.cross(W.reshape(-1, 3)[T[0, 1]] - W.reshape(-1, 3)[T[0, 0]], W.reshape(-1, 3)[T[0, 2]] - W.reshape(-1, 3)[T[0, 0]])
-            T = T if n[1] > 0 else T[:, ::-1]
-            v = np.linalg.norm(c - c[0], axis=1)/2
-            over.add("paint", W, T, np.stack([np.tile([0, .14], (len(c), 1)), np.repeat(v[:, None], 2, 1)], -1), np.hstack([lv.tint(W.reshape(-1, 3)), np.full((2*len(c), 1), .72)]))
 
 
 def _lay(lv, over, name, P, t, s):

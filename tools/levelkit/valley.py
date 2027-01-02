@@ -28,6 +28,13 @@ class Valley(Alpine):
     far_rows = ((58, 22), (84, 27))
     crown, tree_room = (8.0, 23.0), 4.4
 
+    def _height(self, P):
+        H, d, i = super()._height(P)
+        for sp in self.spurs:
+            if sp.kind == "highway":
+                H = sp.carve(P, H, lambda Q: super(Valley, self)._height(Q)[0])
+        return H, d, i
+
     def _density(self, P, e):
         """Groups with clearings between them, thickest 6 to 25 m from the road."""
         if not hasattr(self, "_groups"):

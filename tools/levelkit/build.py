@@ -89,6 +89,8 @@ def validate(spec):
             continue
         if q["kind"] == "highway" and "region" not in spec:
             wrong.append(f"{tag} kind: highway needs a level with a region")
+        if q["kind"] == "highway" and "angle" in q:
+            wrong.append(f"{tag} angle: a highway runs on from the road at `at`, so the race's own bend sets its angle")
         if (q["kind"] in spurs.CITY) != city:
             wrong.append(f"{tag} kind: {q['kind']} is for {'city' if q['kind'] in spurs.CITY else 'country and alpine'} levels")
         base = {**spurs.KINDS[q["kind"]], **q}

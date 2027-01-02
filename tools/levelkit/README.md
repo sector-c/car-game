@@ -140,7 +140,7 @@ These keys need a `region`:
 | `canyon_light` | How bright the canyon's rock is, .46 unless set |
 | `yellow_line`, `brand` | Centre line and corner boards in yellow, and the name on tapes and boards |
 
-Levels with a region get finer road paint: dashes of 3 m, a double line in and near corners, and dusty edges. Where the surface changes, the two meet along a ragged slant with gravel carried onto the tarmac. To turn off a highway, put a `highway` spur where the surface changes, on the outside of the bend: `dict(kind="highway", at=1322, side="left", angle=24)` to leave it and `angle=158` to join one. The change then follows the highway's own edge line. `levels/anvil_valley.py` has both, and `levels/ochre_rim.py` is a canyon.
+Levels with a region get finer road paint: dashes of 3 m, a double line in and near corners, and dusty edges. Where the surface changes, the two meet along a ragged slant with gravel carried onto the tarmac. To leave a highway for a loose road, add a `highway` spur on the outside of a bend: `dict(kind="highway", at=1318, side="left", bend=30, rise=5)`. Here `at` is where the race starts to bend away, and the highway runs straight on from there with its width, lines and guardrails. Boards turn the race onto the loose road on its shoulder. With `joins=True` the highway comes in from behind, and `at` is where the race has finished bending onto it. Put the surface change where the two part, about 25 m on. `--check` says the exact distance. `bend` and `rise` turn and lift the highway further on, so that it can be seen over the boards. It takes no `angle`, because the bend sets it. `levels/anvil_valley.py` has both, and `levels/ochre_rim.py` is a canyon.
 
 `--check` says on how much of the road the first rock stands ahead. 30 to 40% is good. Turn straights towards it, or move it, and keep the trees on the inside of the bend thin. The full build also says how much of the road lies in tree shade, where 15 to 30% is good.
 
@@ -189,7 +189,7 @@ A road with nothing opening off it looks like a test track. `spurs` adds side ro
 | `farm_gate` | country | 4.2 m, 90, 24, 7 | `gate` | verge |
 | `track_entrance` | country | 5 m, 70, 40, 7 | `bales` | verge |
 | `spectator_lane` | country | 3 m, 90, 30, 4 | `tape` | verge |
-| `highway` | alpine with a `region` | 10 m, 22, 110, 18 | `banners` | verge, with painted lines |
+| `highway` | alpine with a `region` | the road's own, set by the bend, 150, set by the bend | `banners` | guardrails and painted lines |
 
 | Key | Meaning |
 |---|---|

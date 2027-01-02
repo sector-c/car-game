@@ -38,7 +38,7 @@ KINDS = {
     "track_entrance": dict(width=5.0, angle=70, length=40, block=7, barrier="bales", corner=6.0, sides="verge", surface="Gravel"),
     "spectator_lane": dict(width=3.0, angle=90, length=30, block=4, barrier="tape", corner=3.0, sides="verge", surface="Dirt"),
     # the rest of a paved road that the race leaves or joins, in the mountains
-    "highway": dict(width=10.0, angle=22, length=110, block=18, barrier="banners", corner=0.0, sides="verge", surface="Tarmac", lines=True, fence="none"),
+    "highway": dict(width=10.0, angle=22, length=150, block=18, barrier="banners", corner=0.0, sides="verge", surface="Tarmac", lines=True, fence="none"),
 }
 CITY = ("side_street", "crossroads", "driveway", "parking", "off_ramp", "on_ramp")
 BARRIERS = ("jersey", "boom", "fence", "cones", "tape", "gate", "bales", "logs", "banners", "forcefield")
@@ -279,7 +279,8 @@ class Spur:
 def plan(lv):
     if not lv.spec.get("spurs"):
         return []
-    return [Spur(n, q, lv) for n, q in enumerate(settings(lv.spec))]
+    from split import Highway
+    return [(Highway if q["kind"] == "highway" else Spur)(n, q, lv) for n, q in enumerate(settings(lv.spec))]
 
 
 def mouths(lv):
@@ -374,7 +375,9 @@ def checks(lv):
             bad.append("in a tunnel")
         if sp.kind in ("side_street", "crossroads", "driveway", "parking") and city and np.abs(r.pos[k, 1]).max() > .45:
             bad.append(f"a street-level spur where the road is {np.abs(r.pos[k, 1]).max():.1f} m off the ground")
-        if not sp.clear_t + .5 < sp.block < sp.L - 2:
+        if sp.kind == "highway":
+            bad += sp.checks()
+        elif not sp.clear_t + .5 < sp.block < sp.L - 2:
             bad.append(f"barrier at {sp.block:.0f} m should be between {sp.clear_t + .5:.0f} and {sp.L - 2:.0f}")
         far = sp.t > sp.clear_t + 4
         if far.any():
@@ -426,7 +429,7 @@ def leaks(lv):
         reach = flood(seed_, wall)
         tq = np.concatenate([np.argmin(((P[a:a + 20000, None] - sp.c[None])**2).sum(2), 1) for a in range(0, len(P), 20000)])
         dist = np.sqrt(((P - sp.c[tq])**2).sum(1))
-        past = ((sp.t[tq] > sp.block + 2.0) & (dist < sp.w/2)).reshape(H, W)
+        past = (sp.past(P, sp.t[tq], dist) if sp.kind == "highway" else (sp.t[tq] > sp.block + 2.0) & (dist < sp.w/2)).reshape(H, W)
         out = (~on_road & reach & ~nearby(sp, P).reshape(H, W))
         if os.environ.get("SPUR_DEBUG") == sp.name:          # a picture of the flood, to find a gap
             from PIL import Image
@@ -496,6 +499,8 @@ def walls2d(sp, lv, lo, hi):
         for W in stop_walls(other):
             F = W[:, 0][:, [0, 2]]
             segs += list(zip(F[:-1], F[1:]))
+        if other.kind == "highway":
+            continue
         A, B = other.barrier_line()
         segs.append((A[[0, 2]], B[[0, 2]]))
     return segs
@@ -504,6 +509,8 @@ def walls2d(sp, lv, lo, hi):
 # ---------------------------------------------------------------- meshes
 def stop_walls(sp):
     """The walls along both sides and across the end, as foot and top rows."""
+    if sp.kind == "highway":
+        return sp.stop_walls()
     lv, r = sp.lv, sp.lv.route
     out = []
     for side in ("left", "right"):
@@ -562,7 +569,8 @@ def build(lv, g, mats, tint_road, Bag):
         g.mesh(f"drive_{sp.surface}_spur_{sp.n}", [dict(pos=Q, tri=tri, material=0)])
         for s in ("left", "right"):
             if sp.fans[s] is None:
-                gore(sp, s, road, over, lv, tint_road)
+                if sp.kind != "highway":
+                    gore(sp, s, road, over, lv, tint_road)
                 continue
             X, B = sp.fans[s]
             pts = np.concatenate([X[None], B])
@@ -573,6 +581,14 @@ def build(lv, g, mats, tint_road, Bag):
             road.add("road_" + surf, P, t, P[:, [0, 2]]/3, tint_road(P))
             g.mesh(f"drive_{sp.surface}_spur_{sp.n}_{s}", [dict(pos=P, tri=t, material=0)])
         sides(sp, side, lv)
+        if sp.kind == "highway":
+            sp.build(road, side, over, lv, tint_road)
+            G = sp.gravel_rows()
+            g.mesh(f"drive_Gravel_spur_{sp.n}_wedge", [dict(pos=G.reshape(-1, 3), tri=facing_up(G.reshape(-1, 3), strip(G)), material=0)])
+            for k, W in enumerate(stop_walls(sp)):
+                g.mesh(f"stop_spur_{sp.n}_{k}", [dict(pos=W.reshape(-1, 3), tri=two_sided(W), material=0)])
+            tris += road.write(g, f"road_spur_{sp.n}", mats) + side.write(g, f"side_spur_{sp.n}", mats) + over.write(g, f"overlay_spur_{sp.n}", mats)
+            continue
         if sp.q.get("lines") and surf in ("Tarmac", "Wet"):
             lines(sp, over, lv)
         barrier(sp, side, field, lv)
@@ -604,9 +620,7 @@ def gore(sp, s, road, over, lv, tint_road):
     P = np.array(rows)
     P[..., 1] += .006
     t = facing_up(P.reshape(-1, 3), strip(P))
-    road.add("road_" + sp.surface.rstrip("2"), P.reshape(-1, 3), t, P.reshape(-1, 3)[:, [0, 2]]/3, tint_road(P.reshape(-1, 3))*((.85 if lv.night else .70) if sp.kind == "highway" else 1))
-    if sp.kind == "highway":
-        return
+    road.add("road_" + sp.surface.rstrip("2"), P.reshape(-1, 3), t, P.reshape(-1, 3)[:, [0, 2]]/3, tint_road(P.reshape(-1, 3)))
     # hatching: short white bars across the wedge
     for j in range(2, len(P) - 1, 3):
         a, b = P[j, 0], P[j, 1]
@@ -705,13 +719,6 @@ def lines(sp, over, lv):
         t = facing_up(P3.reshape(-1, 3), strip(P3))
         over.add(mat, P3.reshape(-1, 3), t, [[0, ta/2], [.14, ta/2], [0, tb/2], [.14, tb/2]],
                  np.hstack([tint(P3.reshape(-1, 3)), np.full((4, 1), .9)]))
-    if sp.kind == "highway":
-        for t in np.arange(t0 - 8, sp.L - 4, 4.0):
-            for u in (-sp.w/2 + .3, sp.w/2 - .3):
-                bar(t, t + 4, u - .055, u + .055)
-        for t in np.arange(t0, sp.L - 4, 7.0):
-            bar(t, t + 3, -.06, .06, "paint_yellow" if lv.spec.get("yellow_line") else "paint")
-        return
     if sp.kind in ("off_ramp", "on_ramp"):
         for u in (-sp.w/2 + .35, sp.w/2 - .35):
             for t in np.arange(t0, sp.L - 2, 2.0):
@@ -861,7 +868,7 @@ def dress(sp, bag, lv):
         c = c + sp.rs[j]*(sp.w/2 + 1.0)
         plate(lv, bag, "stop", np.array([c[0], sp.y0 + .15, c[1]]), np.array([sp.forward[j][0], 0, sp.forward[j][1]]), 2.3, .44)
     for s in ("left", "right"):
-        if sp.gore.get(s) and sp.kind != "highway":
+        if sp.gore.get(s):
             P, _, out = sp.sides_3d(s)
             X, o = P[0], out[0]
             g = sp.forward[np.argmin(np.abs(sp.t - sp.t_meet[s]))]

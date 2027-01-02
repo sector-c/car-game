@@ -36,8 +36,10 @@ Pixels per metre: tarmac 55, dirt road 30 to 40, verge and meadow 9 to 30, rock 
 
 The dirt course uses part of the paved one, and the places where it leaves and joins are the best thing in it.
 
-- **It is a junction, not a seam.** The race bends away while the highway carries straight on behind a row of printed boards on stone blocks. You see where the other road goes, and that it is closed.
-- **You cross the highway's own edge line.** It runs on at a slant over the mouth, and the tarmac ends along it. The loose road never starts square across the road.
+- **The highway goes on, and the race leaves it.** The highway keeps its full width, its middle line, both edge lines and its guardrails, and stays in sight for 60 to 90 m. Nothing about it says that it ends.
+- **Boards turn the race.** A row of printed boards on stone blocks stands straight across the highway, about 25 m long. It follows the edge of the race, not of the highway, and goes on for another 20 to 35 m beside the gravel. At one junction orange arrow boards stand behind it.
+- **The gravel starts on the shoulder,** outside the highway's edge line. Pale gravel fills the wedge between the two roads.
+- **You cross the highway's own edge line.** It runs on without a break, and the tarmac ends along it. The loose road never starts square across the road.
 - **Gravel is carried onto the tarmac.** The first stretch has a picture of its own, in which gravel thins out over dusty tarmac, and the road is clean again after about 30 m.
 - **Something stands there.** A small shop faces the junction, with spectators before it.
 
@@ -82,7 +84,7 @@ So a Swiss valley reads as green, open and lived in, with snow on top. A Sierra 
 - Each tree near the road is thrown along the sunlight as a flat jagged outline and drawn into one small picture per chunk, with the method the city uses for buildings.
 - Trees stand in groups decided by a noise map, and the nearest slopes get real flat trees instead of a painted wood.
 
-- `highway.py` paints the lines, dusts the edges and builds the changeover wherever the surface changes. `lodges.py` has the two buildings.
+- `highway.py` paints the lines, dusts the edges and builds the changeover wherever the surface changes. `split.py` lays the highway on from where the race bends away, shapes the ground for it, and sets the guardrails and boards. `lodges.py` has the two buildings.
 
 ## Not done yet
 

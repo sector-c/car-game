@@ -76,7 +76,7 @@ Measured from a console course through a North American granite valley.
 - **Plant trees in groups with meadow between them.** Most stand 12 to 30 m from the middle of the road. Mix heights from 8 to 30 m.
 - **Throw sharp tree shadows in streaks.** 15 to 30% of the road, with long sunny runs between. Even dapple everywhere looks like a tunnel.
 - **Put gravel run-off outside corners.**
-- **Turn from highway to gravel at a junction, never at a seam.** The race bends away, crosses the highway's white edge line at a slant, and the highway carries on behind printed boards. Gravel lies on the tarmac for the next 30 m.
+- **The highway never ends, the race leaves it.** The highway runs straight on at full width, with its lines and guardrails, and stays in sight for 60 m or more. A row of printed boards stands across it along the race's edge and turns the cars onto the gravel on its shoulder, over its white edge line. If a picture looks as if the tarmac gives way to dirt, the split is wrong.
 - **Paint the road properly.** Dashes of 3 m with 4 m between them, a solid line in and before corners, narrow edge lines, and tarmac that gets paler and dustier in its last half metre.
 - **Add a few buildings.** Single log cabins 25 to 50 m from the road, one group of white lodges under the rock wall, and something at each junction.
 
@@ -172,7 +172,7 @@ Set `place="alpine"`. Everything of a country level works, with three more sides
 - `--region NAME` builds the same road in another region as NAME_REGION. Put the pictures side by side: if they look alike, the region is not coming through.
 - `cliffs` places the rocks, the landmark first. `runoff` is the gravel roadside. The README lists the keys.
 - Point the sun at the landmark's face: a face that looks south wants `sun=(38, 150)`.
-- To leave a highway for a loose road, or to join one, put a `highway` spur where `surface` changes, on the outside of the bend: `angle=24` to leave, `angle=158` to join. The changeover and the lines follow it by themselves.
+- To leave a highway for a loose road, or to join one, put a `highway` spur on the outside of a bend, with `at` where the race starts to bend away. To join one, add `joins=True` and put `at` where the race has finished bending in. Change `surface` where the two part, at the distance `--check` names. Use `bend` and `rise` to keep the highway in sight over the boards. Lines, guardrails, boards and arrows follow by themselves.
 - `cabins` and `lodges` place buildings beside the road. They need flat ground, and the build prints `FAIL` where there is none.
 - `canyon` cuts a canyon beside the road, in place of `rim` and `peaks`, and `mesas` adds flat-topped hills. Draw the road along the near rim and read `map.png`: the canyon must not reach the side where you put a side road.
 - Build at most two levels at the same time. Each needs up to 6 GB of memory.
