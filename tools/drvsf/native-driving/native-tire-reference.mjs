@@ -1,6 +1,6 @@
 // Independently reconstructed SPU tire boundary, 0xDB5560.
 // All handling keys are byte offsets in the native config, not p indices.
-// Returns per-job impulse vectors in native units, NOT SI force in newtons.
+// Returns native per-job force-output vectors, NOT calibrated SI newtons.
 // Orthogonal world-space vectors must have zero fourth lane.
 // Numeric checks use ordinary contacts and enabled forward-force output.
 export function nativeTire(i,h) {

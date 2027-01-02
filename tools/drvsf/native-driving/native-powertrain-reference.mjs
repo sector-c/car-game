@@ -76,3 +76,33 @@ export function restPowertrain(p,scale=1){
  const s=mapPowertrain(p,scale);
  return {...s,mode8C:1,mode8D:1,engage:0,engine:s.idle,gear:1,driven:0,control:0,smoothed:0,torqueMultiplier:0,countdown:0,accE:0,accD:0,gearFlag:0,flagC5:0,flags:0};
 }
+// DBA2A8..DBA364, negative-blend axle weighting. This common path
+// is selected by p497>1; C8/CC source-side inputs require the live packet.
+export function negativeBlendShare({left,right,pre,delta,forceCap,longitudinalCoefficient}){
+  if(!(left+right>0)||!delta||!longitudinalCoefficient)throw new RangeError("Unsupported zero denominator at axle-weight boundary");
+  const share=Math.min(left,right)/(left+right);
+  const x=Math.abs(pre/delta)*forceCap/(2*longitudinalCoefficient);
+  const w=x<1-share?share*x/(1-share):share;
+  return {w,rightGreater:right>left};
+}
+// DBA4F8..DBA434 boundary: signed wheel coordinate and source-side flag.
+export function negativeBlendFactor(w,wheelX,rightGreater){
+  return (wheelX>0)===rightGreater?2*(1-w):2*w;
+}
+// Ordinary low-speed launch, no shift/reversal/overspeed pending.
+// Caller must establish that native DB0AE0 would not select a new gear.
+// This narrow branch is validated against a mapped donor with a prescribed
+// velocity trace, not against retail acceleration under tire load.
+export function ordinaryLaunchStep(state,i){
+  const threshold=2.5*Math.abs(state.idle*state.ratios[1]*state.scale44*state.radius48*RPM_TO_RAD);
+  if(i.mode7!==0||!i.driveFree||!i.torqueEnabled||i.control<.1||i.control>1||
+     state.engine<state.idle||state.engine>.9*state.max||state.gear!==1||
+     Math.abs(i.speed)>=threshold||state.gearFlag||state.countdown||i.arg11||
+     i.arg12||i.noShift!==true)throw new RangeError("Unsupported ordinary launch state");
+  const s={...state,gearFlag:0,mode8D:0,
+    engage:clamp(state.engage-state.ramp70,0,1),control:i.control};
+  const min=(1-s.limiter)*s.idle,ref=min+s.control*(s.max-min);
+  s.torqueMultiplier=clamp(1+(ref-s.engine)/Math.max(s.limiter*ref,100),0,1)*torqueCurve(s,s.engine);
+  if(!(s.flags&2))s.smoothed+=.8*(Math.abs(s.torqueMultiplier)-s.smoothed);
+  return coupledPowertrain(s,i);
+}
