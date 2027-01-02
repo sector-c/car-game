@@ -21,6 +21,8 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
 | `overhead.py` | Footbridges and raised roads that cross above a city road |
 | `fronts.py` | Sixteen Japanese building fronts, put together from photos of walls and windows. `python3 fronts.py sheet.png` draws them all |
+| `widths.py` | Finds where the road gets narrower or wider, and looks for the reason beside it |
+| `bridges.py` | Stone bridges, their ravines and streams, and the red and white boards at a squeeze |
 | `gate.py` | The race gantry over the start, the finish and the checkpoints |
 | `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
 | `valley.py`, `regions.py` | Alpine levels with a `region`: great rocks, tall trees in groups, sharp tree shadows, gravel run-off, and the look of each part of the world |
@@ -41,7 +43,8 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | `line` | The road, in order: `("straight", metres)`, `("left", radius, degrees)`, `("right", radius, degrees)` |
 | `loop` | `True` makes a circuit: the road is bent and stretched until it meets itself, and `--check` prints by how much. Turn about 360 degrees in all. Distances are those after closing, so read them off `map.png`. `run_out` has no effect. Not for cities yet |
 | `heights` | `(distance, height)` points. They are smoothed over `crest` metres, 50 by default |
-| `width` | Road width, 6 to 14 |
+| `width` | Road width, 6 to 14. Give a list: each change eases in over about 40 m, half of it before the distance you name. See "Widths" |
+| `bridges` | `dict(at=)`, and if wanted `length` (28), `width` (7.5), `depth` of the ravine (7) and `dry` (no stream, as in a desert). A narrow stone bridge over a ravine of its own. Not in cities. Put it on a straight, 60 m or more from side roads and other stretches |
 | `surface` | `Tarmac`, `Gravel`, `Dirt`, `Snow`, `Wet`, `Water` or `Tunnel`, or the same with a 2. These are the names `slide_car` reads. Each changes over a 10 m blend |
 | `left`, `right` | `verge` (flat grass), `bank` (grass rising), `rock` (cut cliff), `wall` (stone), `rail` (guardrail over a drop) |
 | `trees` | 0 to 1, or `dict(left=..., right=...)` with lists |
@@ -54,6 +57,19 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | `checkpoints` | Distances. Start, checkpoints and finish get a gantry: a lattice arch with a lettered board, and start lights at the start |
 | `props` | `dict(scene="res://...", at=, offset=, turn=, scale=)` for your own models. `offset` is metres right of the centre |
 | `palette` | All colours, plus `clouds`, `fog`, `sunlight`, `ambient` (light in the shade), `shadow` (strength of the shadows on the road) and `sky_photo` (`fair` or `dull`; `None` paints a sky instead) |
+
+## Widths
+
+A level should have squeezes and wide spots, each for a reason. `--check` prints every change of at least 0.75 m and 8%, and what explains it:
+
+    ok   narrows from 12.5 to 8.5 m at 176: rock on both sides
+    ok   widens from 8.5 to 12.5 m at 272: room in the left bend at 186
+
+It fails if
+
+- the widest and the narrowest place differ by less than 2.5 m,
+- there are more than 5.5 changes per kilometre, or more than 1 km without one,
+- nothing explains a change. A squeeze needs something close on both sides, or rock or a wall on one. A wide spot needs a bend, a junction, or the start and finish, within 80 m. In a city a sharp corner into another street explains both. Going back to the usual width needs nothing.
 
 ## City levels
 

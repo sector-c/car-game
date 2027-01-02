@@ -25,7 +25,9 @@ from levelkit import CHUNK, ROW, SIDES, TILE, Level, Plant, grid_tris, nearest, 
 import gate
 import overhead
 import shadow
+import bridges
 import spurs
+import widths
 from city import marks
 from alpine import SIDES as ALPINE_SIDES
 from alpine import Alpine
@@ -80,6 +82,9 @@ def validate(spec):
         if q.get("kind") not in overhead.KINDS or "at" not in q:
             wrong.append(f"overheads: {q} needs at, and a kind out of {', '.join(overhead.KINDS)}")
     wrong += [f"{key}: only city levels have it" for key in ("overheads", "setback", "lanes", "grip", "tree_gap") if key in spec and not city]
+    for q in spec.get("bridges", []):
+        if city or "at" not in q:
+            wrong.append(f"bridges: {q} needs at, in a country or alpine level")
     if spec.get("branches") and city:
         wrong.append("branches: city levels cannot have them yet")
     for n, q in enumerate(spec.get("spurs", [])):
@@ -134,9 +139,12 @@ def checks(lv):
         bend, more = r.stretched
         say(bend <= 25, f"the circuit closes: corners took up {bend:.0f} degrees, limit 25, and straights {-more.min():.0f} m less to {more.max():.0f} m more")
     k = np.abs(r.curv).max()
-    say(1/k > r.width.min()*.5 + 6, f"tightest corner {1/k:.0f} m radius, and the inside edge needs {r.width.min()*.5 + 6:.0f} or more")
+    spare = 1/np.maximum(np.abs(r.curv), 1e-9) - r.width/2 - 6
+    at = int(spare.argmin())
+    say(spare[at] > 0, f"tightest corner {1/k:.0f} m radius. At {at*STEP} m the road is {r.width[at]:.1f} m wide, and its inside edge needs {r.width[at]/2 + 6:.0f} or more, has {spare[at] + r.width[at]/2 + 6:.0f}")
     say(np.abs(r.grade).max() < .17, f"steepest stretch {np.abs(r.grade).max()*100:.0f}%, limit 17")
     say(6 <= r.width.min() and r.width.max() <= 14, f"road {r.width.min():.1f} to {r.width.max():.1f} m wide, range 6 to 14")
+    out += widths.checks(lv)
     c, worst = r.pos[:, [0, 2]], 1e9
     where = (0, 0)
     gap = int(60/STEP)
@@ -257,8 +265,9 @@ def materials(g, spec, seed):
     m["sign_right"] = g.material("sign_right", tx.chevron(True, yellow=spec.get("yellow_line", False)), rough=.6)
     m["lamp"] = g.material("glow_lamp", color=(1, .86, .62, 1))
     gate.materials(g, m, spec.get("time") == "night", ct.washed)
+    m["stripes"] = g.material("stripes", tx.stripes(), rough=.6)
+    bridges.materials(g, spec, m)
     if spec.get("spurs"):
-        m["stripes"] = g.material("stripes", tx.stripes(), rough=.6)
         m["no_entry"] = g.material("sign_no_entry", tx.no_entry(), rough=.6)
         m["glow_warn"] = g.material("glow_warn", color=(1, .55, .12, 1), emissive=(1, .5, .1))
         m["field"] = g.material("field", color=(.35, .9, 1, .35), alpha="BLEND", emissive=(.2, .7, 1), double=True)
@@ -776,6 +785,7 @@ def main():
         spec.update(time="night", name=spec["name"] + "_night", title=spec["title"] + ", night")
     regions.settle(spec)
     validate(spec)
+    bridges.settle(spec)
     if spec.get("time") == "night":
         spec["_night"] = {**(CITY_NIGHT if spec.get("place") == "city" else NIGHT), **spec.get("night", {})}
         spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
@@ -817,6 +827,8 @@ def main():
     for n, (a, b) in enumerate(chunks):
         bag, road, over = Bag(), Bag(), Bag()
         build_chunk(lv, a, b, far, bag, road, over)
+        bridges.build(lv, a, b, bag)
+        bridges.boards(lv, widths.changes(r), a, b, bag)
         for s in gates:
             if a <= s < b:
                 gate.build(lv, s, bag, "CHECKPOINT" if s not in (16.0, finish) else "START / FINISH" if r.loop else "START" if s == 16.0 else "FINISH")

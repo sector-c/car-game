@@ -1,7 +1,9 @@
 """Cedar Pass: a climb through cedars on old tarmac, a gravel crest along the ridge, and a hairpin descent."""
 SPEC = dict(
     name="cedar_pass", title="Cedar Pass", seed=7,
-    width=[(0, 8.0), (760, 7.2), (1180, 7.6)],
+    # Blind through a cutting in the rock, out wide. A stone bridge on the climb. Room in both hairpins to throw the car around, then tight along the wall.
+    width=[(0, 12.5), (196, 8.5), (292, 12.5), (760, 11.5), (1186, 14), (1408, 12), (1436, 8.5), (1556, 12.5)],
+    bridges=[dict(at=690, width=8)],
     line=[
         ("straight", 90), ("right", 75, 38), ("straight", 50), ("left", 48, 72), ("straight", 34), ("right", 34, 96),
         ("straight", 70), ("left", 90, 46), ("left", 36, 50), ("straight", 46), ("right", 55, 84), ("straight", 110),
@@ -11,7 +13,7 @@ SPEC = dict(
     ],
     heights=[(0, 0), (110, 3), (640, 50), (820, 60), (1040, 57), (1160, 48), (1330, 30), (1660, 6), (1760, 4)],
     surface=[(0, "Tarmac"), (760, "Gravel"), (1180, "Tarmac")],
-    left=[(0, "verge"), (110, "rail"), (330, "bank"), (520, "rail"), (700, "verge"), (860, "rail"), (1040, "bank"), (1180, "rock"), (1300, "rail"), (1440, "wall"), (1560, "rail"), (1660, "verge")],
+    left=[(0, "verge"), (110, "rail"), (205, "rock"), (268, "rail"), (330, "bank"), (520, "rail"), (700, "verge"), (860, "rail"), (1040, "bank"), (1180, "rock"), (1300, "rail"), (1440, "wall"), (1560, "rail"), (1660, "verge")],
     right=[(0, "verge"), (70, "bank"), (210, "rock"), (330, "rail"), (500, "wall"), (610, "bank"), (760, "verge"), (880, "bank"), (1010, "rail"), (1300, "rock"), (1440, "rail"), (1580, "bank")],
     trees=dict(left=[(0, .5), (110, .9), (840, .35), (1040, 1), (1660, .5)], right=[(0, .6), (70, 1), (760, .5), (900, 1)]),
     mix=dict(conifer=3, broadleaf=2), plants=1.0,
