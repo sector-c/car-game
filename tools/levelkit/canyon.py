@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 
+import bridges
 from alpine import AROUND, FAR
 from levelkit import grid_tris, nearest
 from photos import toned
@@ -73,7 +74,7 @@ class Canyon(Valley):
             w = step(d[near], 24, 58)
             level = self._asked(P[near]) + self._rolling(P[near], d[near])
             out[near] = np.where(out[near] < -4, np.minimum(out[near], level), level*(1 - w) + out[near]*w)
-        return out, d, i
+        return bridges.carve(self, P, out), d, i
 
     def _mountains(self):
         if hasattr(self, "_far"):

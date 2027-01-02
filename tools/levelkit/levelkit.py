@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from route import STEP, Branch, Route, labels, outside, smooth, surface_height, zones
+import bridges
 import spurs
 from textures import noise
 
@@ -27,6 +28,7 @@ SIDES = {
                  mats=["gutter", "gutter", "wall", "wall", "gutter", "grass"], slope=.40, stop=.7),
     "rail": dict(pts=[(0, 0), (.35, .02), (1.0, 0), (1.7, -.25), (3, -1.2), (4.5, -2.5), (6.5, -4.1)],
                  mats=["shoulder", "shoulder", "grass", "grass", "grass", "grass"], slope=-.52, stop=.55),
+    "bridge": bridges.SIDE,
 }
 STRIPS = ("shoulder", "gutter", "grass", "rock", "wall")
 GORE = 1.8           # metres between two roads that part, below which there is no room for a roadside
@@ -66,6 +68,8 @@ class Level:
             lv._lamps()
         self.heads = np.concatenate([lv.heads for lv in self.roads])
         self._plant()
+        if spec.get("bridges"):
+            bridges.clear(self)
         if self.spurs:
             spurs.clear(self)
             self.heads = np.concatenate([lv.heads for lv in self.roads])
@@ -116,6 +120,8 @@ class Level:
         for side, cut in self.cut.items():                # flat and open where roads meet
             self.kind[side][np.convolve(cut & ~self.mouth[side], np.ones(2*int(16/STEP) + 1), "same") > 0] = "verge"
             self.kind[side][np.convolve(self.mouth[side], np.ones(2*self.open_reach + 1), "same") > 0] = self.open_kind
+        if self.name == "main":
+            bridges.sides(self)
         self.trees = {k: zones(spec.get("trees", .8) if not isinstance(spec.get("trees"), dict) else spec["trees"][k], r.s) for k in ("left", "right")}
 
     def _together(self):
@@ -247,7 +253,7 @@ class Level:
         for side in ("left", "right"):
             pts = np.array([self.sides[k]["pts"] for k in self.kind[side]])
             off, h = self.smooth(pts[..., 0], 8), self.smooth(pts[..., 1], 8)
-            rough = self.smooth(np.array([{"rock": 1.0, "bank": .45, "drop": .05, "street": 0}.get(k, .12) for k in self.kind[side]]), 8)
+            rough = self.smooth(np.array([{"rock": 1.0, "bank": .45, "drop": .05, "street": 0, "bridge": 0}.get(k, .12) for k in self.kind[side]]), 8)
             n = np.stack([self.smooth(self.rng.normal(0, 1, r.n), 5)*1.6 for _ in range(7)], 1)
             off[:, 3:] += (n*rough[:, None]*.20)[:, 3:]
             h[:, 3:] += (np.roll(n, 2, 1)*rough[:, None]*np.array([0, 0, 0, .25, .4, .5, .5]))[:, 3:]
@@ -319,7 +325,7 @@ class Level:
         out = self._asked(P)
         # The exact nearest distance matters beside the road, where samples 6 m apart are too coarse.
         d, i = nearest(P, self.all.pos[:, [0, 2]])
-        return out + self._rolling(P, d), d, i
+        return bridges.carve(self, P, out + self._rolling(P, d)), d, i
 
     def _asked(self, P):
         """Every stretch of road asks for its own hillside and the nearest ones win."""
@@ -419,8 +425,8 @@ class Level:
                 kind = lv.kind[side][i]
                 if lv.room[side][i] < 1.5 or lv.cut[side][i]:
                     continue
-                first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3, "alp": 2.9, "drop": 1.8, "street": 9, "runoff": 9.8}[kind]
-                n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5, "alp": 4.0, "drop": 3.5, "street": 0, "runoff": 1.0}[kind])
+                first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3, "alp": 2.9, "drop": 1.8, "street": 9, "runoff": 9.8, "bridge": bridges.PLANTS}[kind]
+                n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5, "alp": 4.0, "drop": 3.5, "street": 0, "runoff": 1.0, "bridge": 1.0}[kind])
                 for _ in range(n):
                     o = first + (off[i, 6] - first)*rng.random()**1.4
                     if o > off[i, 6]:

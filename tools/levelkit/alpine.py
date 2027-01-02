@@ -6,6 +6,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
+import bridges
 import lodges
 import textures as tx
 from levelkit import CELL, SIDES as COUNTRY, TILE, Level, grid_tris, nearest, normals
@@ -56,7 +57,7 @@ class Alpine(Level):
         out, near = self.grid(self.skin, P), d < 50
         if near.any():
             out[near] = self._asked(P[near])
-        return out + self._rolling(P, d), d, i
+        return bridges.carve(self, P, out + self._rolling(P, d)), d, i
 
     def _stretch(self):
         r = self.route

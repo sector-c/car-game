@@ -1,7 +1,9 @@
 """Anvil Valley: a 2.3 km circuit on the floor of a granite valley. Up the meadow with the great rock ahead, dirt through the old pines, and home under the walls."""
 SPEC = dict(
     name="anvil_valley", title="Anvil Valley", brand="ANVIL VALLEY", seed=52, loop=True, place="alpine", region="sierra", heading=352,
-    width=[(0, 12.0), (1180, 10.5), (1900, 12.0)],
+    # Through a split rock into the long hairpin, and wide out of it. A bridge on the climb, a gap between boulders in the pines, and a wide last corner.
+    width=[(0, 14), (130, 12), (878, 8), (985, 14), (1095, 12), (1210, 10.5), (1690, 7.5), (1796, 10.5), (1900, 12), (2212, 14)],
+    bridges=[dict(at=1162, width=8, depth=6)],
     line=[
         # north up the meadow, the rock straight ahead
         ("straight", 190), ("right", 200, 30), ("straight", 90), ("left", 150, 52), ("straight", 150), ("right", 70, 64), ("left", 62, 48), ("straight", 170),
@@ -14,8 +16,8 @@ SPEC = dict(
     ],
     heights=[(0, 0), (400, 3), (870, 9), (1080, 18), (1310, 31), (1560, 24), (1850, 10), (2100, 3), (2268, 0)],
     surface=[(0, "Tarmac"), (1346, "Dirt"), (1948, "Tarmac")],
-    left=[(0, "alp"), (190, "verge"), (360, "alp"), (440, "bank"), (540, "verge"), (620, "alp"), (700, "rock"), (770, "runoff"), (880, "verge"), (960, "runoff"), (1120, "rail"), (1260, "runoff"), (1360, "verge"),
-          (1500, "bank"), (1600, "verge"), (1780, "runoff"), (1880, "rail"), (1990, "runoff"), (2130, "drop"), (2200, "alp")],
+    left=[(0, "alp"), (190, "verge"), (360, "alp"), (440, "bank"), (540, "verge"), (620, "alp"), (700, "rock"), (770, "runoff"), (872, "rock"), (958, "runoff"), (1120, "rail"), (1260, "runoff"), (1360, "verge"),
+          (1500, "bank"), (1600, "verge"), (1700, "rock"), (1786, "runoff"), (1880, "rail"), (1990, "runoff"), (2130, "drop"), (2200, "alp")],
     right=[(0, "verge"), (230, "bank"), (340, "runoff"), (420, "alp"), (600, "runoff"), (680, "verge"), (800, "bank"), (900, "rock"), (1000, "bank"), (1140, "verge"), (1230, "rock"), (1300, "verge"), (1420, "runoff"),
            (1510, "verge"), (1700, "rock"), (1790, "verge"), (1980, "bank"), (2080, "verge")],
     trees=1.0, plants=.8, rolling=.35, fast=True, margin=190, hills=.6, event=True, boulders=5,
