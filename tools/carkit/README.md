@@ -22,6 +22,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | `parts.py` | Bolt-on parts that fit any car: front lips, skirts, diffuser, wings, hoods, mirrors, exhausts, roll cage |
 | `crew.py` | The driver and co-driver, built as separate models |
 | `paint.py` | Livery painter that works in metres |
+| `emblems.py`, `emblems/` | The maker badges from `Branding/`, as the pictures the painter lays on a car |
 | `paintlut.py` | Paint finishes that change with the angle of light and view, and the tables the game reads |
 | `build.py` | Checks, GLB export and the preview sheet |
 | `avatar.py`, `avatars/` | Turns a customizable toybox character into a driver, with three example recipes |
@@ -45,7 +46,7 @@ Every added part has to reach into the body or into another part that does. `bui
     python3 build.py cars/laconica_latudis.py out/ --plain            # the Vantir in its cream base
     python3 build.py cars/laconica_latudis.py out/ --plain 160,30,28  # a red one
 
-The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
+The car file needs no changes. In plain mode `fill()` paints the body color, `text()` and `badge()` draw nothing, `emblem()` still draws the maker's badge, and a `poly()` in any color brighter than near-black (no channel above 50) is left off, since that is how stripes and sticker panels are drawn. A colored `disc()` keeps its shape in the body color. When a colored shape belongs to the car rather than the livery, such as an indicator painted with `poly()`, pass `detail=True` so the plain car keeps it. `lens()`, `grille()` and the window trim always stay.
 
 ## Paint finishes
 
@@ -149,6 +150,15 @@ Seats are set from the roof down, so the same figures fit every car. `SPEC["cabi
 A recipe is a small JSON file. `body` is any adult folder in `Character-Bases`. `shape` and `face` are passed to the toybox's own head builder. `hair` takes a `style` from its hair catalog, a `color`, and optionally `sideburns`, `facial` and `flip`. `skin` is a color. `suit` has the colors `main`, `side`, `accent`, `gloves` and `boots`, and a `name` for the back. The suit is painted on, since the toybox bodies come undressed.
 
 Every seated figure is scaled so that its hair ends 0.795 m above the hips, so a tall character is no taller in the car. Its underside is flattened 3 cm below the hips, so it stays above the floor of the lowest car. Arms that fall short of the wheel are lengthened. The lower legs are left out, because they can't be seen and would poke through the nose of a van. The pose is fixed, so the arms do not follow the steering, and there is no co-driver pose yet.
+
+## Maker emblems
+
+Every car wears its maker's badge on the nose and the tail. The badges are drawn in `Branding/` at the top of the repository, as `Color/MAKER.svg` (chrome and enamel) and `White/MAKER.svg` (flat white). `emblems.py` turns them into the pictures in `emblems/color` and `emblems/white`, which are committed, so a build needs only Pillow. Run it after a badge changes; `--check` says whether the pictures are out of date. It needs `pip install cairosvg` and the cairo library. A maker with only a white badge gets a chrome one made from its outline.
+
+    p.emblem("front", (0, .645), .11)      # in stickers(p): centre on the sheet, height in metres
+    p.emblem("rear", (0, .73), .11, style="white")
+
+The emblem belongs to the car, not the livery, so a plain car and every trim keep it. `style="color"` is the default and paints in the `metal` finish, and so does `chrome`, an all-chrome badge; `white` and `black` are sticker `vinyl`. `chrome` and `black` are made from the white badge's outline. Pick `black` where the color badge doesn't stand out from the paint, as on the Motogi Tabi's white body. `maker=` draws another maker's badge, and `angle=` turns it. `build.py` fails a car with no emblem on the front or the rear sheet. Give a badge 7 to 14 cm of height: a grille or the panel between the tail lamps is the usual place, and on most current cars it took the place of the maker's name there. `Painter.emblem` looks up `SPEC["maker"]`, and `paint.EMBLEM_FILE` names the file for a maker whose badge file isn't its full name, such as Oso for Oso Motor Co.
 
 ## Lettering
 

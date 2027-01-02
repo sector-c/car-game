@@ -135,8 +135,8 @@ def stickers(p):
     p.text("side", (-.10, 1.765), .045, "K. HOLM   Y. ARDEN", INK)
     p.poly("top", [(1.24, -.8), (1.47, -.8), (1.47, .8), (1.24, .8)], GREEN); p.text("top", (1.405, 0), .060, "MOTOGI", IVORY, angle=90, font="maker")
     p.text("top", (.45, 0), .30, "64", INK, angle=90, font="number")
-    p.text("front", (0, .925), .070, "MOTOGI", GREEN, font="maker"); p.badge("front", (0, .715), .095, "MT 064", INK, SUN, border=INK)
+    p.emblem("front", (0, .93), .12, style="black"); p.badge("front", (0, .715), .095, "MT 064", INK, SUN, border=INK)
    
-    p.text("rear", (.19, .965), .050, "MOTOGI", GREEN, font="maker", width=.24); p.badge("rear", (.20, .72), .085, "MT 064", INK, SUN, border=INK)
+    p.emblem("rear", (.19, .97), .10, style="black"); p.badge("rear", (.20, .72), .085, "MT 064", INK, SUN, border=INK)
     p.badge("rear", (-.56, .49), .075, "NORDGRIP", INK, SUN, font="brand"); p.badge("rear", (.56, .49), .075, "ORRIN", INK, IVORY)
     p.wheel(spokes=8, color=(238, 236, 228), font="brand")

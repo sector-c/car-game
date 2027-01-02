@@ -105,15 +105,23 @@ def layer_value(finish):
         raise ValueError(f"finish {finish!r}: use one of {', '.join(LAYERS)}")
     return 255 - 64*LAYERS.index(finish)
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+EMBLEMS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "emblems")   # made from Branding/ by emblems.py
+EMBLEM_FILE = {"Oso Motor Co.": "Oso"}          # a maker whose badge file is not named by its full name
 
 
 class FontError(RuntimeError):
     pass
 
 
+class EmblemError(RuntimeError):
+    pass
+
+
 class Painter:
-    def __init__(self, atlas, base=(235, 235, 232), swatches=None, fonts=None, font_dir=FONTS, plain=None):
-        """plain: None paints the full livery. True paints plain, in the color of the car's first fill(). A color paints plain in it."""
+    def __init__(self, atlas, base=(235, 235, 232), swatches=None, fonts=None, font_dir=FONTS, plain=None, maker=None):
+        """plain: None paints the full livery. True paints plain, in the color of the car's first fill(). A color paints plain in it.
+        maker: whose badge emblem() draws, as in SPEC["maker"]."""
+        self.maker, self.emblems = maker, []
         self.fonts, self.font_dir, self._faces, self.builtin = dict(fonts or {}), font_dir, {}, []
         self.plain, self.base, self.wheel_done = plain, tuple(base), False
         for role in self.fonts:                  # load every named face now, so a bad path fails before any painting
@@ -242,6 +250,39 @@ class Painter:
                     d.rounded_rectangle(box, height*k*(.5 if shape == "pill" else .1), fill=fill_, outline=edge, width=line)
             self._on(s, go, finish)
         self.text(sheet, centre, height*fill, text, fg, font=font if font is not False else None, bold=bold, _counted=font is False, finish=finish)
+
+    def emblem(self, sheet, centre, height, style="color", angle=0, maker=None, finish=None):
+        """The maker's own badge, from Branding/, with its centre at centre and height metres high. It belongs to the car,
+        not the livery, so a plain car and every trim keep it. style "color" is the chrome and enamel badge and "chrome" an
+        all-chrome one, both in the metal finish; "white" and "black" are flat ones, as sticker vinyl. chrome and black are
+        made from the white badge's outline. maker defaults to the car's own."""
+        maker = maker or self.maker
+        if not maker:
+            raise EmblemError("emblem: no maker; give the Painter the car's SPEC['maker']")
+        if style not in ("color", "white", "chrome", "black"):
+            raise EmblemError(f"emblem style {style!r}: use color, white, chrome or black")
+        path = os.path.join(EMBLEMS, "color" if style == "color" else "white", EMBLEM_FILE.get(maker, maker) + ".png")
+        if not os.path.isfile(path):
+            raise EmblemError(f"emblem {maker!r}: no badge at {path}; add it to Branding/ and run emblems.py")
+        src = Image.open(path).convert("RGBA")
+        if style == "chrome":
+            from emblems import chrome
+            src = chrome(src)
+        elif style == "black":
+            src = Image.merge("RGBA", (*Image.new("RGB", src.size, (20, 21, 23)).split(), src.getchannel("A")))
+        px = height*self.a.density*SUPER
+        im = src.resize((max(1, round(src.width*px/src.height)), max(1, round(px))), Image.LANCZOS)
+        if angle:
+            im = im.rotate(angle, expand=True, resample=Image.BICUBIC)
+        mask = im.getchannel("A")
+        finish = finish or ("metal" if style in ("color", "chrome") else "vinyl")
+        for s in self.sheets(sheet):
+            def go(d, t, tile, v):
+                x, y = t(centre)
+                at = (int(x - im.width/2), int(y - im.height/2))
+                tile.paste(im.convert("RGB") if v is None else Image.new("L", im.size, v), at, mask)
+            self._on(s, go, finish)
+            self.emblems.append(s)
 
     def _width(self, font, text):
         """Width of text in units of its cap height."""
