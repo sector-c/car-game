@@ -75,3 +75,7 @@ The browser's **Native material pilot** is now selectable and default for DRVSF.
 Headless lab: two-car aligned impact produces 4.891 and 6.392 m/s after the first impact; offset impact peak yaw rate 0.410 rad/s; wall impact remains on correct side of barrier. Ordinary momentum check and full low-speed boost parity pass. Browser scenarios observed rear/offset contacts at 41 km/h with 10.6/10.4 kN·s impulses and wall contact 42 km/h with 23.0 kN·s. These are **our pilot** results. No native Godot integration yet.
 
 Remaining: exact retail mesh/part materials, manifold generation/continuous contact times, special actor-class branches and mass handling, repeated contacts and world scheduler iteration timing, and matched original-game telemetry. A single mathematically verified collision solve does not establish numerical parity for a complete car crash.
+
+## Follow-up: retail compound shapes and special responses
+
+The vehicle-archive audit now verifies the ordinary Car material on 4,077 detailed shapes, the runtime Tyre assignment, and the actual Ramp Truck CarRough shapes. See [retail collision geometry](DRVSF-NATIVE-CONTACT-GEOMETRY.md), [material assignments and archive audit](DRVSF-NATIVE-COLLISION-MATERIALS.md), and [special collision branches](DRVSF-NATIVE-SPECIAL-COLLISIONS.md). These supplement, rather than replace, the earlier V14 implementation. The live lab remains unchanged while the complete 3D solver is researched.
