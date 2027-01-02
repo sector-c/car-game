@@ -574,6 +574,7 @@ def build(lv, g, mats, tint_road, Bag):
             lines(sp, over, lv)
         barrier(sp, side, field, lv)
         dress(sp, side, lv)
+        fences(sp, side, lv)
         for k, W in enumerate(stop_walls(sp)):
             g.mesh(f"stop_spur_{sp.n}_{k}", [dict(pos=W.reshape(-1, 3), tri=two_sided(W), material=0)])
         A, B = sp.barrier_line()
@@ -835,3 +836,56 @@ def dress(sp, bag, lv):
             b = c + g*4.5
             box(bag, "post", b + up*.8, side_x*.04, up*.8, into*.04, col*.9)
             panel(bag, "sign_left" if s == "right" else "sign_right", b + up*1.6 + into*.05, side_x*.7, up*.3, col)
+
+
+FENCE = {"gate": "rail", "bales": "rail", "logs": "rail"}            # what lines a country spur, by its barrier; tape for the rest
+
+
+def fences(sp, bag, lv):
+    """A country spur is fenced along both sides, from the end of its corners to the barrier, and the fence runs on
+    along the field's edge past each end of the barrier. Without it the barrier stands alone in open grass and looks
+    as if a car could drive round it."""
+    if sp.sides != "verge":
+        return
+    kind = sp.q.get("fence", FENCE.get(sp.barrier, "tape"))
+    if kind == "none":
+        return
+    A, B = sp.barrier_line()
+    ends = {"left": A, "right": B} if sp.down == "right" else {"left": B, "right": A}
+    for s in ("left", "right"):
+        P, tq, out = sp.sides_3d(s)
+        start = sp.t_meet[s] + sp.tl[s] + .5
+        keep = (tq >= start) & (tq < sp.block - .3)
+        line = [p + o*STOP["verge"]*.9 for p, o in zip(P[keep], out[keep])] + [ends[s]]
+        # and on along the edge of the field, away from the spur
+        j = int(np.argmin(np.abs(sp.t - sp.block)))
+        away = np.array([sp.rs[j][0], 0, sp.rs[j][1]])*(1 if s == "right" else -1)
+        line += [ends[s] + away*d for d in np.arange(2.5, 12.6, 2.5)]
+        Q = np.array(line)
+        Q = Q[np.concatenate([[True], np.linalg.norm(np.diff(Q, axis=0), axis=1) > .4])]
+        Q[:, 1] = lv.ground(Q[:, [0, 2]])
+        posts(Q, bag, lv, kind)
+
+
+def posts(Q, bag, lv, kind):
+    """Posts along a line, about 2.4 m apart, with rails or tape between them."""
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q[:, [0, 2]], axis=0), axis=1))])
+    at = np.linspace(0, d[-1], max(2, int(round(d[-1]/2.4)) + 1))
+    P = np.stack([np.interp(at, d, Q[:, k]) for k in range(3)], 1)
+    P[:, 1] = lv.ground(P[:, [0, 2]])
+    col = np.maximum(lv.tint(P + up), .25)
+    wood, stake = np.array((.60, .48, .34)), np.array((.85, .82, .75))
+    for p, c in zip(P, col):
+        if kind == "rail":
+            box(bag, "post", p + up*.6, np.array([.07, 0, 0]), up*.65, np.array([0, 0, .07]), wood*c)
+        else:
+            box(bag, "post", p + up*.5, np.array([.025, 0, 0]), up*.5, np.array([0, 0, .025]), stake*c)
+    for a, b, c in zip(P[:-1], P[1:], col):
+        m, half = (a + b)/2, (b - a)/2
+        side_ = np.cross(up, unit(half))
+        if kind == "rail":
+            for h in (.55, 1.0):
+                box(bag, "post", m + up*h, half, up*.05, side_*.025, wood*c)
+        else:
+            for h in (.55, .95):
+                box(bag, "stripes", m + up*h, half, up*.04, side_*.006, c)

@@ -147,6 +147,7 @@ A road with nothing opening off it looks like a test track. `spurs` adds side ro
 | `barrier` | `jersey` (red and white blocks with a no-entry sign), `boom` (a gate arm), `fence` (a site fence), `cones`, `tape`, `gate` (a wooden field gate), `bales`, `logs`, or `forcefield` |
 | `rise` | Metres it climbs (or falls, below 0) over its length. For ramps |
 | `corner` | Radius of the kerb where it meets the road. A corner under 50 degrees gets a gore instead |
+| `fence` | Country spurs only: `rail` (wooden posts and rails), `tape` or `none`. It lines both sides up to the barrier and runs on along the field's edge past each end, so that the barrier doesn't stand alone in the grass. `rail` behind a gate, bales or logs, `tape` otherwise |
 | `surface`, `sides`, `lines` | What it is made of, `street`, `deck` or `verge` sides, and whether it gets a stop line and a centre line |
 | `name` | Letters and digits. It names the spur in `level.json`, and later a road of its own |
 
