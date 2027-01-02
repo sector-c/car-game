@@ -44,6 +44,7 @@ public partial class SlideCar : CharacterBody3D
     public DriverSfSimulation? DriverSfModel { get; private set; }
     public bool DriverSfAssist { get; set; } = true;
     public bool DriverSfAdvanced { get; set; }
+    [Export] public bool DriverSfUseArcadeGovernor { get; set; }
     public DriverSfRide? DriverSfRideModel { get; private set; }
     private readonly float[] _roadHeight = new float[4];
     public bool DriverSfReverse { get; set; }
@@ -129,7 +130,7 @@ public partial class SlideCar : CharacterBody3D
         {
             Heading = HandlingModel.FromRadians(Mathf.Atan2(forward.X, -forward.Z)),
         };
-        DriverSfModel = DriverSfVehicle is { } profile ? new DriverSfSimulation(profile) { Advanced = DriverSfAdvanced } : null;
+        DriverSfModel = DriverSfVehicle is { } profile ? new DriverSfSimulation(profile) { Advanced = DriverSfAdvanced, UseArcadeGovernor = DriverSfUseArcadeGovernor } : null;
         DriverSfRideModel = DriverSfAdvanced && DriverSfVehicle is { } rideProfile ? new DriverSfRide(rideProfile, where.Origin.Y) : null;
         if (DriverSfVehicle is { } spec)
         {
@@ -179,6 +180,7 @@ public partial class SlideCar : CharacterBody3D
         if (DriverSfModel is { } dsf)
         {
             dsf.Assist = DriverSfAssist;
+            dsf.UseArcadeGovernor = DriverSfUseArcadeGovernor;
             dsf.Reverse = DriverSfReverse;
             dsf.Step(Model, input, _grounded, _surface, (float)delta, DriverSfRideModel?.Load);
         }

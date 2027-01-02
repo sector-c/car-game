@@ -6,7 +6,7 @@ const tau=2*Math.PI;
 const remainder=(x,y)=>x-Math.round(x/y)*y;
 const grip=[1,1,.68,.68,.42,.42,.65,.65,1,1,.38,.38,.72,.72];
 export class DriverSf {
-  constructor(p){Object.assign(this,{p,assist:true,reverse:false,advanced:false,frontGripBias:.5,balance:.5,steeringTarget:0,wheelAngle:0,yawRate:0,longitudinalG:0,lateralG:0,assistYawNm:0,omega:[0,0,0,0],normalLoad:[0,0,0,0],shift:0,gear:1,rpm:p.IdleRpm});}
+  constructor(p){Object.assign(this,{p,assist:true,reverse:false,advanced:false,useArcadeGovernor:false,frontGripBias:.5,balance:.5,steeringTarget:0,wheelAngle:0,yawRate:0,longitudinalG:0,lateralG:0,assistYawNm:0,omega:[0,0,0,0],normalLoad:[0,0,0,0],shift:0,gear:1,rpm:p.IdleRpm});}
   boost=new BoostMeter();
   get ratio(){return 1/(this.p.RelativeRatioScale*(this.reverse?this.p.ReverseRatio:this.p.RelativeGears[this.gear-1]));}
   curve(rpm){const p=this.p,t=sat((rpm-p.IdleRpm)/(p.Redline-p.IdleRpm),0,1),peak=sat(p.TorquePeakFraction,.05,.95);return t<peak?p.TorqueAtIdle+(1-p.TorqueAtIdle)*t/peak:1+(p.TorqueAtRedline-1)*(t-peak)/(1-peak);}
@@ -46,7 +46,8 @@ export class DriverSf {
       }
       const launch=p.IdleRpm+gas*(p.Redline*.32-p.IdleRpm);this.rpm=sat(Math.max(launch,coupledRpm),p.IdleRpm,p.Redline);
       const speedLimit=p.SpeedLimit+BOOST_SPEED_INCREMENT*boost;
-      const governor=1-sat((speed/speedLimit-.9)/.1,0,1);
+      // The original speed ceiling remains optional for source comparisons.
+      const governor=this.useArcadeGovernor?1-sat((speed/speedLimit-.9)/.1,0,1):1;
       // Native thrust interpretation remains unverified: independent torque-based candidate.
       let torque=gas*this.curve(this.rpm)*p.EngineStrength*25*p.WheelRadius/4*(1+(BOOST_THRUST-1)*boost);
       torque*=p.TorqueScale*governor*governor*(1-sat((coupledRpm/p.Redline-1)/.12,0,1));if(this.shift>0)torque=0;

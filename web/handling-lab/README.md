@@ -33,3 +33,6 @@ Standalone reference checks: `node check-native-force-reference.mjs`, `node chec
 
 ## V12 collision comparison
 DRVSF modes default to a native-informed planar point-impulse pilot; Legacy push remains selectable, alongside free drive and controlled rear/offset/wall scenarios. Vehicle momentum and off-center yaw response use model dimensions and donor mass/inertia. The earlier boost and camera paths are unchanged. Run `node check-collision-pilot.mjs` and `node check-native-collision-reference.mjs`. See [native collision evidence and pilot limitations](../../godot/DRVSF-NATIVE-COLLISION.md) and [separate gameplay damage research](../../godot/DRVSF-NATIVE-COLLISION-DAMAGE.md).
+
+## V13 world-speed policy
+Powertrain limited is the default for DRVSF. The previously forced arcade speed governor is now an optional comparison switch; true km/h HUD, engine redline, boost, tires and gearing remain unchanged. The runway is 4.1 km long. Run `node check-speed-policy.mjs`. See the [speed-policy results and remaining calibration](../../godot/DRVSF-SPEED-POLICY.md).

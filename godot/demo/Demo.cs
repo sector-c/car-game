@@ -41,16 +41,16 @@ public partial class Demo : Node3D
         };
         for (int i = 0; i < strips.Length; i++)
         {
-            StaticBody3D strip = Box(new Vector3((i - 1) * 60, -0.5f, -400), new Vector3(60, 1, 1000), strips[i].Color);
+            StaticBody3D strip = Box(new Vector3((i - 1) * 60, -0.5f, -1950), new Vector3(60, 1, 4100), strips[i].Color);
             strip.SetMeta("surface", strips[i].Surface);
             Text(strips[i].Surface, new Vector3((i - 1) * 60, 0.05f, 60));
         }
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < 164; i++)
             for (int j = 0; j < strips.Length; j++)
                 Paint(new Vector3((j - 1) * 60, 0.01f, 80 - i * 25), new Vector3(0.3f, 0.02f, 6));
-        Box(new Vector3(-91, 1, -400), new Vector3(2, 3, 1000), "c23b2e");
-        Box(new Vector3(211, 1, -400), new Vector3(2, 3, 1000), "c23b2e");
-        Box(new Vector3(60, 1, -901), new Vector3(304, 3, 2), "c23b2e");
+        Box(new Vector3(-91, 1, -1950), new Vector3(2, 3, 4100), "c23b2e");
+        Box(new Vector3(211, 1, -1950), new Vector3(2, 3, 4100), "c23b2e");
+        Box(new Vector3(60, 1, -4001), new Vector3(304, 3, 2), "c23b2e");
         Box(new Vector3(60, 1, 101), new Vector3(304, 3, 2), "c23b2e");
         // A jump on the tarmac and one on the gravel.
         Ramp(new Vector3(15, 0, -200));
@@ -111,6 +111,7 @@ public partial class Demo : Node3D
             + $"{Car.SpeedMs * 3.6f:0} km/h   gear {Car.Gear}   {Car.Rpm:0} rpm\n"
             + $"slide {Mathf.RadToDeg(Car.SlideAngle):0} degrees on {Car.WheelSurface(2)}{(Car.IsAirborne ? ", in the air" : "")}\n"
             + $"Assist: {(Car.DriverSfAssist ? "on" : "off")}; gear -1 = reverse\n"
+            + (_driverMode ? $"Speed policy: {(Car.DriverSfUseArcadeGovernor ? "DSF reference governor" : "Powertrain limited")} | G compare\n" : "")
             + (Car.DriverSfModel is { } dsf ? $"Boost: {dsf.Boost.Points:0}/{dsf.Boost.Capacity:0} {(dsf.Boost.Active ? "ACTIVE" : "")} | hold E or R1; U size, I recharge\n" : "")
             + "W/S gas/brake, A/D steer, Space handbrake, R reset; 1 AWD / 2 RWD / 3 FWD\n"
             + "T cycle V2 / V1 / SR2, F assists, V reverse (stopped); N/B car roster.\n"
@@ -145,6 +146,7 @@ public partial class Demo : Node3D
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         if(key.PhysicalKeycode==Key.C){CycleCamera();return;}
         if(key.PhysicalKeycode==Key.J){_reduceShake=!_reduceShake;return;}
+        if(key.PhysicalKeycode==Key.G && _driverMode){Car.DriverSfUseArcadeGovernor=!Car.DriverSfUseArcadeGovernor;return;}
         string? preset = key.PhysicalKeycode switch
         {
             Key.Key1 => "awd", Key.Key2 => "rwd", Key.Key3 => "fwd", _ => null,

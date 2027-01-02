@@ -136,6 +136,8 @@ public sealed class DriverSfSimulation
     public bool Assist { get; set; } = true;
     public bool Reverse { get; set; }
     public bool Advanced { get; set; }
+    /// <summary>Opt-in only for comparing the original arcade speed governor.</summary>
+    public bool UseArcadeGovernor { get; set; }
     public DriverSfBoost Boost { get; }=new();
     public float SteeringTarget { get; private set; }
     public float FrontGripBias { get; private set; } = .5f;
@@ -233,10 +235,10 @@ public sealed class DriverSfSimulation
             float launch=p.IdleRpm+gas*(p.Redline*.32f-p.IdleRpm);
             _rpm=Sat(MathF.Max(launch,coupledRpm),p.IdleRpm,p.Redline);
             float speedLimit=p.SpeedLimit+DriverSfBoost.SpeedIncrement*boost;
-            float governor=1-Sat((speed/speedLimit-.9f)/.1f,0,1);
+            float governor=UseArcadeGovernor ? 1-Sat((speed/speedLimit-.9f)/.1f,0,1) : 1;
             float torque=gas*EngineCurve(_rpm)*p.EngineStrength*25*p.WheelRadius/4*(1+(DriverSfBoost.Thrust-1)*boost);
             // Scale the game-unit approximation to a useful independent torque range.
-            // Smooth limiter avoids hammering between full power and zero.
+            // Retain engine over-rev protection; the road-speed governor is optional.
             torque*= p.TorqueScale*governor*governor*(1-Sat((coupledRpm/p.Redline-1)/.12f,0,1));
             if(_shift>0)torque=0;
             torque *= GearRatio*(Reverse?-1:1);

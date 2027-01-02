@@ -39,6 +39,16 @@ public static class Program {
         Require(bm.Speed>nm.Speed,"boost accelerates");
         Require(ns.Boost.Points==100,"normal driving cannot spend boost");
         Console.WriteLine($"Boost candidate: {bm.Speed*3.6f:F2} versus {nm.Speed*3.6f:F2} km/h");
+        // Source governor is now an explicit reference option, not a mandatory limit.
+        foreach(var profileKey in new[]{"tabi","hibari"}){
+            var p=DriverSfRoster.Get(profileKey);
+            var road=new DriverSfSimulation(p){Advanced=true};
+            var governed=new DriverSfSimulation(p){Advanced=true,UseArcadeGovernor=true};
+            var rm=new HandlingModel();var gm=new HandlingModel();
+            Run(road,rm,new HandlingInput{Gas=1},3600);
+            Run(governed,gm,new HandlingInput{Gas=1},3600);
+            Require(!road.UseArcadeGovernor && rm.Speed>p.SpeedLimit && gm.Speed<p.SpeedLimit,"opt-in road speed governor");
+        }
         foreach(var p in new[]{DriverSfSpec.Muscle,DriverSfSpec.Compact,DriverSfSpec.Sports}){
             var s=new DriverSfSimulation(p);var m=new HandlingModel();
             Run(s,m,new HandlingInput(),120);
