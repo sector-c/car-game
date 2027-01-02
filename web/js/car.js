@@ -91,6 +91,8 @@ export class Handling {
   }
 }
 
+const CORNERS = [[-.9, -2], [.9, -2], [.9, 2], [-.9, 2]];      // the car's box from above
+
 /** What cars stand on and run into, sorted into squares so that looking something up is quick. */
 export class World {
   constructor(level) {
@@ -147,13 +149,33 @@ export class World {
           seen.add(w);
           let nx = -w.tz, nz = w.tx;
           if ((fromX - w.x) * nx + (fromZ - w.z) * nz < 0) { nx = -nx; nz = -nz; }
-          // The box's axes, and its corner that reaches farthest into the wall.
-          const r = nx * cos - nz * sin, f = nx * sin + nz * cos;
-          const side = r > 0 ? -.9 : .9, end = f > 0 ? -2 : 2;
-          const cx = at.x + cos * side + sin * end, cz = at.z - sin * side + cos * end;
-          const deep = -((cx - w.x) * nx + (cz - w.z) * nz);
-          const along = (cx - w.x) * w.tx + (cz - w.z) * w.tz;
-          if (deep <= 0 || deep > 3 || along < -.02 || along > w.length + .02) continue;
+          // How far the part of the box beside this piece of wall reaches behind it. The corner that reaches farthest can lie
+          // beside the next piece, so the box's sides count too, where they pass the ends of the piece.
+          let deep = 0;
+          const ox = at.x - w.x, oz = at.z - w.z;
+          for (let c = 0; c < 4; c++) {
+            const [side, end] = CORNERS[c], [side2, end2] = CORNERS[(c + 1) % 4];
+            const x = ox + cos * side + sin * end, z = oz - sin * side + cos * end;
+            const x2 = ox + cos * side2 + sin * end2, z2 = oz - sin * side2 + cos * end2;
+            const along = x * w.tx + z * w.tz, along2 = x2 * w.tx + z2 * w.tz;
+            const d = -(x * nx + z * nz), d2 = -(x2 * nx + z2 * nz);
+            if (along >= 0 && along <= w.length) deep = Math.max(deep, d);
+            for (const stop of [0, w.length])
+              if ((along - stop) * (along2 - stop) < 0) deep = Math.max(deep, d + (d2 - d) * (stop - along) / (along2 - along));
+          }
+          if (deep <= 0) continue;
+          // The box only touches the piece if they also meet seen along the box's length and across it. Where the piece's end
+          // pokes into the car's side, moving sideways off it is the shorter way out.
+          const right = ox * cos - oz * sin, back = ox * sin + oz * cos;
+          const right2 = right - w.length * (w.tx * cos - w.tz * sin), back2 = back - w.length * (w.tx * sin + w.tz * cos);
+          if (Math.min(back, back2) >= 2 || Math.max(back, back2) <= -2) continue;
+          const toRight = .9 - Math.min(right, right2), toLeft = .9 + Math.max(right, right2), aside = Math.min(toRight, toLeft);
+          if (aside <= 0) continue;
+          if (aside < deep) {
+            nx = toRight < toLeft ? cos : -cos;
+            nz = toRight < toLeft ? -sin : sin;
+            deep = aside;
+          }
           at.x += nx * deep;
           at.z += nz * deep;
           pushed += deep;

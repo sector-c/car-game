@@ -17,7 +17,7 @@ When a number changes in the C# code, such as a rival's pace, change it here too
 
 ## Check it
 
-    node tests/check.mjs OUT             # handling and hits against Godot's recordings, then four races, in a second
+    node tests/check.mjs OUT             # handling and hits against Godot's recordings, then four races and swerves into the walls, in a second
     node tests/play.mjs OUT SHOTS        # plays the page in Chromium with the keyboard and saves pictures. Add `phone`, and `tall`, for touch
 
 Four automatic races finish within 0.6 s of the Godot version for every car, and most within 0.05 s.
