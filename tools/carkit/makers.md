@@ -43,8 +43,9 @@ Set a maker's name in capitals on the livery when appropriate; use the exact own
 | Car | Maker | Spec | Kind of car | Size reference |
 |---|---|---|---|---|
 | Arratio | Fuslio | `cars/fuslio_arratio.py` | 1970s mid-engined wedge | Lamborghini Countach LP400 |
-| Tabi | Motogi | `cars/motogi_tabi.py` | flat-nosed service van | Toyota HiAce KDH201V |
-| VXT | Hontou | `cars/hontou_vxt.py` | 1990s mid-engined coupe | Honda NSX NA1 |
+| Tabi 100 | Motogi | `cars/motogi_tabi_100.py` | two-tone van, short wheelbase | Toyota HiAce KZH100G |
+| Tabi 200 | Motogi | `cars/motogi_tabi_200.py` | high-nosed van with a kerb mirror | Toyota HiAce KDH201V |
+| XEON | Hontou | `cars/hontou_xeon.py` | 1990s mid-engined coupe | Honda NSX NA1 |
 | Sorako R33 | Ichini | `cars/ichini_sorako_r33.py` | early 1980s turbo coupe | Nissan Skyline R30 |
 | Bullit | Confidential | `cars/confidential_bullit.py` | late 1960s pony car | Chevrolet Camaro Z28 |
 | 170F Evo. 3 | Moorlin-Boyd | `cars/moorlin-boyd_170f_evo_3.py` | 1980s homologation saloon | Mercedes-Benz 190E (W201) |

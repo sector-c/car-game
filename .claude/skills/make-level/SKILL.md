@@ -19,11 +19,11 @@ The tools are in `sector-c/car-game` under `tools/levelkit`, the sign lettering 
 
 ## How the originals are built
 
-Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/city/regions.md` for cities outside Japan, and `docs/alpine/construction.md`.
+Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/city/regions.md` for cities outside Japan, `docs/alpine/construction.md`, `docs/valley/construction.md` and `docs/canyon/construction.md`.
 
 **Everywhere**
 
-1. **The road comes first, and everything hangs off it.** About 8.6 m wide.
+1. **The road comes first, and everything hangs off it.** About 8.6 m wide on these roads. Rally courses are wider and change more, see "Road widths".
 2. **The two sides differ, and keep changing.** Something closed on one side, a view on the other, then they swap.
 3. **Light is baked** into the vertex colours, by day and by night.
 4. **Textures are photos.** Drawn ones look clean and even up close, and people notice.
@@ -66,11 +66,45 @@ Measured from a modern console circuit. This is the level of finish to aim for o
 - **Dress it as an event.** Printed tape on thin stakes 6 to 7 m from the middle, orange netting and arrow boards outside corners, a few boulders, then open meadow.
 - **Make far mountains dark and clear.** Dark rock, crisp snow only on gentle ground and in gullies, green lower slopes, hardly any haze.
 
+**Forest valleys**
+
+Measured from a console course through a North American granite valley.
+
+- **Give the place one landmark and aim the road at it.** A sheer rock 600 to 1,000 m tall, 1 to 2 km away, ahead on 30 to 40% of the road and then gone again. `--check` prints the share.
+- **Light the landmark.** Its face towards the sun is the brightest thing in the picture, its other side almost black.
+- **Keep the floor fast and flat.** 10 to 14 m wide, typical gradient 1 to 2%. The mountains stand around the road, not under it.
+- **Plant trees in groups with meadow between them.** Most stand 12 to 30 m from the middle of the road. Mix heights from 8 to 30 m.
+- **Throw sharp tree shadows in streaks.** 15 to 30% of the road, with long sunny runs between. Even dapple everywhere looks like a tunnel.
+- **Put gravel run-off outside corners.**
+- **The highway never ends, the race leaves it.** The highway runs straight on at full width, with its lines and guardrails, and stays in sight for 60 m or more. A row of printed boards stands across it along the race's edge and turns the cars onto the gravel on its shoulder, over its white edge line. If a picture looks as if the tarmac gives way to dirt, the split is wrong.
+- **Paint the road properly.** Dashes of 3 m with 4 m between them, a solid line in and before corners, narrow edge lines, and tarmac that gets paler and dustier in its last half metre.
+- **Add a few buildings.** Single log cabins 25 to 50 m from the road, one group of white lodges under the rock wall, and something at each junction.
+
+**Desert canyons**
+
+Measured from a console rally course and a photo spot on a canyon's rim.
+
+- **The view goes down.** The far rim stands at eye level and the horizon is a straight line. Nothing tall grows between the road and the edge, and a low stone wall is all that stands there.
+- **Show the canyon in places, and flat-topped hills the rest of the time.** They stand only 2 to 10 degrees up.
+- **Hard beds are cliffs, soft beds are slopes,** and every bed runs level through all walls and hills. Pale on top, red below, grey at the bottom. Shade and distance are blue.
+- **Keep the road loose and busy.** About 10 m wide, 11 corners per km, half the road under 80 m radius, no straight over 250 m.
+- **Keep the ground brown and open.** Single low round trees, belts of blond grass, boulders, tape and orange netting.
+
+**Which mountains?**
+
+Not all mountains are the same. Settle the region first, because it decides the rock, the ground, the trees, the colours and the road markings. Mixing them up is what makes a level look generic. Sources are in `docs/valley/construction.md`.
+
+- **Swiss Alps (`alps`):** green, open and lived in. Bright turf runs up past the woods, because forest was cleared for grazing. Dark spruces with branches down to the ground, larch higher up. Cool grey walls and sharp peaks with snow. Chalets, villages, hay, cable cars. White lines.
+- **Sierra Nevada (`sierra`):** tall, dry and golden. Pale granite without layers, sheer faces and round domes, no snow. Pines with orange-brown bare trunks and sky between them, woods nearly to the top. Golden grass, pale sand. Hardly any buildings. Yellow centre line.
+- **Rockies (`rockies`):** dark woods under banded steps. Layered limestone in light and dark beds with snow on the ledges, dense spruce, yellow aspen at the meadow's edge. Yellow centre line.
+- **Desert canyon (`desert`):** brown, bare and wide. Level beds of red and pale rock, flat-topped hills, junipers and pinyon pines lower than a house, blond grass. Yellow centre line.
+- **Another place:** look up its rock, tree line, main trees, ground and road markings first, then add a region to `regions.py`. Measured or sourced facts go in the docs.
+
 ## Workflow
 
 1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. A 7 km level takes one to two minutes to build and is about 50 MB.
-2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a Japanese city, `levels/alder_avenue.py` for an American one, `levels/murmel_ring.py` for high mountains or any circuit.
-3. **Draw the road** with `line` and `heights`. Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
+2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a Japanese city, `levels/alder_avenue.py` for an American one, `levels/murmel_ring.py` for high mountains or any circuit, `levels/anvil_valley.py` for a forest valley or any other mountain region, `levels/ochre_rim.py` for a desert canyon.
+3. **Draw the road** with `line`, `heights` and `width` (see "Road widths"). Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
 4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
 5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
 6. **Build and drive it.** Run the computer driver, then take pictures and look at every one.
@@ -80,6 +114,29 @@ Measured from a modern console circuit. This is the level of finish to aim for o
 ## Country sides
 
 Put `rail` where the hill falls away, usually the outside of a climbing bend, and `rock`, `wall` or `bank` opposite. `verge` is flat and open.
+
+## Road widths
+
+**Never build a course at one width, and never let the width wander.** A squeeze or a wide spot makes a section memorable or changes how hard it is. A road that swells and shrinks for no reason only looks wobbly. The arcade's rally courses work like this: the narrowest tenth of its desert is 7.5 m, the middle 11.5 m and the widest tenth 15.5 m.
+
+Plan the widths together with the corners, before dressing the sides:
+
+1. **Pick the usual width:** 10 to 12.5 m on a rally stage or a circuit, 9.5 m for a two-lane city road.
+2. **Choose two to four places per kilometre that should be remembered,** and say in the level file what each one is for.
+3. **Give each a reason the driver can see.** Change `left` and `right` in the same place.
+
+| Use | For | How |
+|---|---|---|
+| Squeeze, 7.5 to 8.5 m | Nerve, and a place where overtaking stops | `bridges`, rock on both sides, a gallery, a tunnel, wall against guardrail, the last houses of a village, concrete blocks in a city |
+| Wide spot, 13 to 14 m | Room to slide and to overtake | In and after a slow corner, both hairpins of a pair, the start and finish, a third lane on an expressway |
+| Squeeze, then a wide corner | The best pair: hold your breath, then throw the car | End the squeeze at the corner's entry or in its middle |
+| Wide, then tight | A trap that punishes speed | Only where the squeeze can be seen 60 m ahead |
+
+- Keep a squeeze 40 to 100 m long, and leave 60 m or more before the next change, so that the co-driver's calls don't pile up.
+- A change takes about 40 m of road, half of it on each side of the distance in `width`. Add 20 m at both ends of a squeeze. `bridges` do this by themselves.
+- Keep 7.5 m or more where cars race each other. Keep corners under 25 m radius at the usual width or wider.
+- Red and white boards mark every real squeeze by themselves.
+- `--check` lists each change with the reason it found. It fails on a road of one width, on too many changes, and on a change that nothing beside the road explains. Give that place a reason or take the change out. Don't add a change only to please the check.
 
 ## Circuits
 
@@ -131,6 +188,17 @@ Set `place="alpine"`. Everything of a country level works, with three more sides
 - Keep rock and grass colours darker than feels right. Bright rock burns out to white.
 - Two stretches that lie close together at very different heights get a cliff between them. Move them apart if you don't want one.
 - Villages, a church, a gallery and cable cars give people something to remember. The README lists their keys.
+
+### Regions and great rocks
+
+- Set `region` to `alps`, `sierra`, `rockies` or `desert`. It fills in everything the file does not set, so `palette={}` is enough to start.
+- `--region NAME` builds the same road in another region as NAME_REGION. Put the pictures side by side: if they look alike, the region is not coming through.
+- `cliffs` places the rocks, the landmark first. `runoff` is the gravel roadside. The README lists the keys.
+- Point the sun at the landmark's face: a face that looks south wants `sun=(38, 150)`.
+- To leave a highway for a loose road, or to join one, put a `highway` spur on the outside of a bend, with `at` where the race starts to bend away. To join one, add `joins=True` and put `at` where the race has finished bending in. Change `surface` where the two part, at the distance `--check` names. Use `bend` and `rise` to keep the highway in sight over the boards. Lines, guardrails, boards and arrows follow by themselves.
+- `cabins` and `lodges` place buildings beside the road. They need flat ground, and the build prints `FAIL` where there is none.
+- `canyon` cuts a canyon beside the road, in place of `rim` and `peaks`, and `mesas` adds flat-topped hills. Draw the road along the near rim and read `map.png`: the canyon must not reach the side where you put a side road.
+- Build at most two levels at the same time. Each needs up to 6 GB of memory.
 
 ## City
 
@@ -223,6 +291,7 @@ Lettering on a flat colour looks generic once a street has more than a few of th
 - To add or change one, edit the tables at the top of `photos.py` and run `python3 photos.py NAME`. Both sites must be reachable: `ambientcg.com` and `dl.polyhaven.org`.
 - Only use pictures whose licence allows use and redistribution in a game. Check it at the source, and keep the credit list complete.
 - Whole-front photos are scarce. When there are none left, put a front together in `fronts.py`: a wall photo, windows cut from another front, and painted slabs, rails, pipes and washing. `python3 fronts.py sheet.png` draws them all.
+- Wikimedia Commons is good for what those two lack: a local bark, a rock face, old signs. Open the picture's own page and take only CC0 or public domain. Many pictures there are CC BY or CC BY-SA, which ask for credit and sometimes for the same licence on what you make. Space out searches, because the site soon answers 429. In a cloud session, `commons.wikimedia.org` and `upload.wikimedia.org` must be allowed.
 - Good finds for a new place: a building front with its own window grid, a local paving, a bark or leaf, another sky.
 
 ## Night
@@ -286,6 +355,12 @@ Put them beside a picture of the style you are after. Differences are easier to 
 - City: a sign, a road word or a side of the road from the wrong country, or words that read upside down from the driver's lane.
 - City: a street that is all in shade. Turn `sun` so that it shines along the street.
 - The same roadside on both sides for long stretches.
+- A squeeze you only notice on the map. Bring rock, a wall or a bridge right up to the road.
+- Mountains: trees that turn black against the light. Raise their dark colour.
+- Mountains: a landmark that looks like a muffin or a pleated curtain. Give it another `seed`, or a different `width` and `face`.
+- Mountains: you can't say which part of the world it is. Check rock, trees, grass and centre line against "Which mountains?".
+- Desert: orange or white rock that glows. Lower `canyon_light`, and darken the ground before the rock.
+- A surface that changes along a straight cut across the road. Give the level a region, and add a `highway` spur if one side is tarmac.
 - City: shops that look alike. Check that names, scripts, shapes and colours change from door to door.
 - Country: grass or dirt that looks like a carpet. Use a picture that covers more ground, and duller colours.
 - Country: tufts as tall as the car's doors. Make them smaller and plant more.
@@ -298,7 +373,7 @@ Put them beside a picture of the style you are after. Differences are easier to 
 ## Limits
 
 - Roads can fork and rejoin, but not cross. No drivable crossroads or overpasses, no drivable forks or circuits in cities, and `layouts` only on a circuit. Side roads that are closed (`spurs`) work everywhere. Tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
-- No water, traffic, trams or people yet.
+- Water only as the stream under a bridge. No traffic, trams or people yet.
 - Landmarks are models you make or the user supplies.
 
 ## Originality

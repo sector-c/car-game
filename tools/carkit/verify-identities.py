@@ -12,13 +12,17 @@ native=native_path.read_text() if native_path.exists() else None
 if roster is not None: assert set(catalog)==set(roster)
 assert len({item['assetStem'] for item in catalog.values()}) == len(catalog)
 assert {p.name for p in (here/'cars').glob('*.py')} == {Path(item['sourceFile']).name for item in catalog.values()}
+aliases=set()
 for key,item in catalog.items():
     m=importlib.util.spec_from_file_location('car_'+key,here/item['sourceFile'])
     car=importlib.util.module_from_spec(m);m.loader.exec_module(car)
     s=car.SPEC
     assert s['model_key']==key
     assert s['asset_stem']==item['assetStem']==Path(item['sourceFile']).stem
-    assert not (here/item['legacySourceFile']).exists()
+    for path in [item['legacySourceFile'], *item.get('sourceAliases', [])]:
+        alias = (here / path).resolve()
+        assert not alias.exists() and alias not in aliases, f'Conflicting source alias: {path}'
+        aliases.add(alias)
     assert (s['maker'],s['name'],s['display_name'])==(item['manufacturer'],item['model'],item['displayName'])
     assert s['display_name']==s['maker']+' '+s['name']
     if roster is not None:
