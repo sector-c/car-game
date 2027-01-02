@@ -13,6 +13,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import usa
 from photos import load, toned
 from stores import write
 
@@ -46,6 +47,9 @@ BALCONIES = ("mansion_white", "mansion_beige", "mansion_brown", "gallery")
 # What the small firms in shared buildings do, as film on their windows: the words, the film, the ink
 FIRMS = (("英会話スクール", (24, 78, 140), (236, 236, 230)), ("税理士事務所", (214, 212, 200), (30, 40, 70)), ("パソコン教室", (186, 44, 36), (240, 238, 228)),
          ("整体・はり灸", (34, 104, 70), (240, 238, 228)), ("進学ゼミ学習塾", (222, 176, 40), (40, 34, 30)))
+
+
+ALL = {**FRONTS, **usa.FRONTS}               # the American ones are in usa.py
 
 
 class Front:
@@ -158,8 +162,9 @@ def wall_photo(name, tone, metres):
 
 def paint(name, seed=0):
     """One front as (colour, roughness, relief), each a picture. Storeys start at the top edge, bays at the left one."""
-    q = FRONTS[name]
-    c = Front(seed + sorted(FRONTS).index(name)*17)
+    table = FRONTS if name in FRONTS else usa.FRONTS
+    q = table[name]
+    c = Front(seed + sorted(table).index(name)*17)
     photo = wall_photo(*q["wall"])
     c.a[:] = photo
     trim, tone, rng = np.array(q["trim"], float), np.array(q["wall"][1], float), c.rng
@@ -332,11 +337,11 @@ def louvres(c, q, x, y, r, k, trim, tone, rng, photo):
     c.fill((x, y + .30, x + BAY, y + .42), trim*.8, METAL, 1.1)
 
 
-LAYOUT = dict(balcony=balcony, gallery=gallery, homes=homes, shared=shared, sparse=sparse, wide=wide, slots=slots, bands=bands, curtain=curtain, louvres=louvres)
+LAYOUT = dict(balcony=balcony, gallery=gallery, homes=homes, shared=shared, sparse=sparse, wide=wide, slots=slots, bands=bands, curtain=curtain, louvres=louvres, **usa.LAYOUT)
 
 
 if __name__ == "__main__":
-    names = sys.argv[2:] or list(FRONTS)
+    names = sys.argv[2:] or list(ALL)
     size = 480
     sheet = Image.new("RGB", (4*size, -(-len(names)//4)*size))
     for n, name in enumerate(names):

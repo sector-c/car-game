@@ -138,6 +138,11 @@ def upright(im, text, role, box, ink, most=.9):
         im.paste(Image.new("RGB", m.size, ink), (int(x), int(y)), m)
 
 
+def wares(s):
+    """What a store sells, one thing at a time."""
+    return s.trade.split(", ") if s.trade.isascii() else s.trade.replace(" ", "・").split("・")
+
+
 def dim(c, k):
     return tuple(int(v*k) for v in c)
 
@@ -146,8 +151,15 @@ def phone(k):
     return f"TEL 00-{2130 + k*137 % 7000:04d}-{1009 + k*733 % 8000:04d}"            # no Japanese number starts with 00
 
 
+# What is stuck on shop windows and written on the boards outside. usa.py has the same for an American city
+WORDS = dict(
+    posters=(("大売出し", RED, GOLD), ("SALE", GOLD, RED), ("求人", WHITE, NAVY), ("新発売", SKY, WHITE), ("半額", RED, WHITE), ("祭", NAVY, CREAM), ("OPEN", GREEN, WHITE), ("特価", GOLD, INK)),
+    stand=("営業中", "本日のおすすめ"), price=lambda k: f"{(k*7 % 12 + 4)*100 - 20}円〜", hours="営業時間", phone=phone, lantern=True,
+)
+
+
 # ---------------------------------------------------------------- one sign
-def sign(im, box, s, k):
+def sign(im, box, s, k, tel=phone):
     """A store's name board in any box, laid out its own way, with the small print a real one has."""
     d = ImageDraw.Draw(im)
     x0, y0, x1, y1 = box
@@ -181,13 +193,13 @@ def sign(im, box, s, k):
         write(d, s.trade, "gothic", at(.04, .01, .96, .21), on)
         write(d, s.name, s.font, at(.04, .25, .96, .76), s.ink, .9)
         write(d, s.other, s.other_font, at(.04, .79, .50, .97), small, align="start")
-        write(d, phone(k), "gothic", at(.54, .79, .96, .97), small, align="end")
+        write(d, tel(k), "gothic", at(.54, .79, .96, .97), small, align="end")
     elif s.layout == "split":
         d.polygon([(x0 + w*.70, y0), (x1, y0), (x1, y1), (x0 + w*.60, y1)], fill=s.accent)
         on = s.ink if sum(abs(a - b) for a, b in zip(s.ink, s.accent)) > 90 else s.back
         write(d, s.name, s.font, at(.03, .08, .62, .70), s.ink, .9)
         write(d, s.other, s.other_font, at(.03, .75, .58, .95), small, align="start")
-        for row, part in enumerate(s.trade.replace(" ", "・").split("・")[:3]):
+        for row, part in enumerate(wares(s)[:3]):
             write(d, part, "gothic_black", at(.71, .06 + row*.30, .97, .34 + row*.30), on, .72)
     else:
         raise ValueError(f"{s.name}: no layout {s.layout!r}")
@@ -207,19 +219,19 @@ def striped(im, box, s, k):
 
 
 # ---------------------------------------------------------------- the two pictures
-def cells():
-    for k, s in enumerate(STORES):
+def cells(items):
+    for k, s in enumerate(items):
         yield k, s, k % ACROSS, k//ACROSS
 
 
-def hung(night):
+def hung(night, items=STORES, words=WORDS):
     """Art for the signs that stand off the wall."""
     im = Image.new("RGB", (ACROSS*CELL_W, DOWN*ART_H), (48, 46, 46))
     gain = np.zeros((im.height, im.width, 1))
-    for k, s, col, row in cells():
+    for k, s, col, row in cells(items):
         x, y = col*CELL_W, row*ART_H
         put = lambda box: (x + box[0], y + box[1], x + box[2], y + box[3])
-        (striped if s.shape == "awning" else sign)(im, put(BOARD), s, k)
+        (striped if s.shape == "awning" else sign)(im, put(BOARD), s, k, *(() if s.shape == "awning" else (words["phone"],)))
         d = ImageDraw.Draw(im)
         def lit(box, v):
             a, b, c, e = put(box)
@@ -235,10 +247,12 @@ def hung(night):
         board = (34, 48, 42) if k % 2 else dim(WHITE, .95)
         chalk = (244, 240, 226) if k % 2 else INK
         d.rectangle([a, b, c - 1, e - 1], fill=board, outline=WOOD if k % 2 else s.back, width=5)
-        for r, (text, role, tone) in enumerate((("営業中" if k % 3 else "本日のおすすめ", "marker", GOLD if k % 2 else RED), (s.trade.split("・")[0], "marker", chalk), (s.hours, "gothic", chalk),
-                                              (f"{(k*7 % 12 + 4)*100 - 20}円〜", "marker", GOLD if k % 2 else RED))):
+        for r, (text, role, tone) in enumerate(((words["stand"][0 if k % 3 else 1], "marker", GOLD if k % 2 else RED), (s.trade.split(", " if s.trade.isascii() else "・")[0], "marker", chalk), (s.hours, "gothic", chalk),
+                                              (words["price"](k), "marker", GOLD if k % 2 else RED))):
             write(d, text, role, (a + 10, b + 8 + r*28, c - 10, b + 34 + r*28), tone, .84)
         lit(STAND, .14)
+        if not words["lantern"]:
+            continue
         a, b, c, e = put(LANTERN)
         d.rectangle([a, b, c - 1, e - 1], fill=(206, 34, 22))
         word = s.mark*2 if len(s.mark) == 1 and s.font == "brush" else "らーめん" if "麺" in s.mark or "ラ" in s.mark else "営業中"
@@ -252,16 +266,13 @@ def hung(night):
     return im, image(np.asarray(im, float)*gain) if night else None
 
 
-POSTERS = (("大売出し", RED, GOLD), ("SALE", GOLD, RED), ("求人", WHITE, NAVY), ("新発売", SKY, WHITE), ("半額", RED, WHITE), ("祭", NAVY, CREAM), ("OPEN", GREEN, WHITE), ("特価", GOLD, INK))
-
-
-def fronts(seed, night):
+def fronts(seed, night, items=STORES, words=WORDS):
     """The walls at street level."""
     rng = np.random.default_rng(seed)
     w, h = ACROSS*CELL_W, DOWN*CELL_H
     im, gl = Image.new("RGB", (w, h), (70, 68, 66)), Image.new("RGB", (w, h))
     rooms = load("facade_office")
-    for k, s, col, row in cells():
+    for k, s, col, row in cells(items):
         x, y = col*CELL_W, row*CELL_H
         d, g = ImageDraw.Draw(im), ImageDraw.Draw(gl)
         frame = [(54, 56, 60), (96, 72, 50), (150, 150, 148), dim(s.back, .45)][k % 4]
@@ -269,9 +280,9 @@ def fronts(seed, night):
         # Above the glass: the painted board, or the plain wall behind a raised one
         top = (x + 14, y + 26, x + CELL_W - 14, y + 184)
         if s.shape == "flat":
-            sign(im, top, s, k)
+            sign(im, top, s, k, words["phone"])
             if night:
-                sign(gl, top, s, k)
+                sign(gl, top, s, k, words["phone"])
                 gl.paste(image(np.asarray(gl.crop(top), float)*.72), top[:2])
             d, g = ImageDraw.Draw(im), ImageDraw.Draw(gl)
         else:
@@ -308,10 +319,10 @@ def fronts(seed, night):
         def stuck(draw):
             for q, e, v in ((im, d, .9), (gl, g, .42 if night else 0)):
                 draw(q, e, v)
-        text = s.trade.replace("・", " ")
+        text = s.trade.replace("・", " ").replace(", ", "  ")
         stuck(lambda q, e, v: (e.rectangle([x0, y + 208, x1, y + 250], fill=dim(s.back, v)), write(e, text, "gothic_black", (x0 + 10, y + 210, x1 - 10, y + 248), dim(s.ink, v), .8)))
         for t in range(int(rng.integers(1, 4))):
-            word, back, ink = POSTERS[int(rng.integers(len(POSTERS)))]
+            word, back, ink = words["posters"][int(rng.integers(len(words["posters"])))]
             px, py = x0 + 12 + t*82, y + 388 + int(rng.integers(-16, 16))
             if px + 70 > x1 - 8:
                 break
@@ -324,7 +335,7 @@ def fronts(seed, night):
             stuck(poster)
         cx = (doors[0] + doors[1])//2
         stuck(lambda q, e, v: (e.rectangle([cx - 54, y + 480, cx + 54, y + 538], fill=dim(CREAM, v)),
-                               write(e, "営業時間" if k % 2 else "OPEN", "gothic", (cx - 46, y + 484, cx + 46, y + 508), dim(RED, v)),
+                               write(e, words["hours"] if k % 2 else "OPEN", "gothic", (cx - 46, y + 484, cx + 46, y + 508), dim(RED, v)),
                                write(e, s.hours, "gothic", (cx - 48, y + 510, cx + 48, y + 534), dim(INK, v))))
         if "noren" in s.extra:          # a split curtain over the door
             cloth = s.accent if sum(s.accent) < 560 else NAVY

@@ -49,5 +49,7 @@ All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them.
 | wall_profile | [Poly Haven box_profile_metal_sheet](https://polyhaven.com/a/box_profile_metal_sheet) |
 | wall_stone_tile | [Poly Haven stone_tile_wall](https://polyhaven.com/a/stone_tile_wall) |
 | wall_granite | [Poly Haven granite_tile_03](https://polyhaven.com/a/granite_tile_03) |
+| wall_brick_red | [Poly Haven red_brick_03](https://polyhaven.com/a/red_brick_03) |
+| wall_brick_old | [Poly Haven brick_wall_006](https://polyhaven.com/a/brick_wall_006) |
 | sky_fair | [Poly Haven kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) |
 | sky_dull | [Poly Haven kloofendal_overcast_puresky](https://polyhaven.com/a/kloofendal_overcast_puresky) |
