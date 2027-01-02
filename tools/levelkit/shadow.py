@@ -32,7 +32,7 @@ def cast(lv, tris, a, b, lo=-1.0, hi=1.0):
     for s0 in np.arange(a, b, SLAB):
         k = np.flatnonzero((s >= s0) & (s < s0 + SLAB))
         mid = min(int((s0 + SLAB/2)/STEP), r.n - 1)
-        if lv.under[mid]:
+        if hasattr(lv, "under") and lv.under[mid]:
             continue
         h = r.pos[mid, 1]
         half = r.width[mid]/2

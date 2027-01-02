@@ -19,7 +19,7 @@ The tools are in `sector-c/car-game` under `tools/levelkit`, the sign lettering 
 
 ## How the originals are built
 
-Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md` and `docs/alpine/construction.md`.
+Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/alpine/construction.md` and `docs/valley/construction.md`.
 
 **Everywhere**
 
@@ -66,10 +66,30 @@ Measured from a modern console circuit. This is the level of finish to aim for o
 - **Dress it as an event.** Printed tape on thin stakes 6 to 7 m from the middle, orange netting and arrow boards outside corners, a few boulders, then open meadow.
 - **Make far mountains dark and clear.** Dark rock, crisp snow only on gentle ground and in gullies, green lower slopes, hardly any haze.
 
+**Forest valleys**
+
+Measured from a console course through a North American granite valley.
+
+- **Give the place one landmark and aim the road at it.** A sheer rock 600 to 1,000 m tall, 1 to 2 km away, ahead on 30 to 40% of the road and then gone again. `--check` prints the share.
+- **Light the landmark.** Its face towards the sun is the brightest thing in the picture, its other side almost black.
+- **Keep the floor fast and flat.** 10 to 14 m wide, typical gradient 1 to 2%. The mountains stand around the road, not under it.
+- **Plant trees in groups with meadow between them.** Most stand 12 to 30 m from the middle of the road. Mix heights from 8 to 30 m.
+- **Throw sharp tree shadows in streaks.** 15 to 30% of the road, with long sunny runs between. Even dapple everywhere looks like a tunnel.
+- **Put gravel run-off outside corners.**
+
+**Which mountains?**
+
+Not all mountains are the same. Settle the region first, because it decides the rock, the ground, the trees, the colours and the road markings. Mixing them up is what makes a level look generic. Sources are in `docs/valley/construction.md`.
+
+- **Swiss Alps (`alps`):** green, open and lived in. Bright turf runs up past the woods, because forest was cleared for grazing. Dark spruces with branches down to the ground, larch higher up. Cool grey walls and sharp peaks with snow. Chalets, villages, hay, cable cars. White lines.
+- **Sierra Nevada (`sierra`):** tall, dry and golden. Pale granite without layers, sheer faces and round domes, no snow. Pines with orange-brown bare trunks and sky between them, woods nearly to the top. Golden grass, pale sand. Hardly any buildings. Yellow centre line.
+- **Rockies (`rockies`):** dark woods under banded steps. Layered limestone in light and dark beds with snow on the ledges, dense spruce, yellow aspen at the meadow's edge. Yellow centre line.
+- **Another place:** look up its rock, tree line, main trees, ground and road markings first, then add a region to `regions.py`. Measured or sourced facts go in the docs.
+
 ## Workflow
 
 1. **Brief.** Settle place, season, day or night, surfaces, length and mood. If the user gave none, choose and say so. 1 to 2 km is a good first version, about 65 to 75 seconds of driving for 1.8 km. A 7 km level takes one to two minutes to build and is about 50 MB.
-2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a city, `levels/murmel_ring.py` for high mountains or any circuit.
+2. **Copy the nearest file.** `levels/cedar_pass.py` for a wooded mountain pass, `levels/frost_hollow.py` for snow, `levels/lantern_bay.py` for a city, `levels/murmel_ring.py` for high mountains or any circuit, `levels/anvil_valley.py` for a forest valley or any other mountain region.
 3. **Draw the road** with `line` and `heights`. Run `--check` and open `map.png`. Look for a rhythm: fast section, a slow corner to brake for, a linked pair of bends, one corner people will remember. Stay here until the map looks good.
 4. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m.
 5. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
@@ -131,6 +151,14 @@ Set `place="alpine"`. Everything of a country level works, with three more sides
 - Keep rock and grass colours darker than feels right. Bright rock burns out to white.
 - Two stretches that lie close together at very different heights get a cliff between them. Move them apart if you don't want one.
 - Villages, a church, a gallery and cable cars give people something to remember. The README lists their keys.
+
+### Regions and great rocks
+
+- Set `region` to `alps`, `sierra` or `rockies`. It fills in everything the file does not set, so `palette={}` is enough to start.
+- `--region NAME` builds the same road in another region as NAME_REGION. Put the pictures side by side: if they look alike, the region is not coming through.
+- `cliffs` places the rocks, the landmark first. `runoff` is the gravel roadside. The README lists the keys.
+- Point the sun at the landmark's face: a face that looks south wants `sun=(38, 150)`.
+- Build at most two levels at the same time. Each needs up to 6 GB of memory.
 
 ## City
 
@@ -252,6 +280,9 @@ Put them beside a picture of the style you are after. Differences are easier to 
 - City: a sign, a road word or a side of the road from the wrong country, or words that read upside down from the driver's lane.
 - City: a street that is all in shade. Turn `sun` so that it shines along the street.
 - The same roadside on both sides for long stretches.
+- Mountains: trees that turn black against the light. Raise their dark colour.
+- Mountains: a landmark that looks like a muffin or a pleated curtain. Give it another `seed`, or a different `width` and `face`.
+- Mountains: you can't say which part of the world it is. Check rock, trees, grass and centre line against "Which mountains?".
 - City: shops that look alike. Check that names, scripts, shapes and colours change from door to door.
 - Country: grass or dirt that looks like a carpet. Use a picture that covers more ground, and duller colours.
 - Country: tufts as tall as the car's doors. Make them smaller and plant more.

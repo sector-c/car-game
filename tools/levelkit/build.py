@@ -1,7 +1,8 @@
-"""python3 build.py levels/NAME.py OUTDIR [--check] [--night]
+"""python3 build.py levels/NAME.py OUTDIR [--check] [--night] [--region NAME]
 
 Writes OUTDIR/NAME/ with level.glb, plants.glb, sky.jpg, level.json and map.png. --check stops after the checks and
-the map, which takes a few seconds. --night builds the same level after dark, as NAME_night. Exits 1 if a check fails.
+the map, which takes a few seconds. --night builds the same level after dark, as NAME_night, and
+--region builds a level with a region as if it stood in another one, as NAME_REGION. Exits 1 if a check fails.
 """
 import argparse
 import importlib.util
@@ -29,6 +30,10 @@ from city import marks
 from alpine import SIDES as ALPINE_SIDES
 from alpine import Alpine
 from alpine import materials as alpine_materials
+import regions
+from valley import SIDES as VALLEY_SIDES
+from valley import STYLES, Valley
+from valley import materials as valley_materials
 from photos import load
 from mesh import Bag, box, panel, strip
 from route import STEP, Lap, outside, pace_notes, surface_height
@@ -47,11 +52,16 @@ def validate(spec):
     wrong = []
     names = lambda v: {v} if isinstance(v, str) else {n for _, n in v}
     city = spec.get("place") == "city"
-    sides = CITY_SIDES if city else ALPINE_SIDES if spec.get("place") == "alpine" else SIDES
+    sides = CITY_SIDES if city else (VALLEY_SIDES if "region" in spec else ALPINE_SIDES) if spec.get("place") == "alpine" else SIDES
     if spec.get("place", "country") not in ("country", "city", "alpine"):
         wrong.append(f"place: {spec['place']!r} should be country, city or alpine")
     if spec.get("place") == "alpine":
         wrong += [f"{key}: an alpine level needs it" for key in ("rim", "peaks", "treeline", "snowline") if key not in spec]
+    if "region" in spec and (spec["region"] not in regions.REGIONS or spec.get("place") != "alpine"):
+        wrong.append(f"region: {spec['region']!r} should be {', '.join(regions.REGIONS)}, in an alpine level")
+    for c in spec.get("cliffs", []):
+        if "region" not in spec or not {"bearing", "far", "width", "height"} <= set(c) or c.get("style", "granite") not in STYLES:
+            wrong.append(f"cliffs: {c} needs a level with a region, bearing, far, width and height, and a style out of {', '.join(STYLES)}")
     if spec.get("loop") and city:
         wrong.append("loop: city levels cannot be circuits yet")
     for b in spec.get("branches", []):
@@ -144,6 +154,9 @@ def checks(lv):
         d, i = nearest(lv.tree_xy, lv.all.pos[:, [0, 2]])
         w = lv.all.width[i]/2
         say((d - w).min() > 2.5, f"closest tree trunk is {(d - w).min():.1f} m from the road, 2.5 needed")
+    if isinstance(lv, Valley) and lv.spec.get("cliffs"):
+        seen = lv.sight()
+        say(seen >= .12, f"the first cliff stands ahead on {seen*100:.0f}% of the road, 12 or more needed, 30 to 40 is good")
     if len(lv.roads) > 1:
         out += branch_checks(lv)
     if city:
@@ -218,16 +231,18 @@ def materials(g, spec, seed):
         country_materials(g, spec, seed, m)
     if spec.get("place") == "alpine":
         alpine_materials(g, spec, seed, m)
+    if "region" in spec:
+        valley_materials(g, spec, seed, m)
     m["paint"] = g.material("overlay_paint", tx.paint(seed + 6), alpha="BLEND")
-    if city:
+    if city or spec.get("yellow_line"):
         m["paint_yellow"] = g.material("overlay_paint_yellow", tx.paint(seed + 6, ct.YELLOW), alpha="BLEND")
     m["wear"] = g.material("overlay_wear", tx.wear(seed + 11), alpha="BLEND")
     m["skid"] = g.material("overlay_skid", tx.skid(seed + 7), alpha="BLEND")
     m["canopy"] = g.material("overlay_canopy", tx.canopy_shadow(seed + 8, p.get("shadow", .72)), alpha="BLEND")
     m["rail"] = g.material("rail", tx.rail(p), rough=.55, double=True)
     m["post"] = g.material("post", tx.concrete(seed + 9, p))
-    m["sign_left"] = g.material("sign_left", tx.chevron(False), rough=.6)
-    m["sign_right"] = g.material("sign_right", tx.chevron(True), rough=.6)
+    m["sign_left"] = g.material("sign_left", tx.chevron(False, yellow=spec.get("yellow_line", False)), rough=.6)
+    m["sign_right"] = g.material("sign_right", tx.chevron(True, yellow=spec.get("yellow_line", False)), rough=.6)
     m["lamp"] = g.material("glow_lamp", color=(1, .86, .62, 1))
     gate.materials(g, m, spec.get("time") == "night", ct.washed)
     if spec.get("spurs"):
@@ -256,7 +271,9 @@ def plant_materials(g, spec, seed):
     if spec.get("place") != "city":
         im.update(tuft=tx.tuft(seed + 1, *l["tuft"]), bush=tx.bush(seed + 2, *l["bush"], spec.get("flower")))
     for k in spec["mix"]:
-        if k == "conifer":
+        if k == "pine":
+            im["pine_needles"], im["pine_card"] = tx.needles(seed + 13, *l[k], p["bark"]), tx.pine(seed + 14, *l[k], p["bark"])
+        elif k == "conifer":
             im["needles"], im["conifer_card"] = tx.needles(seed + 3, *l[k], p["bark"]), tx.conifer(seed + 4, *l[k], p["bark"])
         else:
             im[f"{k}_leaf"], im[f"{k}_card"] = tx.leaves(seed + 5, *l[k]), tx.broadleaf(seed + 6, *l[k], p["bark"])
@@ -325,7 +342,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
                 k = np.flatnonzero(on)
                 t = np.concatenate([np.stack([k*2, k*2 + 1, k*2 + 2], 1), np.stack([k*2 + 1, k*2 + 3, k*2 + 2], 1)])
                 t = t if sign > 0 else t[:, ::-1]
-                flat, size = name in ("grass", "shoulder", "pave") and not lv.fine[i].any(), lv.tile[name]      # steep between two roads
+                flat, size = name in ("grass", "shoulder", "pave", "sand") and not lv.fine[i].any(), lv.tile[name]      # steep between two roads
                 U = P[..., [0, 2]]/size if flat and j not in (0, 1) else np.stack([np.repeat(r.s[i][:, None], 2, 1)/size, -across[:, j:j + 2]/size], -1)
                 c = tint[:, j:j + 2].copy()
                 if name == "gutter" and j < 2:
@@ -365,7 +382,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
         for side, u in (("left", -1), ("right", 1)):            # short thick marks across the mouth of a ramp
             if lv.mouth[side][seg].all() and k % 2 and any(sp.side == side and sp.kind.endswith("ramp") and abs(sp.at - r.s[seg[0]]) < 60 for sp in lv.spurs):
                 lines.append((u*(1 - .30/half[k]), .15))
-        yellow = isinstance(lv, City) and lv.two_way[seg].all() and bend       # no overtaking across this line
+        yellow = spec.get("yellow_line") or isinstance(lv, City) and lv.two_way[seg].all() and bend       # no overtaking across this line
         for u, w in lines:
             w = w/half[k]
             P, _ = lv.road_strip(seg, across=1, lift=.016, lo=u - w, hi=u + w)
@@ -386,7 +403,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
     # leafy shadow over road and verge
     P, U = lv.road_strip(i, across=6, lift=.022, lo=-1.12, hi=1.12)
     Q = P.reshape(-1, 3)
-    s = np.zeros(len(Q)) if lv.night else np.clip(lv.shade(Q, leafy=True)*1.5, 0, 1)      # moonlight casts no leafy shadow
+    s = np.zeros(len(Q)) if lv.night or isinstance(lv, Valley) else np.clip(lv.shade(Q, leafy=True)*1.5, 0, 1)      # moonlight casts no leafy shadow
     if s.max() > .05:
         T = strip(P)
         T = T[s[T].max(1) > .04]
@@ -726,19 +743,22 @@ def write_map(lv, notes, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--check", action="store_true"); ap.add_argument("--night", action="store_true")
+    ap.add_argument("spec"); ap.add_argument("out"); ap.add_argument("--check", action="store_true"); ap.add_argument("--night", action="store_true"); ap.add_argument("--region")
     o = ap.parse_args()
     m = importlib.util.spec_from_file_location("level_spec", o.spec)
     mod = importlib.util.module_from_spec(m)
     m.loader.exec_module(mod)
     spec = mod.SPEC
+    if o.region:                                          # the same valley in another part of the world
+        spec.update(region=o.region, name=f"{spec['name']}_{o.region}")
     if o.night and spec.get("time", "day") == "day":
         spec.update(time="night", name=spec["name"] + "_night", title=spec["title"] + ", night")
+    regions.settle(spec)
     validate(spec)
     if spec.get("time") == "night":
         spec["_night"] = {**(CITY_NIGHT if spec.get("place") == "city" else NIGHT), **spec.get("night", {})}
         spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
-    lv = {"city": City, "alpine": Alpine}.get(spec.get("place"), Level)(spec)
+    lv = {"city": City, "alpine": Valley if "region" in spec else Alpine}.get(spec.get("place"), Level)(spec)
     lv.corners = lv.route.corners()
     notes = pace_notes(lv.route)
     lv.laps = [layout(lv, q) for q in spec.get("layouts", [])]
@@ -815,6 +835,11 @@ def main():
         tri = shadow.casters([q for x in made for q in x])
         for n, (a, b) in enumerate(chunks):
             tris += shadow.overlay(lv, g, tri, n, a, b, spec["palette"].get("shadow", .72))
+    if isinstance(lv, Valley) and not lv.night:
+        tri = lv.casters()
+        for n, (a, b) in enumerate(chunks):
+            tris += lv.shadows(g, tri, n, a, b, spec["palette"].get("shadow", .72))
+        print(f"ok   tree shadows cover {np.mean(lv.shaded)*100:.0f}% of the road, 15 to 30 is good")
     ground = "lot" if isinstance(lv, City) else "grass"
     for n, (P, hole) in enumerate(lv.terrain_tiles()):
         T = grid_tris(*P.shape[:2])[:, ::-1]
@@ -852,7 +877,7 @@ def main():
     if lv.night:
         light = np.sqrt(lv.glow(pos + [0, 1.5, 0]))
     else:
-        s = 1 - lv.shade(pos + [0, 1.5, 0])*(.27 if isinstance(lv, City) else .58)
+        s = 1 - lv.shade(pos + [0, 1.5, 0])*(.27 if isinstance(lv, City) else .30 if isinstance(lv, Valley) else .58)
         light = np.column_stack([s**2, s**2, s**1.7])
     light = light*np.array([i[6] if len(i) > 6 else (1, 1, 1) for i in lv.items])           # parked cars bring their own colour
     near_i = nearest(pos[:, [0, 2]], lv.all.pos[:, [0, 2]])[1]

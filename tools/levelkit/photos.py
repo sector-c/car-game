@@ -25,7 +25,7 @@ FACADES = {
 CG = dict(asphalt="Asphalt015", concrete="Concrete034", stained="Concrete031", tiles="Tiles107", rock="Rock051", grass="Grass004", moss="Ground037", earth="Ground103",
           gravel="Gravel022", snow="Snow014", bark="Bark012", blocks="PavingStones131")
 HAVEN = dict(paving="concrete_pavement_02", yard="asphalt_02", litter="forest_leaves_03",
-             boards="weathered_brown_planks", shakes="grey_roof_01", plaster="white_plaster_02", cliff="marble_cliff_02")
+             boards="weathered_brown_planks", shakes="grey_roof_01", plaster="white_plaster_02", cliff="marble_cliff_02", granite="rock_face_03", sand="gravelly_sand")
 RELIEF = ("rock", "blocks")                                # these keep their surface relief
 LEAVES = dict(broad="LeafSet024", oak="LeafSet016", maple="LeafSet027", sprig="LeafSet019")
 SKIES = dict(fair="kloofendal_48d_partly_cloudy_puresky", dull="kloofendal_overcast_puresky")
