@@ -135,7 +135,7 @@ def main():
     a.add_argument("--three", required=True, help="the folder of the three package")
     a = a.parse_args()
     out = lambda *p: os.path.join(a.out, *p)
-    for d in ("js", "lib", "data", "fonts"):
+    for d in ("js", "lib", "data", "fonts", "icons"):
         os.makedirs(out(d), exist_ok=True)
     for f in ("index.html", "style.css"):
         shutil.copy(os.path.join(HERE, f), out(f))
@@ -148,12 +148,18 @@ def main():
         text = open(os.path.join(a.three, "examples/jsm", src)).read()
         text = re.sub(r"from '\.\./utils/", "from './", text).replace("from 'three'", "from './three.module.js'")
         open(out("lib", name), "w").write(text)
+    icons = os.path.join(GODOT, "addons/level_kit/pace_notes")
+    for f in os.listdir(icons):
+        if f.endswith(".svg"):
+            shutil.copy(os.path.join(icons, f), out("icons", f))
     fonts = os.path.join(GODOT, "addons/racing/fonts")
     shutil.copy(os.path.join(fonts, "BarlowCondensed-ExtraBold.ttf"), out("fonts", "BarlowCondensed-ExtraBold.ttf"))
     shutil.copy(os.path.join(fonts, "OFL.txt"), out("fonts", "OFL.txt"))
 
     level = os.path.join(GODOT, "levels/cedar_pass")
     data = json.load(open(os.path.join(level, "level.json")))
+    if "icons" not in data["pace_notes"][0]:
+        raise SystemExit("FAIL the level's co-driver calls are from before the icons: run tools/levelkit/build.py with --notes")
     g, blob = read_glb(os.path.join(level, "level.glb"))
     data["ground"], data["walls"] = physics(g, blob)
     data["tuning"] = tuning(os.path.join(GODOT, "addons/slide_car/tuning/awd.tres"))

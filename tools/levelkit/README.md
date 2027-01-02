@@ -6,6 +6,7 @@ Builds original levels the way the Hakone course we studied was built: one road,
     python3 build.py levels/cedar_pass.py /tmp/out --check            # map and checks, about 5 seconds
     python3 build.py levels/cedar_pass.py ../../godot/levels          # the whole level, about a minute
     python3 build.py levels/cedar_pass.py ../../godot/levels --night  # the same level after dark, as cedar_pass_night
+    python3 build.py levels/cedar_pass.py ../../godot/levels --notes  # new co-driver calls for a level that is already built
 
 Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_demo.tscn`. `godot/levels/` is not committed, because the spec rebuilds it exactly.
 
@@ -19,7 +20,8 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `levels/murmel_ring.py` | A finished alpine circuit of 7.3 km: villages, a climb through the wood, a gallery, gravel over the pass. Takes one to two minutes to build |
 | `levels/anvil_valley.py` | A finished valley circuit of 2.3 km under a granite wall, two thirds tarmac and one third dirt. Also builds as the Rockies or the Alps with `--region` |
 | `levels/ochre_rim.py` | A finished dirt circuit of 2.3 km along the rim of a desert canyon |
-| `route.py` | Corners and heights to a centre line, plus the co-driver calls |
+| `route.py` | Corners and heights to a centre line |
+| `pacenotes.py`, `noteicons.py` | The co-driver's calls, worked out from the finished road, and their icons. [What is called when](../../godot/addons/level_kit/README.md#pace-notes) |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
 | `overhead.py` | Footbridges and raised roads that cross above a city road |
@@ -60,6 +62,7 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | `lamps` | Metres between street lamps, or a list such as `[(0, 36), (700, 0)]` to leave a stretch dark. 36 at night and none by day unless set |
 | `night` | Overrides for the night look: `sky`, `haze`, `cloud`, `clouds`, `fog`, and the baked `moon` and `lamp` light |
 | `checkpoints` | Distances. Start, checkpoints and finish get a gantry: a lattice arch with a lettered board, and start lights at the start |
+| `notes` | Extra co-driver calls: `(distance, name)` with `caution`, `dont_cut`, `narrow`, `widen`, `jump`, `bump`, `dip` or `water`. The first two join the corner they are in, or one that starts within 30 m. A layout can have its own. Everything that the road itself shows is called without this |
 | `props` | `dict(scene="res://...", at=, offset=, turn=, scale=)` for your own models. `offset` is metres right of the centre |
 | `palette` | All colours, plus `clouds`, `fog`, `sunlight`, `ambient` (light in the shade), `shadow` (strength of the shadows on the road) and `sky_photo` (`fair` or `dull`; `None` paints a sky instead) |
 

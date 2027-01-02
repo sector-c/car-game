@@ -52,7 +52,7 @@ public partial class RaceDemo : Node3D
         AddChild(_hud = new RaceHud { Title = _level.Title });
         if (Enum.TryParse(Arg("difficulty"), true, out Difficulty wanted)) _hud.Difficulty = wanted;
         _nextShot = Number("from", 0);
-        _level.PaceNoteDue += i => _hud.Call((_level.PaceNotes[i].Into ? "into " : "") + _level.PaceNotes[i].Call);
+        _hud.Notes.Level = _level;
         SetUp();
         if (_auto && Arg("shots") == null) _race.Begin();
     }
@@ -72,6 +72,7 @@ public partial class RaceDemo : Node3D
         if (!_args.Contains("first")) AddYou();
         _level.Follow = _race.Player!.Car;
         _level.Restart();
+        _hud.Notes.Clear();
         _race.Counted += _hud.Count;
         _hud.Race = _race;
         _age = _finished = 0;

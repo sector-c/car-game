@@ -5,6 +5,7 @@ import { Race, RIVALS, makeTrack } from './race.js';
 import { View } from './view.js';
 import { Controls } from './controls.js';
 import { Sound } from './sound.js';
+import { NoteStrip } from './notes.js';
 
 const $ = s => document.querySelector(s), body = document.body, url = new URLSearchParams(location.search);
 const remember = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; } };
@@ -40,8 +41,9 @@ async function main() {
   let view;
   try { view = new View($('#view')); } catch { return fail('This browser cannot show 3D graphics (WebGL 2). Try another browser or device.'); }
   await view.load(data, files, sky);
-  const track = makeTrack(data), road = track.road, controls = new Controls($('#pad')), sound = new Sound();
-  let race, difficulty = remember('cedar-level') ?? 'Medium', finished = 0, waited = 0, callAge = 9, paused = false;
+  const track = makeTrack(data), road = track.road, controls = new Controls($('#pad')), sound = new Sound(), notes = new NoteStrip($('#call'));
+  await notes.load(track.road.notes);
+  let race, difficulty = remember('cedar-level') ?? 'Medium', finished = 0, waited = 0, paused = false;
   if (!['Easy', 'Medium', 'Hard'].includes(difficulty)) difficulty = 'Medium';
 
   function setUp() {
@@ -51,10 +53,10 @@ async function main() {
       m.textContent = n || 'GO!';
       m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
       sound.beep(n ? 520 : 1040, n ? .18 : .5);
-    }, call: n => { $('#call').textContent = (n.into ? 'into ' : '') + n.call; callAge = 0; }, finish: e => { if (e === race.you) finish(); } };
+    }, call: n => notes.add(n), finish: e => { if (e === race.you) finish(); } };
     view.lineUp(race.entrants);
     finished = waited = 0;
-    callAge = 9;
+    notes.clear();
     sound.rest();
     body.classList.remove('driving', 'done');
     for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', b.dataset.level === difficulty);
@@ -91,7 +93,7 @@ async function main() {
 
   let hudAge = 1;
   function hud(delta) {
-    $('#call').style.opacity = (callAge += delta) < 2.5 ? 1 : 0;
+    notes.update(race.you.distance, delta);
     if ((hudAge += delta) < .05) return;              // twenty times a second is plenty to read
     hudAge = 0;
     const you = race.you;

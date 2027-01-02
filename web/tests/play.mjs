@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join, extname, resolve } from 'node:path';
 
 const [dist, shots] = process.argv.slice(2).map(p => resolve(p)), { chromium } = createRequire(import.meta.url)('playwright');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' };
 // About what the artifact viewer allows, so that a blocked file fails here first.
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'";
 const server = createServer(async (q, r) => {
