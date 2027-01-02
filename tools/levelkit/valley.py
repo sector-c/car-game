@@ -41,9 +41,9 @@ class Valley(Alpine):
         rng, out = np.random.default_rng(self.seed + 92), []
         for it in self.items:                            # young trees among the old ones
             kind = it[0].split("_")[0]
-            if kind in TALL:
+            if kind in TALL or kind in ("juniper", "pinyon"):
                 big = rng.random()
-                size = {"pine": .52 + .74*big**.8, "conifer": (.45 + 1.25*big**1.3)*self.spec.get("spruce", 1)}[kind]
+                size = {"pine": .52 + .74*big**.8, "juniper": .34 + .42*big, "pinyon": .42 + .48*big, "conifer": (.45 + 1.25*big**1.3)*self.spec.get("spruce", 1)}[kind]
                 it = (*it[:5], size)
             out.append(it)
         self.items = out + self._slopes(rng)
