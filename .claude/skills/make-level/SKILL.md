@@ -19,7 +19,7 @@ The tools are in `sector-c/car-game` under `tools/levelkit`, the sign lettering 
 
 ## How the originals are built
 
-Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md` and `docs/alpine/construction.md`.
+Follow these unless the user asks for another style. Details are in `docs/hakone/construction.md`, `docs/city/construction.md`, `docs/city/regions.md` for cities outside Japan, and `docs/alpine/construction.md`.
 
 **Everywhere**
 
@@ -174,7 +174,16 @@ levelkit's cities are Japanese, and these come by themselves:
 | Direction signs | Green on expressways, blue on other roads, Japanese over Latin letters |
 | Signals | Three lamps lying in a row, green at the driver's left |
 
-A city in another country needs more than new names: its own side of the road, markings, signs, signals, stores and lettering. levelkit has none of that yet, so say so and build it first: the words and plates are in `marks()` and `plates()` in `citytex.py`, and lanes and signals in `city.py`. Country and alpine levels have only plain white lines. Check arrow boards and posts there against the country too.
+A city in another country needs more than new names: its own side of the road, markings, signs, signals, stores and lettering. levelkit has none of that yet, so say so and build it first. `docs/city/regions.md` has the road rules of seven countries, recipes for a New York, an American hill town and a Seoul type of city, and the list of places in the code that assume Japan. Look up the rules it marks with a star before you use them.
+
+- **Settle two things: the country and the kind of city.** The country sets paint, signs, signals and the side of the road. The kind of city sets block length, wall heights, gaps and trees. New York and Seattle share the first and differ in the second.
+- **United States:** traffic keeps right, the middle line is always yellow, lane lines are white dashes of 3 m with 9 m gaps, and the speed limit is a white upright rectangle in miles per hour. Where a message takes several lines, its first word is nearest the driver.
+- **South Korea is not Japan.** Traffic keeps right, the middle line is yellow, bus lanes are blue, and warnings are yellow triangles with a red edge. signkit has no Korean face yet.
+- **Britain keeps left, the rest of Europe in the study keeps right.** Middle lines are white. Direction signs change colour by country: motorways are blue in Britain and Germany, and green in Italy.
+- **The lopsided streets and bridges of the City section are not for everywhere.** A Manhattan avenue is tall on both sides with nothing overhead. What keeps it from being a corridor is a full side street about every 80 m, letting in sun, and one long park edge. Corners are plain right angles at 16 to 25 m radius.
+- **An American hill town** has walls of 3 to 7 floors, slopes of 7 to 14% with flat crossings, wooden poles with wires, and signals on cables. **A Seoul avenue** has about 40 m of tarmac, trees on both sides and towers set far back.
+
+Country and alpine levels have only plain white lines. Check arrow boards and posts there against the country too.
 
 ## Stores and signs
 
