@@ -24,6 +24,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
 | `overhead.py` | Footbridges and raised roads that cross above a city road |
 | `fronts.py` | Sixteen Japanese building fronts, put together from photos of walls and windows. `python3 fronts.py sheet.png` draws them all |
+| `snaps.py` | Six Japanese building fronts, cut out of street photos and straightened. `python3 snaps.py FOLDER` makes them again from the downloaded photos |
 | `widths.py` | Finds where the road gets narrower or wider, and looks for the reason beside it |
 | `bridges.py` | Stone bridges, their ravines and streams, and the red and white boards at a squeeze |
 | `gate.py` | The race gantry over the start, the finish and the checkpoints |
@@ -115,12 +116,12 @@ A city level stands in Japan unless it sets `country`. The setting brings its ow
 
 To add a country, add a `Country` to the table in `countries.py`. What it shares with another one it can take from there. Road words, signs, stores and fronts of its own go in a file like `usa.py`.
 
-
-Facade styles. Unless `styles` picks some, a city uses all that its country lists, photographed fronts included:
+Facade styles. Unless `styles` picks some, a city uses all that its country lists, photographed fronts included. Name a style more than once to see it more often:
 
 | Kind | Styles |
 |---|---|
 | Photographed fronts | `glass`, `ribbon`, `office`, `fins`, `piers`, `slab`, `flats`, `punched`, `stone`, `brick`. `walls` sets the colour of their solid parts |
+| Real fronts in Japan, from street photos | `danchi`, `walkway`, `hotel`, `square`, `blue_bands`, `steel_bands` |
 | Japanese homes | `mansion_white`, `mansion_beige`, `mansion_brown`, `gallery` (balconies or open walkways), `stucco`, `siding` |
 | Small shared buildings on shopping streets | `pencil`, `striped` (firms' names on the windows), `metal` |
 | Japanese offices | `cast`, `bank`, `stone_grid`, `bands_dark`, `bands_grey`, `curtain`, `louvres` |

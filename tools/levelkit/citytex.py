@@ -7,14 +7,16 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import ads
 import fronts
+import snaps
 import usa
 from photos import FACADES, load, toned
 from stores import CREAM, GOLD, GREEN, INK, NAVY, ORANGE, PINK, PLUM, RED, SKY, WHITE, dim, missing, phone, upright, write
 from textures import image, mix, noise, step
 
 BAY, FLOOR = 3.2, 3.4                       # metres per window and per storey
-STYLES = tuple(FACADES) + tuple(fronts.FRONTS)          # photographed fronts, then the Japanese ones that fronts.py puts together
-GRID = {**{k: v[2:4] for k, v in FACADES.items()}, **{k: (fronts.COLS, fronts.ROWS) for k in fronts.ALL}}        # windows across and storeys up in each picture
+STYLES = tuple(FACADES) + tuple(fronts.FRONTS) + tuple(snaps.SNAPS)     # photographed fronts, then Japanese ones: put together in fronts.py, and cut from street photos in snaps.py
+GRID = {**{k: v[2:4] for k, v in FACADES.items()}, **{k: (fronts.COLS, fronts.ROWS) for k in fronts.ALL},
+        **{k: v["grid"] for k, v in snaps.SNAPS.items()}}        # windows across and storeys up in each picture
 WARM = np.array([(255, 206, 138), (255, 226, 176), (238, 242, 226), (206, 228, 255), (255, 190, 110)], float)
 # Rooftop billboards: the large words, their face, the second line, the small print, background, ink
 BILLBOARDS = (
@@ -39,8 +41,9 @@ BLADES_ACROSS, BLADES_DOWN = 8, 2
 
 
 # ---------------------------------------------------------------- facades
-LIT = dict(ribbon=.46, punched=.40, glass=.24, flats=.40, brick=.36, fins=.42, stone=.40, piers=.38, office=.44, slab=.34, **{k: .36 for k in fronts.HOMES}, **{k: .42 for k in fronts.OFFICES}, metal=.20)
-HOMES = ("flats", "brick", "punched", "slab", "pencil", "striped") + fronts.HOMES + usa.HOMES
+LIT = dict(ribbon=.46, punched=.40, glass=.24, flats=.40, brick=.36, fins=.42, stone=.40, piers=.38, office=.44, slab=.34, **{k: .36 for k in fronts.HOMES}, **{k: .42 for k in fronts.OFFICES + snaps.OFFICES}, metal=.20,
+           danchi=.40, walkway=.75, hotel=.45)
+HOMES = ("flats", "brick", "punched", "slab", "pencil", "striped") + fronts.HOMES + snaps.HOMES + usa.HOMES
 
 
 def facade(style, seed, wall, night):

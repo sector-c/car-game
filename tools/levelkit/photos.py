@@ -8,6 +8,7 @@ textures to the public domain under CC0 1.0: they may be used, changed and passe
 import io
 import os
 import sys
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -109,6 +110,7 @@ def sky(name, asset):
 
 
 def main():
+    from snaps import SNAPS
     os.makedirs(HERE, exist_ok=True)
     only = sys.argv[1:]
     for name, (asset, size, *_, roll) in FACADES.items():
@@ -142,9 +144,11 @@ def main():
         if not only or name in only:
             sky(name, asset)
     with open(os.path.join(HERE, "SOURCES.md"), "w") as f:
-        f.write("# Where these pictures come from\n\nAll of them are CC0 1.0, public domain. `photos.py` fetched and prepared them.\n\n| Picture | Source |\n|---|---|\n")
+        f.write("# Where these pictures come from\n\nAll of them are CC0 1.0, public domain. `photos.py` fetched and prepared them, except where the line says otherwise.\n\n| Picture | Source |\n|---|---|\n")
         for name, asset in [("facade_" + k, v[0]) for k, v in FACADES.items()] + list(CG.items()) + [("leaf_" + k, v) for k, v in LEAVES.items()]:
             f.write(f"| {name} | [ambientCG {asset}](https://ambientcg.com/a/{asset}) |\n")
+        for name, q in SNAPS.items():
+            f.write(f"| facade_{name} | part of [{q['title'][5:]}](https://commons.wikimedia.org/wiki/{urllib.parse.quote(q['title'].replace(' ', '_'), ':')}) on Wikimedia Commons, straightened by `snaps.py` |\n")
         for name, asset in list(HAVEN.items()) + [("wall_" + k, v) for k, v in WALLS.items()] + [("sky_" + k, v) for k, v in SKIES.items()]:
             f.write(f"| {name} | [Poly Haven {asset}](https://polyhaven.com/a/{asset}) |\n")
 

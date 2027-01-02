@@ -50,7 +50,8 @@ class Country:
         return "right" if self.keeps == "left" else "left"
 
 
-TOWERS = ("glass", "ribbon", "fins", "piers", "office", "curtain", "louvres", "bands_dark", "bands_grey", "bank")
+TOWERS = ("glass", "ribbon", "fins", "piers", "office", "curtain", "louvres", "bands_dark", "bands_grey", "bank",
+          "blue_bands", "steel_bands", "square", "hotel")
 COUNTRIES = {
     "japan": Country(
         keeps="left", words=dict(slow=("スピード落せ", 2.0, 11), sharp=("急カーブ", 2.0, 8), stop=("止まれ", 1.8, 4.8), limit=("40", 1.5, 4.5), cross=("diamond", 1.5, 5)),

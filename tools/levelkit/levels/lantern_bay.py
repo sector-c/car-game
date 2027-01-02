@@ -1,4 +1,7 @@
 """Lantern Bay: out of a shopping street, up onto a raised expressway between towers, through a tunnel and back to the street."""
+REAL = ["danchi", "walkway", "hotel", "square", "blue_bands", "steel_bands"]                # cut from photos of buildings in Japan: three times as common as the rest
+REST = ["mansion_white", "mansion_beige", "mansion_brown", "gallery", "stucco", "siding", "pencil", "striped", "metal", "cast", "bank", "stone_grid", "bands_dark", "bands_grey",
+        "curtain", "louvres", "glass", "ribbon", "office", "fins", "piers", "flats", "punched", "brick"]
 SPEC = dict(
     name="lantern_bay", title="Lantern Bay", seed=21, place="city",
     # Three lanes over the roofs, a low tight tunnel, a wide way out of it, and a squeeze between concrete blocks in the old town.
@@ -32,7 +35,7 @@ SPEC = dict(
         dict(kind="driveway", at=1664, side="left"),
         dict(kind="side_street", at=1824, side="left", barrier="fence", width=6),
     ],
-    buildings=dict(height=22, towers=.07, density=[(0, .95), (330, .86), (1560, .95)], walls=dict(punched=(158, 152, 142), fins=(152, 150, 144), piers=(138, 130, 122), brick=(132, 104, 90))),
+    buildings=dict(styles=REAL*3 + REST, height=22, towers=.07, density=[(0, .95), (330, .86), (1560, .95)], walls=dict(punched=(158, 152, 142), fins=(152, 150, 144), piers=(138, 130, 122), brick=(132, 104, 90))),
     palette=dict(
         road=dict(Tarmac=(50, 50, 50), Tunnel=(84, 82, 80)), shoulder=(120, 118, 112), concrete=(160, 158, 152), bark=(98, 82, 66), rail=(186, 190, 192),
         leaf=dict(broadleaf=((22, 38, 16), (92, 108, 50))),
