@@ -13,12 +13,12 @@ The tools are in `sector-c/car-game` on `main`, under `tools/carkit`, and the Go
 
     pip install bpy numpy pillow      # bpy is Blender as a Python module and needs a matching Python version
     cd tools/carkit
-    python3 build.py cars/oso_motor_co_jammer_xt.py /tmp/out            # preview, about 20 s
-    python3 build.py cars/mine.py /tmp/out --no-render   # checks only, about 6 s
-    python3 build.py cars/mine.py /tmp/out --plain       # no livery, for traffic
-    python3 build.py cars/mine.py /tmp/out --paint pearl # another paint finish than SPEC["paint"]
+    python3 build.py cars/oso_motor_co_jammer_xt.py /tmp/out   # preview, about 20 s
+    python3 build.py cars/maker_model.py /tmp/out --no-render   # checks only, about 6 s
+    python3 build.py cars/maker_model.py /tmp/out --plain       # no livery, for traffic
+    python3 build.py cars/maker_model.py /tmp/out --paint pearl # another paint finish than SPEC["paint"]
 
-`measure.py srally2.zip` reprints the reference numbers from the user's own dump.
+`measure.py srally2.zip` reprints the reference numbers from the user's own dump. In file names below, `NAME` is the car's `asset_stem`, such as `okombi_bubbli`.
 
 ## Godot with C#
 
@@ -88,6 +88,7 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 
 | Key | Meaning |
 |---|---|
+| `name`, `maker`, `display_name`, `model_key`, `asset_stem` | Who the car is. See Names and files |
 | `lines` | Feature lines from `sill` to `belt`, each with `(z, x, y)` points. Must include `sill`, `shoulder` and `belt`. `split` adds rows above a line, `round` curves them, `until` drops the line from that level on, `crease` keeps it crisp (True or a Z range) |
 | `crown` | `(z, height)`: how far the bonnet and deck rise at the centre. Negative dips them between the arches |
 | `stations` | Extra cross-sections as `(z, level)`: the level from which one is dropped, 0 to keep it always |
@@ -128,6 +129,7 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 | Slab sides | Move the middle line out 2 to 4 cm and pull the sill in |
 | Wrong proportions | Wheels too small, cabin too tall or glass too deep. Compare with rule 1 |
 | Paint stretched | The panel faces away from its sheet. Keep lettering off steep curves |
+| `verify-identities.py` stops with an error | The names, file name or keys of a car differ from `vehicle-identities.json`, or a car file is missing from it. The cars printed before the error are fine |
 | The build stops with a font error | A file named in `fonts` is missing or won't load. The message gives the path. Add the font with its licence, or correct the path |
 | "built-in font on ..." fails | That lettering names no font. Add a `text` role to `fonts`, or give the call a role |
 | Paint looks faded or grey in a metallic or pearl | The glow around the highlight is too white for a dark color. Raise `tint` towards 1, or lower `flake` |
@@ -139,26 +141,45 @@ To model by hand in Blender instead, import the GLB as a base, keep the node nam
 
 ## Makers
 
-Every car belongs to an invented maker that stands in for a real one. `tools/carkit/makers.md` has the full list, the reason for each wordmark font, and who builds what.
+Every car belongs to an invented maker that stands in for a real one. `tools/carkit/makers.md` has the font files, the reason for each font, and who builds what.
 
 | Maker | Stands in for | Wordmark font |
 |---|---|---|
 | Motogi | Toyota | Archivo Expanded SemiBold |
-| Astario | Lancia | Michroma |
+| Laconica | Lancia | Michroma |
 | Seikaru | Subaru | Saira Expanded Bold |
-| Dredge | Ford | Damion |
+| Oso Motor Co. | Ford | Damion |
 | Sankei | Mitsubishi | Rubik Bold |
 | Raymac | Peugeot | Oxanium Bold |
-| Bramonti | Lamborghini | Goldman Bold |
-| Hayado | Honda | Hepta Slab ExtraBold |
-| Nishiro | Nissan | Encode Sans Expanded ExtraBold |
+| Fuslio | Lamborghini | Goldman Bold |
+| Hontou | Honda | Hepta Slab ExtraBold |
+| Ichini | Nissan | Encode Sans Expanded ExtraBold |
 | Confidential | Chevrolet | Days One |
-| Silberau | Mercedes-Benz | Taviraj Bold |
-| Sokombi | Volkswagen | Jost Bold |
+| Moorlin-Boyd | Mercedes-Benz | Taviraj Bold |
+| Okombi | Volkswagen | Jost Bold |
 
 - Name the wordmark file as the `maker` role in `SPEC["fonts"]`, and use it for the maker's name and badges on the car.
-- Add each new car, and any new maker, to `makers.md`. Let the user choose a new maker's name.
 - None of the names has had a trademark check. All need one before release, Sankei especially, since it is also a Japanese newspaper group.
+
+## Names and files
+
+The user approves every maker and model name. The approved list is `tools/carkit/vehicle-identities.json`. Use its names exactly, on the livery too. Never go back to an old name from `previousName`, and never invent a final name yourself: suggest a few and let the user choose.
+
+| Key in the car file | Meaning | Example |
+|---|---|---|
+| `maker`, `name` | Maker and model | `Okombi`, `Bubbli` |
+| `display_name` | The two together, with a space between | `Okombi Bubbli` |
+| `asset_stem` | The same in lower case with underscores, without full stops. Names the car file, the GLB and everything built with it | `okombi_bubbli` |
+| `model_key` | A short id that never changes, even when the car is renamed | `bubbi` |
+
+Older keys come from earlier names, so don't "correct" them. To add a car:
+
+1. Save it as `cars/ASSET_STEM.py` with the five keys above.
+2. Add it to `vehicle-identities.json` under its `model_key`, with the same fields as the other cars. A new car has no earlier name, so set `previousName` to the display name, `legacySourceFile` to `cars/MODEL_KEY.py` and `legacyAssetStem` to the key. No file may exist at that old path, so the key and the stem must differ.
+3. Add it, and any new maker, to `makers.md`.
+4. Run `python3 tools/carkit/verify-identities.py` from the repository root. It must list every car without an error. It compares the car files with the list, and with the handling rosters if they are there. It also fails on a file in `cars/` that is not in the list, so keep experiments elsewhere.
+
+To rename a car, change those same places and the lettering in its `livery` and `stickers`, keep the `model_key`, and move the old name and paths to the `previousName` and `legacy` fields.
 
 ## Later: wheel swaps
 
@@ -167,7 +188,7 @@ Each car has four wheel anchors: `wheel_fl`, `wheel_fr`, `wheel_rl` and `wheel_r
 ## Rules
 
 - Cars must be original. Never copy ROM meshes or textures into the repository or a build, and don't trace them. Use the measurements only.
-- Invent car names, sponsors and logos. Don't use real brands unless the user says they have the rights.
+- Invent sponsors and logos, and use only approved maker and model names. Don't use real brands unless the user says they have the rights.
 - Paint tables come only from `paintlut.py` and our own numbers. Never ship another game's paint tables or shaders.
 - Letter cars only in open-source fonts (SIL OFL or Apache 2.0) chosen for that car, two or three per car, each with its licence file. Avoid default faces such as Inter, Roboto, Arial and Montserrat.
 - Report what the checks printed, including failures.
