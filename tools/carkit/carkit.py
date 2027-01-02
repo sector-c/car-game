@@ -9,7 +9,9 @@ Only the right half is authored. Everything is mirrored except the paint.
 """
 import json
 import math
+import re
 from collections import defaultdict
+from contextlib import contextmanager, nullcontext
 
 import numpy as np
 
@@ -64,6 +66,22 @@ class Lens:
         return float(d @ self.u)/self.r, float(d @ self.v)/self.r
 
 
+NAME = re.compile(r"[a-z][a-z0-9]*$")
+
+
+def part_of(part):
+    """(slot, option) for a face of a detachable part such as "body_part_wing_rally", or None for the car itself."""
+    if "_part_" not in part:
+        return None
+    slot, option = part.split("_part_", 1)[1].split("_")
+    return slot, option
+
+
+def base_of(part):
+    """The mesh a part's face belongs to without its part name: body, lamps_head, lamps_brake, interior."""
+    return part.split("_part_", 1)[0]
+
+
 class Mesh:
     """Faces as author-space points. Each face knows its part, its paint sheet and whether it is mirrored."""
 
@@ -71,8 +89,39 @@ class Mesh:
         self.faces = []   # part, sheet, points
         self.hard = []    # edges that stay crisp whatever their angle, as point pairs
         self.openings = []   # window outlines for the painter: sheet, points
+        self.current = None      # (slot, option) while a detachable part is being built
+        self.catalog = {}        # slot: options, in the order the car file builds them
+        self.see_own = True      # whether surface() and under() see the part being built, as a car's own extras expect
+
+    @contextmanager
+    def part(self, slot, option="rally"):
+        """Everything added inside becomes one detachable option of a slot, such as m.part("wing", "rally").
+
+        It goes in its own GLB node, body_part_wing_rally_lod0, so a trim can leave it off or swap it for another option.
+        """
+        if not (NAME.match(slot) and NAME.match(option)) or option == "none":
+            raise ValueError(f"part {slot!r}, {option!r}: use lower-case letters and digits, and not 'none'")
+        if self.current is not None and self.current != (slot, option):
+            raise ValueError(f"part {slot}/{option} inside part {self.current[0]}/{self.current[1]}")
+        options = self.catalog.setdefault(slot, [])
+        if option not in options:
+            options.append(option)
+        before, self.current = self.current, (slot, option)
+        try:
+            yield self
+        finally:
+            self.current = before
+
+    def _sees(self, part, parts):
+        """Surface queries see the car itself and the part being built, never other parts, so options don't move each other."""
+        if base_of(part) not in parts:
+            return False
+        own = part_of(part)
+        return own is None or (self.see_own and own == self.current)
 
     def face(self, part, sheet, pts, toward=None, mirror=True):
+        if self.current is not None and "_part_" not in part:
+            part = f"{part}_part_{self.current[0]}_{self.current[1]}"
         q = []
         for p in pts:     # drop repeated corners, so a collapsed quad becomes a triangle
             p = np.array(p, float)
@@ -108,7 +157,7 @@ class Mesh:
         ax, i, j, sign = {"front": (2, 0, 1, 1), "rear": (2, 0, 1, -1), "top": (1, 0, 2, 1), "right": (0, 2, 1, 1)}[side]
         best = None
         for part, _, q in self.faces:
-            if part not in parts:
+            if not self._sees(part, parts):
                 continue
             for k in range(1, len(q) - 1):
                 p0, p1, p2 = q[0], q[k], q[k+1]
@@ -172,7 +221,7 @@ class Mesh:
         """Height of the lowest body point above the road at (x, z), or None where there is no body."""
         best = None
         for part, sheet, q in self.faces:
-            if part not in parts or sheet == "tyre":
+            if not self._sees(part, parts) or sheet == "tyre":
                 continue
             for k in range(1, len(q) - 1):
                 a, b, c = q[0], q[k], q[k+1]
@@ -190,7 +239,12 @@ class Mesh:
         """A flap behind each wheel, hung from the body. Its top edge follows the floor and the flank and ends inside them.
 
         bottom is the height off the road. reach is how far the flap may climb the flank to cover the outer part of the tyre.
+        Outside another part they become the part mudflaps/rally, so a trim can leave them off.
         """
+        with self.part("mudflaps", "rally") if self.current is None else nullcontext():
+            self._mudflaps(spec, bottom, reach)
+
+    def _mudflaps(self, spec, bottom, reach):
         half, wide = spec["track"]/2, spec["wheel_width"]/2
         for axle in spec["axles"]:
             z = axle - spec["arch_radius"] - .025          # just behind the wheel opening
@@ -762,7 +816,7 @@ class Atlas:
         self.rect["wheel"] = (a + g, y, side)
         self.cell = int(size/32)
         self.lens = int(size*.115)
-        self.swatches = ["black", "trim", "suit", "helmet", "tyre", "glass", "head", "brake", "indicator", "accent", "accent2", "metal", "cabin"]
+        self.swatches = ["black", "trim", "suit", "helmet", "tyre", "glass", "head", "brake", "indicator", "accent", "accent2", "metal", "cabin", "carbon"]
         if size - self.cell < max(2*(d*H + g) + d*W, y + side*.0):
             raise ValueError("Atlas overflow")
 
@@ -809,25 +863,173 @@ class Atlas:
 
 
 # ---------------------------------------------------------------- whole car
-def assemble(spec):
-    """Return {node: Mesh}. Level 0 to 2 come from one spec, level 3 is a box."""
-    out = {}
+KEEP = ("black", "tyre", "metal", "glass", "trim", "cabin", "head", "brake", "indicator")     # sheets carbon never covers
+
+
+def assemble(spec, trim=None):
+    """Return {node: Mesh}. Level 0 to 2 come from one spec, level 3 is a box.
+
+    trim is a resolved trim from trims(): it picks one option per slot, or "none", and may raise the body by "ride"
+    and turn the parts named in "carbon" to carbon. Without a trim every option of every slot is kept, each in its own node.
+    """
+    import parts as kit
+    out, catalog = {}, {}
+    pick = trim["parts"] if trim else None
+    carbon = set(trim.get("carbon", ())) if trim else set()
     for lv in range(3):
         skin = Skin(spec, lv).mesh
         if spec.get("extras"):
             spec["extras"](skin, lv)
+        kit.generic(skin, spec, lv)
+        for slot, options in skin.catalog.items():
+            have = catalog.setdefault(slot, [])
+            have += [o for o in options if o not in have]
         if lv == 0:
             out["openings"] = skin.openings
         parts = defaultdict(Mesh)
         for f in skin.faces:
+            own = part_of(f[0])
+            if own and pick is not None and pick.get(own[0]) != own[1]:
+                continue
+            if own and own[0] in carbon and isinstance(f[1], str) and f[1] not in KEEP:
+                f = (f[0], "carbon", f[2])
             parts[f[0]].faces.append(f)
         for part, m in parts.items():
-            m.hard = skin.hard if part == "body" else []
+            m.hard = skin.hard if base_of(part) == "body" else []
             out[f"{part}_lod{lv}"] = m
     out["body_lod3"] = far_box(spec)
+    ride = trim.get("ride", 0) if trim else 0
+    if ride:
+        lift = np.array((0, ride, 0))
+        for name, m in out.items():
+            if name in ("openings",):
+                continue
+            m.faces = [(a, b, [p + lift for p in q]) for a, b, q in m.faces]
+            m.hard = [(a + lift, b + lift) for a, b in m.hard]
     for lv, seg in enumerate((18, 14, 10)):
         out[f"wheel_lod{lv}"] = wheel(spec["wheel_radius"], spec["wheel_width"], spec["rim_radius"], seg)
+    out["catalog"] = catalog
     return out
+
+
+def panel(spec, name):
+    """The outline of a painted panel on the top sheet, as (z, x) points: hood, roof or boot. SPEC["panels"] can give its own."""
+    own = spec.get("panels", {}).get(name)
+    if own:
+        return [tuple(p) for p in own]
+    g, w = spec["cabin"], spec["width"]/2*.80
+    z0, z1 = spec["length"]
+    if name == "hood":
+        a, b = g["cowl"] + .02, z1 + .12
+        return [(a, -w), (b, -w*.92), (b, w*.92), (a, w)]
+    if name == "boot":
+        a, b = z0 - .12, g["tail"] - .02
+        return [(a, -w*.92), (b, -w), (b, w), (a, w*.92)]
+    if name == "hatch":                  # the tailgate of a hatchback or a van, on the rear sheet as (x, y)
+        y0 = float(curve(next(l["points"] for l in spec["lines"] if l["name"] == "lower"), z0)[1]) + .04
+        return [(-w*.95, y0), (w*.95, y0), (w*.95, spec["height"] + .05), (-w*.95, spec["height"] + .05)]
+    if name == "roof":
+        ends = sorted(p[1] for p in g["pillars"])
+        zs = np.linspace(ends[0], ends[-1], 8)
+        edge = [float(curve(g["roof"], z)[0])*.94 for z in zs]
+        return [(z, -x) for z, x in zip(zs, edge)] + [(z, x) for z, x in zip(zs[::-1], edge[::-1])]
+    raise ValueError(f"no panel {name!r}: use hood, roof or boot")
+
+
+def meshes_of(meshes):
+    """The geometry nodes of assemble()'s result, without its notes."""
+    return {k: m for k, m in meshes.items() if k not in ("openings", "catalog")}
+
+
+# ---------------------------------------------------------------- trims
+TRIM_KEYS = ("base", "paint", "carbon", "rims", "ride", "vinyl", "vinyl_color")
+CARBON = ("hood", "roof", "boot")             # painted panels of the skin; any slot name also works, for its part
+
+
+def panel_sheet(spec, name):
+    """The sheet a panel is painted on, and the outline there. A hatchback's or a van's boot is its tailgate, on the rear sheet."""
+    if name == "boot" and spec["cabin"]["tail"] - spec["length"][0] <= .40 and "boot" not in spec.get("panels", {}):
+        return "rear", panel(spec, "hatch")
+    return "top", panel(spec, name)
+# What every car offers beside its own parts. A preset may name an option a car lacks; it then goes without.
+PRESETS = {
+    "rally": {},
+    "stock": {"paint": "plain", "rims": "road", "ride": .025},
+    "street": {"base": "stock", "ride": 0, "front": "lip", "skirts": "sport", "wing": "lip", "rims": "split", "vinyl": "hockey"},
+    "sport": {"base": "stock", "ride": 0, "front": "canards", "skirts": "sport", "rear": "fins", "wing": "low", "hood": "vents",
+              "mirrors": "sport", "exhaust": "twin", "carbon": ["hood"], "rims": "mesh", "vinyl": "stripes"},
+    "track": {"base": "stock", "ride": 0, "front": "canards", "skirts": "wide", "rear": "fins", "wing": "high", "hood": "louvres",
+              "mirrors": "sport", "exhaust": "sport", "cage": "full", "carbon": ["hood", "roof", "wing", "mirrors"], "rims": "dish", "vinyl": "split"},
+    "attack": {"base": "stock", "ride": 0, "front": "canards", "skirts": "wide", "rear": "fins", "wing": "twin", "hood": "scoop",
+               "mirrors": "sport", "exhaust": "twin", "cage": "full", "carbon": ["hood", "boot", "wing"], "rims": "fan", "vinyl": "sash"},
+}
+
+
+class TrimError(ValueError):
+    pass
+
+
+def trims(spec, catalog):
+    """Every trim of a car, resolved: {name: {"parts": {slot: option or "none"}, "paint", "carbon", "rims", "ride"}}.
+
+    rally is the car as its file builds it: each slot's rally option, else its stock option, with the livery.
+    stock is the road car: each slot's stock option or nothing, plain paint, road rims and 2.5 cm more ride height.
+    SPEC["trims"] adds trims or changes these, key by key: {"stock": {"hood": "scoop"}, "gravel": {"base": "rally", "wing": "none"}}.
+    """
+    import paint as painter
+    own = spec.get("trims", {})
+    names = list(PRESETS) + [n for n in own if n not in PRESETS]
+    done = {}
+
+    def resolve(name, seen=()):
+        if name in done:
+            return done[name]
+        if name in seen:
+            raise TrimError(f"trim {name}: its base leads back to itself")
+        if name not in PRESETS and name not in own:
+            raise TrimError(f"no trim {name!r}: the car has {', '.join(names)}")
+        raw = {**PRESETS.get(name, {}), **own.get(name, {})}
+        if not NAME.match(name):
+            raise TrimError(f"trim {name!r}: use lower-case letters and digits")
+        base = raw.get("base")
+        if base:
+            t = resolve(base, seen + (name,))
+            t = {**t, "parts": dict(t["parts"]), "carbon": list(t["carbon"])}
+        elif name == "stock":
+            t = {"parts": {s: ("stock" if "stock" in o else "none") for s, o in catalog.items()}, "paint": "livery", "carbon": [], "rims": "car", "ride": 0,
+                 "vinyl": "none", "vinyl_color": None}
+        else:
+            t = {"parts": {s: next((x for x in ("rally", "stock") if x in o), "none") for s, o in catalog.items()},
+                 "paint": "livery", "carbon": [], "rims": "car", "ride": 0, "vinyl": "none", "vinyl_color": None}
+        strict = name in own           # the car's own trims must name real options, presets take what the car has
+        for key, value in raw.items():
+            if key == "base":
+                continue
+            if key in TRIM_KEYS:
+                t[key] = list(value) if key == "carbon" else value
+                continue
+            if key not in catalog:
+                if strict and key in own.get(name, {}):
+                    raise TrimError(f"trim {name}: the car has no slot {key!r}. Slots: {', '.join(catalog)}")
+                continue
+            if value != "none" and value not in catalog[key]:
+                if strict and key in own.get(name, {}):
+                    raise TrimError(f"trim {name}: slot {key} has no option {value!r}. Options: {', '.join(catalog[key])}, none")
+                value = t["parts"].get(key, "none")
+            t["parts"][key] = value
+        for panel in t["carbon"]:
+            if panel not in CARBON and panel not in catalog:
+                raise TrimError(f"trim {name}: carbon {panel!r} is neither a panel ({', '.join(CARBON)}) nor a slot")
+        if t["rims"] != "car" and t["rims"] not in painter.RIMS:
+            raise TrimError(f"trim {name}: no rims {t['rims']!r}. Rims: car, {', '.join(painter.RIMS)}")
+        if t["vinyl"] != "none" and t["vinyl"] not in painter.VINYLS:
+            raise TrimError(f"trim {name}: no vinyl {t['vinyl']!r}. Vinyls: none, {', '.join(painter.VINYLS)}")
+        if t["paint"] not in ("livery", "plain"):
+            t["paint"] = tuple(int(v) for v in t["paint"])
+        done[name] = t
+        return t
+
+    return {n: resolve(n) for n in names}
 
 
 def anchors(spec):
@@ -837,24 +1039,24 @@ def anchors(spec):
     return {"wheel_fr": (x, r, f), "wheel_fl": (-x, r, f), "wheel_rr": (x, r, b), "wheel_rl": (-x, r, b)}
 
 
-def seats(spec):
-    """Hip points for the driver and co-driver, which the game fills at runtime."""
-    return Skin(spec, 0).seats
+def seats(spec, ride=0.0):
+    """Hip points for the driver and co-driver, which the game fills at runtime. ride raises them with the body."""
+    return {k: (x, y + ride, z) for k, (x, y, z) in Skin(spec, 0).seats.items()}
 
 
-def report(spec, meshes):
+def report(spec, meshes, ride=0.0):
     tri = lambda m: sum(len(f[2]) - 2 for f in m.faces)
-    rows = {k: {"polygons": len(m.faces), "triangles": tri(m)} for k, m in sorted(meshes.items()) if k != "openings"}
+    rows = {k: {"polygons": len(m.faces), "triangles": tri(m)} for k, m in sorted(meshes_of(meshes).items())}
     return {
         "name": spec["name"], **{k: spec[k] for k in ("maker", "model_key", "display_name", "asset_stem") if k in spec}, "length": round(spec["length"][1] - spec["length"][0], 3), "width": spec["width"], "height": spec["height"],
         "wheelbase": round(max(spec["axles"]) - min(spec["axles"]), 3), "track": spec["track"],
         "physics_track": spec.get("physics_track", round(spec["track"] + .2, 3)), "wheel_radius": spec["wheel_radius"],
         "anchors": {k: [round(v, 4) for v in p] for k, p in anchors(spec).items()},
-        "seats": {k: [round(v, 4) for v in p] for k, p in seats(spec).items()},
+        "seats": {k: [round(v, 4) for v in p] for k, p in seats(spec, ride).items()},
         "coordinates": "metres, X right, Y up, Z forward, ground at 0",
         "lod_screen_size": [.09, .018, .0054, .0027], "meshes": rows}
 
 
-def save_report(spec, meshes, path):
+def save_report(spec, meshes, path, ride=0.0):
     with open(path, "w") as f:
-        json.dump(report(spec, meshes), f, indent=1)
+        json.dump(report(spec, meshes, ride), f, indent=1)

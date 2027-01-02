@@ -44,28 +44,35 @@ def blade(m, side, xs, y0, y1, out):
 
 
 def extras(m, lv):
-    # Ducktail: a low lip that follows the narrow deck
-    m.box("body", "accent", (-.60, .895, -2.33), (.60, .965, -2.06), taper=(.96, .30), shift=(0, -.09), mirror=False)
+    with m.part("wing", "stock"):                                                                             # ducktail: a low lip that follows the narrow deck
+        m.box("body", "accent", (-.60, .895, -2.33), (.60, .965, -2.06), taper=(.96, .30), shift=(0, -.09), mirror=False)
     if lv < 2:
-        m.box("body", "metal", (.79, .885, .22), (.92, .965, .31), taper=(.85, .7)); m.box("body", "black", (.70, .86, .24), (.81, .90, .29))
+        with m.part("mirrors", "stock"):
+            m.box("body", "metal", (.79, .885, .22), (.92, .965, .31), taper=(.85, .7)); m.box("body", "black", (.70, .86, .24), (.81, .90, .29))
         m.patch("lamps_brake", "rear", TAIL, .012, 3 if lv == 0 else 1)
-        m.tube("body", "metal", (.835, .175, .78), (.835, .175, -.76), .052, 8 if lv == 0 else 5)                # side pipe
+        with m.part("exhaust", "stock"):                                                                      # side pipe
+            m.tube("body", "metal", (.835, .175, .78), (.835, .175, -.76), .052, 8 if lv == 0 else 5)
+            if lv == 0:
+                m.disc("body", "black", (.835, .175, -.761), .042, (0, 0, -1), 8)
+                for z in (.62, .30, -.02, -.34, -.62):                                                        # heat shield bands
+                    m.box("body", "black", (.78, .205, z - .02), (.893, .232, z + .02))
         for x in (.53,):
             m.disc("lamps_head", "lens", (x, .535, m.surface("front", x, .535)[2] + .05), .082, (.10, 0, 1), 14 if lv == 0 else 8, .10)
     if lv == 0:
-        m.disc("body", "black", (.835, .175, -.761), .042, (0, 0, -1), 8)
-        for z in (.62, .30, -.02, -.34, -.62):                                                                    # heat shield bands
-            m.box("body", "black", (.78, .205, z - .02), (.893, .232, z + .02))
-        m.box("body", "top", (-.20, .84, .86), (.20, .945, 1.66), taper=(.72, .72), shift=(0, -.08), mirror=False)                 # power bulge with a slot at the back
-        m.box("body", "black", (-.14, .895, .868), (.14, .932, .852), mirror=False)
-        for x in (.14, .36):                                                                                      # rally lamps on a bar
-            m.disc("lamps_head", "spot", (x, .79, 2.17 - .12*x), .085, (0, .03, 1), 12, .09)
-        m.box("body", "black", (0, .695, 2.00), (.44, .72, 2.12))
+        with m.part("hood", "stock"):                                                                         # power bulge with a slot at the back
+            m.box("body", "top", (-.20, .84, .86), (.20, .945, 1.66), taper=(.72, .72), shift=(0, -.08), mirror=False)
+            m.box("body", "black", (-.14, .895, .868), (.14, .932, .852), mirror=False)
+        with m.part("lamps", "rally"):                                                                        # rally lamps on a bar
+            for x in (.14, .36):
+                m.disc("lamps_head", "spot", (x, .79, 2.17 - .12*x), .085, (0, .03, 1), 12, .09)
+            m.box("body", "black", (0, .695, 2.00), (.44, .72, 2.12))
         blade(m, "front", (.24, .38, .52, .64), .405, .45, .045); blade(m, "rear", (.24, .40, .56, .66), .495, .54, .045)   # small split bumpers
-        m.box("body", "black", (0, .27, 1.90), (.62, .288, 2.20), taper=(.97, 1))
+        with m.part("front", "rally"):
+            m.box("body", "black", (0, .27, 1.90), (.62, .288, 2.20), taper=(.97, 1))
         m.mudflaps(SPEC)
-        m.disc("body", "metal", (.33, *m.surface("top", .33, -1.99, .008)[1:]), .065, (0, 1, -.1), 10, .02, mirror=False)   # racing filler cap
-        for k in range(3):                                                                                        # wing vents behind the front wheels
+        with m.part("filler", "rally"):                                                                       # racing filler cap
+            m.disc("body", "metal", (.33, *m.surface("top", .33, -1.99, .008)[1:]), .065, (0, 1, -.1), 10, .02, mirror=False)
+        for k in range(3):                                                                                    # wing vents behind the front wheels
             z = .74 - .075*k
             x = m.surface("right", z, .56)[0]
             m.box("body", "black", (x - .02, .48, z - .018), (x + .012, .625, z + .022), shift=(0, -.03))

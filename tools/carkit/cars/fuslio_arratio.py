@@ -32,11 +32,13 @@ TAIL = [(.20, .555), (.70, .555), (.72, .655), (.20, .655)]
 
 
 def extras(m, lv):
-    # Twin fins with a low blade between them
+    # Twin fins belong to the body. The low blade between them is the wing.
     m.box("body", "accent2", (.60, .84, -2.02), (.63, 1.07, -1.46), taper=(.8, .5), shift=(0, -.10))
-    m.box("body", "accent", (0, 1.015, -2.00), (.60, 1.04, -1.74), taper=(1, .75), shift=(0, -.02))
+    with m.part("wing", "rally"):
+        m.box("body", "accent", (0, 1.015, -2.00), (.60, 1.04, -1.74), taper=(1, .75), shift=(0, -.02))
     if lv < 2:
-        m.box("body", "black", (.74, .86, .56), (.94, .95, .66), taper=(.88, .65)); m.box("body", "black", (.63, .855, .585), (.77, .885, .635))   # mirrors
+        with m.part("mirrors", "stock"):
+            m.box("body", "black", (.74, .86, .56), (.94, .95, .66), taper=(.88, .65)); m.box("body", "black", (.63, .855, .585), (.77, .885, .635))
         m.patch("lamps_head", "top", HEAD, .010, 3 if lv == 0 else 1)
         for x0 in ((.20, .45), (.47, .72)):
             m.patch("lamps_brake", "rear", [(x0[0], .555), (x0[1], .555), (x0[1], .655), (x0[0], .655)], .012, 1)
@@ -51,16 +53,20 @@ def extras(m, lv):
             z = -1.14 - .09*k
             y = m.surface("top", .25, z)[1]
             m.box("body", "black", (0, y + .002, z - .04), (.42, y + .026, z + .025), shift=(0, -.03))
-        for x in (.31, .47):                                             # low lamp row on the bumper
-            m.disc("lamps_head", "spot", (x, .345, 2.17), .062, (0, .03, 1), 12, .09)
-        m.box("body", "black", (.24, .25, 2.05), (.54, .285, 2.14))
-        m.box("body", "black", (0, .178, 1.80), (.74, .195, 2.13), taper=(.98, 1))                    # splitter
-        m.box("body", "top", (0, 1.06, -.06), (.13, 1.105, -.40), taper=(.9, .5), shift=(0, -.08))    # roof scoop
-        m.box("body", "black", (.015, 1.065, -.06), (.115, 1.09, -.057))
+        with m.part("lamps", "rally"):                                   # low lamp row on the bumper
+            for x in (.31, .47):
+                m.disc("lamps_head", "spot", (x, .345, 2.17), .062, (0, .03, 1), 12, .09)
+            m.box("body", "black", (.24, .25, 2.05), (.54, .285, 2.14))
+        with m.part("front", "rally"):                                   # splitter
+            m.box("body", "black", (0, .178, 1.80), (.74, .195, 2.13), taper=(.98, 1))
+        with m.part("roof", "rally"):                                    # roof scoop
+            m.box("body", "top", (0, 1.06, -.06), (.13, 1.105, -.40), taper=(.9, .5), shift=(0, -.08))
+            m.box("body", "black", (.015, 1.065, -.06), (.115, 1.09, -.057))
         m.mudflaps(SPEC)
-        for x in (.10, .22):
-            m.tube("body", "metal", (x, .33, -1.84), (x, .33, -2.07), .045, 8)
-            m.disc("body", "black", (x, .33, -2.071), .036, (0, 0, -1), 8)
+        with m.part("exhaust", "stock"):
+            for x in (.10, .22):
+                m.tube("body", "metal", (x, .33, -1.84), (x, .33, -2.07), .045, 8)
+                m.disc("body", "black", (x, .33, -2.071), .036, (0, 0, -1), 8)
 
 
 SPEC["extras"] = extras

@@ -26,7 +26,7 @@ SPEC = {
         "pillars": [(1.00, .36), (-.42, -.40), (-1.60, -1.08)],       # (z at the belt, z at the roof)
         "windows": [(-.37, .81), (-1.32, -.47)],
         "roof": [(-1.08, .50, 1.275, .065), (-.75, .555, 1.385, .065), (-.35, .585, 1.44, .065), (.02, .58, 1.425, .065), (.36, .545, 1.325, .07)],
-        "cowl_bulge": .20, "screen_bulge": .15, "tail_bulge": .09, "rear_bulge": .09, "tumble": .035, "screen_arc": (.050, .065), "banner": .85, "seat_z": -.22,
+        "cowl_bulge": .20, "screen_bulge": .15, "tail_bulge": .09, "rear_bulge": .09, "tumble": .035, "screen_arc": (.050, .050), "banner": .85, "seat_z": -.22,
     },
 }
 
@@ -36,20 +36,25 @@ LAMP, TAIL = (.668, .665, .124), (.64, .70, .085)                               
 
 def extras(m, lv):
     if lv < 2:
-        m.box("body", "accent2", (.79, .985, .60), (.945, 1.095, .70), taper=(.82, .70)); m.box("body", "black", (.68, .945, .63), (.83, 1.01, .69))
+        with m.part("mirrors", "stock"):
+            m.box("body", "accent2", (.79, .985, .60), (.945, 1.095, .70), taper=(.82, .70)); m.box("body", "black", (.68, .945, .63), (.83, 1.01, .69))
         n = 14 if lv == 0 else 8
         x, y, r = LAMP
         m.disc("lamps_head", "lens", (x, y, m.surface("front", x, y)[2] + .055), r, (.32, .40, 1), n, .15)
         x, y, r = TAIL
         m.disc("lamps_brake", "tail", (x, y, m.surface("rear", x, y)[2] - .025), r, (.30, .25, -1), n, .08)
     if lv == 0:
-        for x in (.36,):                                                                              # two fog lamps in the intake
-            m.disc("lamps_head", "spot", (x, .305, m.surface("front", x, .42)[2] + .005), .062, (.04, .03, 1), 12, .09)
-        m.box("body", "accent2", (-.15, 1.480, -.14), (.15, 1.56, -.46), taper=(.85, .5), shift=(0, -.07), mirror=False)     # roof scoop
-        m.box("body", "black", (-.13, 1.495, -.19), (.13, 1.535, -.137), mirror=False)
-        m.box("body", "black", (-.60, .215, 1.66), (.60, .240, 2.035), taper=(.94, 1), mirror=False)
+        with m.part("lamps", "rally"):                                                                # two fog lamps in the intake
+            for x in (.36,):
+                m.disc("lamps_head", "spot", (x, .305, m.surface("front", x, .42)[2] + .005), .062, (.04, .03, 1), 12, .09)
+        with m.part("roof", "rally"):                                                                 # roof scoop
+            m.box("body", "accent2", (-.15, 1.480, -.14), (.15, 1.56, -.46), taper=(.85, .5), shift=(0, -.07), mirror=False)
+            m.box("body", "black", (-.13, 1.495, -.19), (.13, 1.535, -.137), mirror=False)
+        with m.part("front", "rally"):
+            m.box("body", "black", (-.60, .215, 1.66), (.60, .240, 2.035), taper=(.94, 1), mirror=False)
         m.mudflaps(SPEC)
-        m.tube("body", "metal", (0, .30, -1.90), (0, .30, -2.11), .055, 10, mirror=False); m.disc("body", "black", (0, .30, -2.111), .045, (0, 0, -1), 10, mirror=False)
+        with m.part("exhaust", "stock"):
+            m.tube("body", "metal", (0, .30, -1.90), (0, .30, -2.11), .055, 10, mirror=False); m.disc("body", "black", (0, .30, -2.111), .045, (0, 0, -1), 10, mirror=False)
 
 
 SPEC["extras"] = extras

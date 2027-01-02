@@ -17,12 +17,15 @@ The tools are in `sector-c/car-game` on `main`, under `tools/carkit`, and the Go
     python3 build.py cars/mine.py /tmp/out --no-render   # checks only, about 6 s
     python3 build.py cars/mine.py /tmp/out --plain       # no livery, for traffic
     python3 build.py cars/mine.py /tmp/out --paint pearl # another paint finish than SPEC["paint"]
+    python3 build.py cars/mine.py /tmp/out --trim stock  # the road car; --list shows the slots, options and trims
 
 `measure.py srally2.zip` reprints the reference numbers from the user's own dump.
 
 ## Godot with C#
 
 The game uses Godot 4.8 with C#. Copy the GLB into the project, add a `CarVisual` node (`godot/addons/car_visual/CarVisual.cs`), set `Model` to the GLB, and feed it from the physics: `SteerAngle` (radians, positive right), `SetWheel(i, travel, spinRate)` with the order front left, front right, rear left, rear right, `HeadLampsOn` and `BrakeLampsOn`. It turns the model so the nose faces -Z, switches detail levels by distance and stops Godot from simplifying them. Copy `NAME_paint.tres` next to the GLB under the same name: CarVisual then shades the body with `car_paint.gdshader`, so the paint reacts to the angle of light and view. Without it the car falls back to the GLB's own material and Godot prints a warning.
+
+Each trim is its own GLB (`NAME_stock.glb` and so on). Set `Trim` on the CarVisual to load one from beside `Model`, and `ShowPart(slot, false)` takes a part off while the game runs.
 
 **Drivers are separate models, never part of a car.** Cars ship with empty seats, a steering wheel and two nodes, `seat_driver` and `seat_codriver`. `python3 crew.py OUT` writes `driver.glb` and `codriver.glb`, near-black figures that read by their outline. The game seats them while it runs with `SetOccupant(CarSeat.Driver, scene)`, and `ClearOccupant` or `TakeOccupant` empties the seat. Any other character works if it is posed sitting, faces +Z, has its origin at the hips and is at most 0.80 m from there to the top of the head and reaches at most 0.03 m below. The full rules are in `godot/addons/car_visual/README.md`.
 
@@ -72,6 +75,18 @@ Each pixel also gets a layer: the car's `paint`, sticker `vinyl`, `rubber` for b
 
 The tables are generated from our own numbers in `paintlut.py`. Never copy, convert or resample a paint table, texture or shader from another game into the repository or a build, even when studying how that game did it. Use such studies for the structure only.
 
+## Trims and parts
+
+Every car can be built as a rally car, a road car and tuned cars from one file. Make that possible from the start:
+
+1. **Every bolt-on goes in a slot.** Build each rally-only part inside `with m.part(slot, "rally"):` and each part the road car has too (mirrors, exhaust, a factory spoiler or bonnet scoop) inside `with m.part(slot, "stock"):`. Use the shared slot names: `wing`, `hood`, `front`, `skirts`, `rear`, `mirrors`, `exhaust`, `lamps`, `roof`, and a name of your own for anything else, such as `rack`. `m.mudflaps(SPEC)` is a part by itself. Lamps you want in both versions, the grille, bumpers and bodywork stay outside any part.
+2. **A part holds on to the bare car.** Never rest one part on another part of a different slot. The build checks every option alone against the bare car and names any that floats.
+3. **Measure the bare car.** Inside a part, `m.surface` and `m.under` see the car and the part being built, never other parts, so options don't move each other.
+4. **Generic options come free.** `parts.py` fits lips, canards, skirts, a diffuser, four wings, six hood shapes, sport mirrors, two exhausts and a roll cage to any car by measuring it, and `paint.VINYLS` gives four vinyl graphics drawn from its feature lines. Check them on the new car with `--trim street`, `sport`, `track` and `attack` and look at each sheet: a wing that clips a roof, or a scoop over a sunken bonnet, means the car needs `SPEC["panels"]` or a trim that leaves that option out.
+5. **Hood shape and finish are separate.** The `hood` slot gives the shape, `carbon` in a trim gives the finish, for panels (`hood`, `roof`, `boot`, which is the tailgate on a hatchback or van) and for any slot's parts. A vinyl is one choice for the whole car, bonnet included.
+6. **Say what the road car keeps.** `SPEC["trims"] = {"stock": {"hood": "stock"}}` and the like, key by key. Plain paint, `road` rims and 2.5 cm more ride height are the stock defaults.
+7. **Build `rally` and `stock` before you finish**, and read both sheets. The road car must look complete without its parts: no holes where a part used to cover one, and enough detail left.
+
 ## Workflow
 
 1. **Brief.** Settle the class (hatch, saloon, wedge, truck), era, drivetrain layout and mood. If the user gave none, choose and say so. If they gave reference pictures, read side proportions in wheel diameters: wheelbase, overhangs, belt height, roof height, screen angles. Then name the two or three shapes that make the car recognisable, such as three arcs or a wedge nose, and get those right before anything else.
@@ -79,8 +94,8 @@ The tables are generated from our own numbers in `paintlut.py`. Never copy, conv
 3. **Block in** `length`, `width`, `height`, `axles`, wheels and the belt line. Look only at the side view until the stance is right.
 4. **Shape** the feature lines, then nose and tail, then the cabin.
 5. **Check and look.** Run the build, open `NAME_sheet.png`, and compare every view with the brief. The checks catch holes, floating parts, budgets and too few crisp edges, not ugliness. Expect three to six rounds.
-6. **Paint** the livery, then add `extras` and `stickers`. Choose the car's fonts before the stickers, because wide faces change what fits.
-7. **Finish.** Set `SPEC["paint"]`, then look at levels 1 to 3 on the sheet, run once with `--final` and once with `--plain`. Load the GLB in Godot and look at it from the front and the chase camera: Godot hides the backs of faces, so it shows gaps that the sheet does not. Give the user the sheet, the GLB and `NAME_paint.tres`.
+6. **Paint** the livery, then add `extras` and `stickers`, with every bolt-on in a part. Choose the car's fonts before the stickers, because wide faces change what fits.
+7. **Finish.** Set `SPEC["paint"]`, then look at levels 1 to 3 on the sheet, run once with `--final`, once with `--plain` and once with `--trim stock`. Load the GLB in Godot and look at it from the front and the chase camera: Godot hides the backs of faces, so it shows gaps that the sheet does not. Give the user the sheet, the GLB and `NAME_paint.tres`.
 
 ## Spec reference
 
@@ -104,6 +119,8 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 | `cabin.seats` | Optional. `drive`: "left" or "right". `x`, `z`, `drop` move the hip points. They are set from the roof down by default |
 | `fonts` | Font file per role, such as `text`, `number`, `sponsor`. See Lettering in `tools/carkit/README.md` |
 | `paint` | `solid`, `metallic`, `pearl`, `matte` or `standard`, or a dict with `type` and the numbers to change. See Paint finishes in `tools/carkit/README.md` |
+| `trims` | Changes to the preset trims, or new ones: slot names with an option or `"none"`, and `base`, `paint`, `carbon`, `rims`, `vinyl`, `vinyl_color`, `ride`. See Trims and parts in `tools/carkit/README.md` |
+| `panels` | Optional outlines of the `hood`, `roof` and `boot` on the top sheet as `(z, x)` points, for carbon |
 
 `extras(m, lv)` adds parts per level with `m.box`, `m.disc`, `m.tube`. `m.surface("front", x, y, out)` returns a point on the finished skin, so use it for lamps on curved panels instead of guessing Z. `m.under(x, z)` returns the lowest point of the body there. Go a centimetre past either point, so the part ends inside the skin. Always hang the flaps with `m.mudflaps(SPEC)`, which finds the floor and flank by itself. Never place them by hand. Give a mirror a stem that ends inside the door. `m.patch(part, side, four corners, out)` lays a shaped lamp or badge on the skin and keeps that side's paint projection. Put lights in the parts `lamps_head` and `lamps_brake`. Everything in `lamps_brake` glows under braking, so keep indicators in `body`. Colors are swatch names such as `black`, `metal`, `accent`. Drop small parts from level 1 and keep the wing and its stems at level 2, or it floats.
 
@@ -133,6 +150,9 @@ Author space is X right, Y up, Z forward, ground at 0, Z = 0 halfway between the
 | Paint looks faded or grey in a metallic or pearl | The glow around the highlight is too white for a dark color. Raise `tint` towards 1, or lower `flake` |
 | Flanks too dark in metallic | Lower `flop` |
 | Chrome or a sticker panel shades like body paint | Pass `finish="metal"` or `finish="vinyl"` to the call that draws it |
+| "part options float when fitted alone" | That option rests on another slot's part, or hangs in the air without its rally neighbours. Run it into the skin |
+| The stock build fails the outside ray check | A part used to hide a fold or a hole in the skin. The message gives the spot: fix the skin there |
+| A generic wing or scoop clips the car | Give `SPEC["panels"]` a hood of its own, or leave that option out of the car's trims |
 | Body plain and satin in Godot, with a warning about a missing table | Copy `NAME_paint.tres` next to the GLB with the same name, or set `PaintTable` on the CarVisual |
 
 To model by hand in Blender instead, import the GLB as a base, keep the node names, symmetry and budgets, and keep each panel on its flat projection.
@@ -162,13 +182,14 @@ Every car belongs to an invented maker that stands in for a real one. `tools/car
 
 ## Later: wheel swaps
 
-Each car has four wheel anchors: `wheel_fl`, `wheel_fr`, `wheel_rl` and `wheel_rr`. Keep those names and each car's wheel radius fixed, so that wheels can be swapped later. For now, wheels are painted from the car's own sheet.
+Each car has four wheel anchors: `wheel_fl`, `wheel_fr`, `wheel_rl` and `wheel_rr`. Keep those names and each car's wheel radius fixed, so that wheels can be swapped later. For now, wheels are painted from the car's own sheet, and a trim picks a rim design (`road`, `steel`, `split`, `mesh`, `dish`, `fan`) for that picture.
 
 ## Rules
 
 - Cars must be original. Never copy ROM meshes or textures into the repository or a build, and don't trace them. Use the measurements only.
 - Invent car names, sponsors and logos. Don't use real brands unless the user says they have the rights.
 - Paint tables come only from `paintlut.py` and our own numbers. Never ship another game's paint tables or shaders.
+- Another game's car files may show which parts swap and how many choices each has. Use that list only. Model, paint and name every part ourselves, and never copy, convert or ship such files.
 - Letter cars only in open-source fonts (SIL OFL or Apache 2.0) chosen for that car, two or three per car, each with its licence file. Avoid default faces such as Inter, Roboto, Arial and Montserrat.
 - Report what the checks printed, including failures.
 - If you can't run the build, write the spec and tell the user which command to run, then read the sheet and the checks they send back. Never say a car passes before you have seen its output.
