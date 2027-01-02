@@ -30,6 +30,14 @@ REGIONS = {
             grass=((62, 68, 40), (112, 112, 66)), rock=((70, 70, 72), (148, 142, 132)), concrete=(158, 156, 150), bark=(112, 100, 88), rail=(150, 152, 152), boards=(98, 72, 52),
             leaf=dict(conifer=((28, 40, 31), (70, 88, 60)), pine=((34, 46, 29), (84, 98, 56)), aspen=((104, 84, 26), (186, 150, 52)), bush=((52, 58, 32), (110, 104, 52)), tuft=((80, 84, 48), (142, 138, 86))),
             sky=(50, 108, 190), haze=(180, 198, 218), cloud=(250, 250, 250), clouds=.35, fog=.00008, shadow=.66)),
+    # A plateau above a canyon: pale dust, grey-green scrub and low round junipers, a few tall pines, and red and cream rock in level beds.
+    "desert": dict(
+        cliff="layered", forested=.05, woods=.16, treeline=900, snowline=5000, mix=dict(juniper=8, pinyon=4, pine=1), yellow_line=True,
+        palette=dict(
+            road=dict(Tarmac=(78, 75, 73), Gravel=(124, 100, 80), Dirt=(116, 86, 66)), shoulder=(120, 96, 74), earth=(112, 82, 60),
+            grass=((88, 66, 44), (124, 96, 64)), rock=((112, 92, 74), (192, 166, 134)), concrete=(170, 150, 126), bark=(112, 92, 74), rail=(124, 96, 74), boards=(112, 82, 58),
+            leaf=dict(juniper=((36, 42, 26), (82, 86, 54)), pinyon=((32, 40, 27), (72, 80, 50)), pine=((40, 48, 28), (98, 106, 56)), bush=((56, 60, 42), (108, 108, 78)), tuft=((112, 90, 50), (172, 146, 90))),
+            sky=(52, 108, 190), haze=(176, 190, 212), cloud=(250, 250, 250), clouds=.3, fog=.00008, shadow=.66)),
 }
 
 

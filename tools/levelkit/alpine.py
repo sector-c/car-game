@@ -6,6 +6,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
+import lodges
 import textures as tx
 from levelkit import CELL, SIDES as COUNTRY, TILE, Level, grid_tris, nearest, normals
 from mesh import box, panel, strip
@@ -245,6 +246,10 @@ class Alpine(Level):
             return True
         for s, off in self.spec.get("church", []):
             place(s, off, 0, (8.5, 15, 7.5), "church")
+        for kind in ("lodge", "cabin"):                   # (distance, metres right of the road's middle), with the front to the road
+            for s, off in self.spec.get(kind + "s", []):
+                if not place(s, off, (1 if off < 0 else -1)*math.pi/2, lodges.SIZES[kind], kind):
+                    print(f"FAIL no room for the {kind} at {s} m: move it, or find flatter ground")
         for a, b, side in self.spec.get("villages", []):
             for sign in {"left": (-1,), "right": (1,), "both": (-1, 1)}[side]:
                 for row, gap in ((11.5, 17), (30, 21), (50, 26)):
@@ -331,7 +336,7 @@ class Alpine(Level):
             k = nearest(at, r.pos[:, [0, 2]])[1]*STEP
             for h, s in zip(self.houses, k):
                 if a <= s < b:
-                    {"church": church}.get(h["kind"], chalet)(self, town, h)
+                    {"church": church, "cabin": lodges.cabin, "lodge": lodges.lodge}.get(h["kind"], chalet)(self, town, h)
         for s, off in self.spec.get("bales", []):
             if a <= s < b:
                 for n in range(3):

@@ -15,6 +15,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `levels/lantern_bay.py` | A finished city level: a shopping street, a raised expressway, a cutting and a tunnel |
 | `levels/murmel_ring.py` | A finished alpine circuit of 7.3 km: villages, a climb through the wood, a gallery, gravel over the pass. Takes one to two minutes to build |
 | `levels/anvil_valley.py` | A finished valley circuit of 2.3 km under a granite wall, two thirds tarmac and one third dirt. Also builds as the Rockies or the Alps with `--region` |
+| `levels/ochre_rim.py` | A finished dirt circuit of 2.3 km along the rim of a desert canyon |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
@@ -123,6 +124,7 @@ Not all mountains are the same. `region` in an alpine level sets the rock, the g
 | `alps` | Cool grey walls, snow on the peaks | Tall spruce, some larch and broadleaf. Meadows above the woods | Green turf, white centre line |
 | `sierra` | Pale, sheer, warm granite, no snow | Tall pines with bare trunks, some fir and oak, far up the slopes | Dry golden grass, yellow centre line |
 | `rockies` | Limestone in light and dark steps, snow on the ledges | Dark spruce, yellow aspen | Grey-green grass, yellow centre line |
+| `desert` | Flat beds of red, pale and grey rock | A few low junipers and pinyon pines | Brown earth, blond grass, yellow centre line |
 
 These keys need a `region`:
 
@@ -132,7 +134,13 @@ These keys need a `region`:
 | `runoff` | A roadside for `left` and `right`: 9 m of gravel outside a corner |
 | `forested`, `slope_trees` | How much of the far slopes is wood, and how many real trees stand on the nearest ones |
 | `spruce` | Size of the spruces, 1 is 5 to 20 m |
+| `cabins`, `lodges` | `(distance, offset)` of log cabins (12.5 by 8 m) and white lodges (40 by 11 m), offset right of the middle of the road. Their fronts face it. They need fairly flat ground, about 25 and 44 m out, and the build prints `FAIL` where there is none |
+| `canyon` | `dict(bearing=, at=, width=, depth=)`: a canyon beside the road. `bearing` points from the middle of the map to the far rim, and `at` is how many metres out the near rim lies. The road may run past it, because the ground near the road stays level. It takes the place of `rim` and `peaks` |
+| `mesas` | With a `canyon`: flat-topped hills, `dict(bearing=, far=, width=, height=)` |
+| `canyon_light` | How bright the canyon's rock is, .46 unless set |
 | `yellow_line`, `brand` | Centre line and corner boards in yellow, and the name on tapes and boards |
+
+Levels with a region get finer road paint: dashes of 3 m, a double line in and near corners, and dusty edges. Where the surface changes, the two meet along a ragged slant with gravel carried onto the tarmac. To leave a highway for a loose road, add a `highway` spur on the outside of a bend: `dict(kind="highway", at=1318, side="left", bend=30, rise=5)`. Here `at` is where the race starts to bend away, and the highway runs straight on from there with its width, lines and guardrails. Boards turn the race onto the loose road on its shoulder. With `joins=True` the highway comes in from behind, and `at` is where the race has finished bending onto it. Put the surface change where the two part, about 25 m on. `--check` says the exact distance. `bend` and `rise` turn and lift the highway further on, so that it can be seen over the boards. It takes no `angle`, because the bend sets it. `levels/anvil_valley.py` has both, and `levels/ochre_rim.py` is a canyon.
 
 `--check` says on how much of the road the first rock stands ahead. 30 to 40% is good. Turn straights towards it, or move it, and keep the trees on the inside of the bend thin. The full build also says how much of the road lies in tree shade, where 15 to 30% is good.
 
@@ -181,6 +189,7 @@ A road with nothing opening off it looks like a test track. `spurs` adds side ro
 | `farm_gate` | country | 4.2 m, 90, 24, 7 | `gate` | verge |
 | `track_entrance` | country | 5 m, 70, 40, 7 | `bales` | verge |
 | `spectator_lane` | country | 3 m, 90, 30, 4 | `tape` | verge |
+| `highway` | alpine with a `region` | the road's own, set by the bend, 150, set by the bend | `banners` | guardrails and painted lines |
 
 | Key | Meaning |
 |---|---|
@@ -189,7 +198,7 @@ A road with nothing opening off it looks like a test track. `spurs` adds side ro
 | `angle` | Degrees from the driving direction: 90 is square, less leaves forward, more comes in from behind |
 | `width`, `length`, `bend` | Metres, and degrees it turns over its length, right positive |
 | `block` | Metres in from the road's edge where the barrier stands. Left out, it stands just clear of the corners |
-| `barrier` | `jersey` (red and white blocks with a no-entry sign), `boom` (a gate arm), `fence` (a site fence), `cones`, `tape`, `gate` (a wooden field gate), `bales`, `logs`, or `forcefield` |
+| `barrier` | `jersey` (red and white blocks with a no-entry sign), `boom` (a gate arm), `fence` (a site fence), `cones`, `tape`, `gate` (a wooden field gate), `bales`, `logs`, `banners` (printed boards on stone blocks, alpine levels only), or `forcefield` |
 | `rise` | Metres it climbs (or falls, below 0) over its length. For ramps |
 | `corner` | Radius of the kerb where it meets the road. A corner under 50 degrees gets a gore instead |
 | `fence` | Country spurs only: `rail` (wooden posts and rails), `tape` or `none`. It lines both sides up to the barrier and runs on along the field's edge past each end, so that the barrier doesn't stand alone in the grass. `rail` behind a gate, bales or logs, `tape` otherwise |

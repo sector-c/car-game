@@ -34,6 +34,9 @@ import regions
 from valley import SIDES as VALLEY_SIDES
 from valley import STYLES, Valley
 from valley import materials as valley_materials
+from canyon import Canyon
+from canyon import materials as canyon_materials
+import highway
 from photos import load
 from mesh import Bag, box, panel, strip
 from route import STEP, Lap, outside, pace_notes, surface_height
@@ -56,9 +59,12 @@ def validate(spec):
     if spec.get("place", "country") not in ("country", "city", "alpine"):
         wrong.append(f"place: {spec['place']!r} should be country, city or alpine")
     if spec.get("place") == "alpine":
-        wrong += [f"{key}: an alpine level needs it" for key in ("rim", "peaks", "treeline", "snowline") if key not in spec]
+        need = ("treeline", "snowline") if "canyon" in spec else ("rim", "peaks", "treeline", "snowline")
+        wrong += [f"{key}: an alpine level needs it" for key in need if key not in spec]
     if "region" in spec and (spec["region"] not in regions.REGIONS or spec.get("place") != "alpine"):
         wrong.append(f"region: {spec['region']!r} should be {', '.join(regions.REGIONS)}, in an alpine level")
+    if "canyon" in spec and ("region" not in spec or not {"bearing", "at", "width", "depth"} <= set(spec["canyon"])):
+        wrong.append("canyon: it needs a level with a region, and bearing, at, width and depth")
     for c in spec.get("cliffs", []):
         if "region" not in spec or not {"bearing", "far", "width", "height"} <= set(c) or c.get("style", "granite") not in STYLES:
             wrong.append(f"cliffs: {c} needs a level with a region, bearing, far, width and height, and a style out of {', '.join(STYLES)}")
@@ -81,6 +87,10 @@ def validate(spec):
         if q.get("kind") not in spurs.KINDS:
             wrong.append(f"{tag} kind: {q.get('kind')!r} is not one of {', '.join(spurs.KINDS)}")
             continue
+        if q["kind"] == "highway" and "region" not in spec:
+            wrong.append(f"{tag} kind: highway needs a level with a region")
+        if q["kind"] == "highway" and "angle" in q:
+            wrong.append(f"{tag} angle: a highway runs on from the road at `at`, so the race's own bend sets its angle")
         if (q["kind"] in spurs.CITY) != city:
             wrong.append(f"{tag} kind: {q['kind']} is for {'city' if q['kind'] in spurs.CITY else 'country and alpine'} levels")
         base = {**spurs.KINDS[q["kind"]], **q}
@@ -233,6 +243,8 @@ def materials(g, spec, seed):
         alpine_materials(g, spec, seed, m)
     if "region" in spec:
         valley_materials(g, spec, seed, m)
+    if "canyon" in spec:
+        m["strata"] = canyon_materials(g, spec, seed, m)
     m["paint"] = g.material("overlay_paint", tx.paint(seed + 6), alpha="BLEND")
     if city or spec.get("yellow_line"):
         m["paint_yellow"] = g.material("overlay_paint_yellow", tx.paint(seed + 6, ct.YELLOW), alpha="BLEND")
@@ -311,7 +323,16 @@ def build_chunk(lv, a, b, far, bag, road, over):
             U = road_uv(lv, seg)
         road.add("road_" + name, Q, strip(P), U, road_tint(lv, Q))
     # the next surface fades in over the last 10 m of this one
-    for s in np.flatnonzero(lv.surface[1:] != lv.surface[:-1]) + 1:
+    country_road = isinstance(lv, Valley)
+    if country_road:
+        for s in lv.turnoffs:
+            if a <= s*STEP < b:
+                highway.changeover(lv, s, over)
+        loose = next((n for n in sorted(set(lv.surface)) if not highway.hard(n)), None)
+        if loose:
+            highway.dust(lv, a, b, over, "blend_" + loose.rstrip("2"))
+        highway.markings(lv, a, b, over)
+    for s in [] if country_road else np.flatnonzero(lv.surface[1:] != lv.surface[:-1]) + 1:
         if a <= s*STEP < b and s > 5:
             seg = np.arange(s - 5, s + 1)
             P, U = lv.road_strip(seg, lift=.012)
@@ -372,7 +393,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
     # painted lines, on tarmac only
     half = r.width[i]/2
     hard = np.array([lv.surface[k].startswith(("Tarmac", "Wet", "Tunnel")) for k in i])
-    for k in np.flatnonzero(hard[:-1] & hard[1:]):
+    for k in [] if country_road else np.flatnonzero(hard[:-1] & hard[1:]):
         seg = i[k:k + 2]
         lines = [(u, .07) for u, side in ((-1 + .30/half[k], "left"), (1 - .30/half[k], "right")) if not (lv.mouth[side][seg[0]] and lv.mouth[side][seg[1]])]
         bend = abs(r.curv[seg[0]]) > 1/70
@@ -758,8 +779,9 @@ def main():
     if spec.get("time") == "night":
         spec["_night"] = {**(CITY_NIGHT if spec.get("place") == "city" else NIGHT), **spec.get("night", {})}
         spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
-    lv = {"city": City, "alpine": Valley if "region" in spec else Alpine}.get(spec.get("place"), Level)(spec)
+    lv = {"city": City, "alpine": (Canyon if "canyon" in spec else Valley) if "region" in spec else Alpine}.get(spec.get("place"), Level)(spec)
     lv.corners = lv.route.corners()
+    lv.turnoffs = highway.turnoffs(lv) if isinstance(lv, Valley) else {}
     notes = pace_notes(lv.route)
     lv.laps = [layout(lv, q) for q in spec.get("layouts", [])]
     for v in lv.roads[1:]:
@@ -856,6 +878,8 @@ def main():
         g.mesh(f"land_{n:02d}", [dict(pos=Q, tri=t, uv=U/lv.tile[name], col=col, nrm=N, material=mats[name]) for name, t, U in parts if len(t)])
         tris += len(T)
     if isinstance(lv, Alpine):
+        if isinstance(lv, Canyon):
+            lv._rock = mats["strata"]
         tris += lv.mountains(g, seed + 200)
     tris += spurs.build(lv, g, mats, lambda P: road_tint(lv, P), Bag)
     solid = sum(drive(v, g) for v in lv.roads)
