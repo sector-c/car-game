@@ -1,6 +1,6 @@
 # levelkit
 
-Builds original levels the way the Hakone course we studied was built: one road, roadsides and hills that follow it, layers of plants, and sunlight baked into the models. One Python file per level goes in, a folder that Godot can drive comes out. City levels follow what we measured in two city courses, and alpine levels a 7 km circuit. The choices are explained for [the mountain](../../docs/hakone/construction.md), [the city](../../docs/city/construction.md) and [the alpine circuit](../../docs/alpine/construction.md).
+Builds original levels the way the Hakone course we studied was built: one road, roadsides and hills that follow it, layers of plants, and sunlight baked into the models. One Python file per level goes in, a folder that Godot can drive comes out. City levels follow what we measured in two city courses, and alpine levels a 7 km circuit. The choices are explained for [the mountain](../../docs/hakone/construction.md), [the city](../../docs/city/construction.md), [the forest valley and the mountain regions](../../docs/valley/construction.md) and [the alpine circuit](../../docs/alpine/construction.md).
 
     pip install numpy pillow
     python3 build.py levels/cedar_pass.py /tmp/out --check            # map and checks, about 5 seconds
@@ -14,6 +14,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `levels/cedar_pass.py`, `levels/frost_hollow.py` | Two finished levels to copy from: a wooded mountain pass with a gravel crest, and a snow stage |
 | `levels/lantern_bay.py` | A finished city level: a shopping street, a raised expressway, a cutting and a tunnel |
 | `levels/murmel_ring.py` | A finished alpine circuit of 7.3 km: villages, a climb through the wood, a gallery, gravel over the pass. Takes one to two minutes to build |
+| `levels/anvil_valley.py` | A finished valley circuit of 2.3 km under a granite wall, two thirds tarmac and one third dirt. Also builds as the Rockies or the Alps with `--region` |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
@@ -21,6 +22,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `fronts.py` | Sixteen Japanese building fronts, put together from photos of walls and windows. `python3 fronts.py sheet.png` draws them all |
 | `gate.py` | The race gantry over the start, the finish and the checkpoints |
 | `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
+| `valley.py`, `regions.py` | Alpine levels with a `region`: great rocks, tall trees in groups, sharp tree shadows, gravel run-off, and the look of each part of the world |
 | `stores.py` | The 48 stores of a city: names, fronts, and the signs they hang out. Lettered with the faces in [signkit](../signkit/README.md) |
 | `photos/`, `photos.py` | Free photo textures (CC0, public domain) from ambientCG and Poly Haven, and the script that fetches and prepares them. [SOURCES.md](photos/SOURCES.md) lists every one |
 | `textures.py`, `citytex.py` | Brings the photos to the level's colours, and paints what has no photo: wear, road paint, signs, glow at night |
@@ -111,6 +113,28 @@ Set `place="alpine"`. Everything of a country level works, and three more roadsi
 | `fast` | `True` allows straights up to 500 m, and only 15% corners |
 
 Keep `fog` between .00007 and .00013, or the peaks disappear, and give the game's camera a `Far` of about 7000. Tarmac corners under 130 m radius get kerbs. The names on the flags, boards and tapes are set in `alpine.py`.
+
+### Regions
+
+Not all mountains are the same. `region` in an alpine level sets the rock, the ground, the trees, the colours and the road markings of one part of the world. Anything the file says itself wins, also single colours in `palette`. `--region NAME` builds a level with a region as if it stood in another one.
+
+| `region` | Rock | Trees | Ground and road |
+|---|---|---|---|
+| `alps` | Cool grey walls, snow on the peaks | Tall spruce, some larch and broadleaf. Meadows above the woods | Green turf, white centre line |
+| `sierra` | Pale, sheer, warm granite, no snow | Tall pines with bare trunks, some fir and oak, far up the slopes | Dry golden grass, yellow centre line |
+| `rockies` | Limestone in light and dark steps, snow on the ledges | Dark spruce, yellow aspen | Grey-green grass, yellow centre line |
+
+These keys need a `region`:
+
+| Key | Meaning |
+|---|---|
+| `cliffs` | Great rocks, the landmark first: `dict(bearing=, far=, width=, height=)` from the middle of the map, and if wanted `depth`, `face` (the compass bearing the sheer side looks to), `style` (`granite` or `layered`), `skirt` (height of the wooded slope at its foot as a share of the rock's) and `seed`. Keep `far` above half the map plus half the rock |
+| `runoff` | A roadside for `left` and `right`: 9 m of gravel outside a corner |
+| `forested`, `slope_trees` | How much of the far slopes is wood, and how many real trees stand on the nearest ones |
+| `spruce` | Size of the spruces, 1 is 5 to 20 m |
+| `yellow_line`, `brand` | Centre line and corner boards in yellow, and the name on tapes and boards |
+
+`--check` says on how much of the road the first rock stands ahead. 30 to 40% is good. Turn straights towards it, or move it, and keep the trees on the inside of the bend thin. The full build also says how much of the road lies in tree shade, where 15 to 30% is good.
 
 ## Roads that branch off
 

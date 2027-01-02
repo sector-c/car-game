@@ -142,7 +142,7 @@ class Alpine(Level):
         rock = mix(np.array(p["rock"][0]), np.array(p["rock"][1]), np.clip(tone, 0, 1))
         grass = mix(np.array(p["grass"][0])*.80, np.array(p["grass"][1])*.86, np.clip(.6*broad(.06, 4, 1.4) + .4*fine, 0, 1))
         wood = np.array(p["leaf"]["conifer"][0])*(.45 + .75*small(.003, 5, .3)[..., None])
-        a = mix(grass, wood, step(broad(.05, 6, 1.5) + .22*step(H2, k["treeline"], k["treeline"] - 250), .52, .60)*(H2 < k["treeline"]))
+        a = mix(grass, wood, step(broad(.05, 6, 1.5) + .22*step(H2, k["treeline"], k["treeline"] - 250), .52 - k.get("forested", 0), .60 - k.get("forested", 0))*(H2 < k["treeline"]))
         a = mix(a, np.array(p["earth"])*.55 + np.array(p["rock"][0])*.45, step(H2, k["treeline"] + 60, k["treeline"] + 330)*.6)
         a = mix(a, rock, bare)
         # snow lies on what is gentle enough to hold it, and fills the gullies further up
@@ -691,12 +691,12 @@ def flag(lv, bag, p, f, n):
 def materials(g, spec, seed, m):
     """What an alpine level needs on top of a country one."""
     p = spec["palette"]
-    night = spec.get("time") == "night"
+    night, brand = spec.get("time") == "night", spec.get("brand", "MURMEL RING")
     photo = lambda name, tone, keep=.5, contrast=1.05: image(toned(name, tone, 1024, contrast, keep))
     m["cliff"] = g.material("cliff", photo("cliff", (np.array(p["rock"][0]) + np.array(p["rock"][1]))*.47, .15, 1.15))
     m["turf"] = g.material("turf", tx.grass(seed + 3, p), double=True)
     m["grass"] = g.material("grass", tx.hillside(seed + 3, p))
-    m["tape"] = g.material("tape", tape(), rough=.5, double=True)
+    m["tape"] = g.material("tape", tape(brand), rough=.5, double=True)
     m["net"] = g.material("net", net(), alpha="MASK", cutoff=.4, rough=.6, double=True)
     m["boulder"] = g.material("boulder", photo("cliff", (np.array(p["rock"][0])*.4 + np.array(p["rock"][1])*.9), .4, 1.2))
     m["pave"] = g.material("pave", photo("paving", (104, 101, 95), .4))
@@ -713,13 +713,13 @@ def materials(g, spec, seed, m):
     m["hay"] = g.material("hay", photo("grass", (176, 148, 88), .1, 1.1), rough=1)
     m["cabin"] = g.material("cabin", cabin(), rough=.3)
     m["kerb"] = g.material("kerb", kerb(seed + 20), rough=.8)
-    m["adverts"] = g.material("adverts", adverts(), rough=.6)
+    m["adverts"] = g.material("adverts", adverts(brand), rough=.6)
     window, glow = panes(seed + 21, night)
     m["pane"] = g.material("pane", window, glow=glow, rough=.35)
     m["door"] = g.material("door", door(p), rough=.8)
     m["flowers"] = g.material("flowers", flowers(seed + 22), alpha="MASK", cutoff=.4, double=True)
     m["clock"] = g.material("clock", clock(), rough=.5)
-    m["banner"] = g.material("banner", banner(), rough=.8)
+    m["banner"] = g.material("banner", banner(brand), rough=.8)
 
 
 def kerb(seed, n=512):
@@ -729,10 +729,11 @@ def kerb(seed, n=512):
     return image(a*(1 - .45*worn)*(.82 + .25*noise(n, .03, seed + 1, .8)[:n//2, :, None]))
 
 
-def adverts(w=1024, h=256):
+def adverts(brand, w=1024, h=256):
     im = Image.new("RGB", (w, h*len(BOARDS)))
     d = ImageDraw.Draw(im)
     for k, (text, role, back, ink) in enumerate(BOARDS):
+        text = text if k else brand
         d.rectangle([0, k*h, w, (k + 1)*h], fill=back)
         d.rectangle([10, k*h + 10, w - 11, (k + 1)*h - 11], outline=ink, width=6)
         size = 170
@@ -743,11 +744,11 @@ def adverts(w=1024, h=256):
     return im
 
 
-def tape(w=2048, h=96):
+def tape(brand, w=2048, h=96):
     """Barrier tape: white, red edges, and the circuit's own name over and over."""
     im = Image.new("RGB", (w, h), (232, 232, 228))
     d = ImageDraw.Draw(im)
-    for k, (text, ink) in enumerate((("MURMEL RING", (178, 32, 34)), ("MOTOGI", (40, 42, 48)), ("MURMEL RING", (178, 32, 34)), ("BRAMONTI", (20, 92, 62)))):
+    for k, (text, ink) in enumerate(((brand, (178, 32, 34)), ("MOTOGI", (40, 42, 48)), (brand, (178, 32, 34)), ("BRAMONTI", (20, 92, 62)))):
         f = face("autobahn", 52)
         x = d.textbbox((0, 0), text, font=f)
         d.text((w*(k + .5)/4 - (x[0] + x[2])/2, h/2 - (x[1] + x[3])/2), text, font=f, fill=ink)
@@ -823,7 +824,7 @@ def clock(n=256):
     return im
 
 
-def banner(n=256):
+def banner(brand, n=256):
     im = Image.new("RGB", (4*n, 4*n), (250, 246, 236))
     d = ImageDraw.Draw(im)
     for k, (a, b) in enumerate((((178, 32, 34), (250, 246, 236)), ((28, 66, 128), (250, 246, 236)), ((250, 246, 236), (178, 32, 34)), ((240, 184, 40), (30, 34, 44)))):
@@ -831,7 +832,7 @@ def banner(n=256):
         d.rectangle([x, 0, x + n, 4*n], fill=a)
         d.polygon([(x + 30, 3*n + 120), (x + n/2, 3*n - 40), (x + n - 30, 3*n + 120)], fill=b)          # a peak
         t = Image.new("L", (4*n - 300, n), 0)
-        ImageDraw.Draw(t).text(((4*n - 300)/2, n/2), "MURMEL RING", font=face("tall", 150), fill=255, anchor="mm")
+        ImageDraw.Draw(t).text(((4*n - 300)/2, n/2), brand, font=face("tall", 150), fill=255, anchor="mm")
         t = t.rotate(90, expand=True)
         im.paste(b, (x, 10), t)
     return im
