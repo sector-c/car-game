@@ -5,23 +5,24 @@ The facades and signs come as two pictures, what you see by day and the light th
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import fronts
 from photos import FACADES, load, toned
 from stores import CREAM, GOLD, GREEN, INK, NAVY, ORANGE, PINK, PLUM, RED, SKY, WHITE, dim, missing, phone, upright, write
 from textures import image, mix, noise, step
 
-STYLES = tuple(FACADES)
 BAY, FLOOR = 3.2, 3.4                       # metres per window and per storey
-GRID = {k: v[2:4] for k, v in FACADES.items()}        # windows across and storeys up in each facade picture
+STYLES = tuple(FACADES) + tuple(fronts.FRONTS)          # photographed fronts, then the Japanese ones that fronts.py puts together
+GRID = {**{k: v[2:4] for k, v in FACADES.items()}, **{k: (fronts.COLS, fronts.ROWS) for k in fronts.FRONTS}}        # windows across and storeys up in each picture
 WARM = np.array([(255, 206, 138), (255, 226, 176), (238, 242, 226), (206, 228, 255), (255, 190, 110)], float)
 # Rooftop billboards: the large words, their face, the second line, the small print, background, ink
 BILLBOARDS = (
-    ("KESTREL TYRES", "action", "雨に強い。", "ケストレルタイヤ株式会社", GOLD, INK), ("星空ビール", "poster", "HOSHIZORA LAGER", "お酒は二十歳になってから", NAVY, GOLD),
+    ("KESTREL TYRES", "race", "雨に強い。", "ケストレルタイヤ株式会社", GOLD, INK), ("星空ビール", "poster", "HOSHIZORA LAGER", "お酒は二十歳になってから", NAVY, GOLD),
     ("Umbra Coffee", "script", "ほっとする一杯", "自家焙煎 ウンブラ珈琲", (38, 62, 50), CREAM), ("ORBITO", "outline", "カラオケ オルビト 24時間", "駅前・港湾通り・旧市街", PLUM, WHITE),
     ("半月ホテル", "retro", "HALFMOON HOTEL", "全室オーシャンビュー", (24, 30, 58), (236, 214, 160)), ("タヌマ無線", "gothic_black", "TANUMA RADIO", "音のことなら何でも", WHITE, RED),
     ("VOLTRA", "gothic_black", "明日の電器。", "ボルトラ電器", RED, WHITE), ("ブルーヘロン", "retro", "LIVE JAZZ NIGHTLY", "毎晩 19時開演", (16, 24, 58), (120, 190, 250)),
     ("さとうトラム", "candy", "あまい いちにち。", "ケーキと焼き菓子", PINK, WHITE), ("MIRADOR", "deco", "よく見える毎日へ", "メガネのミラドール", CREAM, NAVY),
     ("Pine & Salt", "script_bold", "港の洋食", "ご予約承ります", (24, 60, 48), CREAM), ("ノヴァ電機", "action", "NOVA DENKI", "冷暖房・工事・修理", SKY, WHITE),
-    ("NORDGRIP", "action", "冬の道に、四本の安心。", "スタッドレス 早期割引", INK, GOLD), ("らーめん灯台", "diner", "RAMEN LIGHTHOUSE", "この先 300m 右側 P有", (226, 40, 24), GOLD),
+    ("NORDGRIP", "race", "冬の道に、四本の安心。", "スタッドレス 早期割引", INK, GOLD), ("らーめん灯台", "diner", "RAMEN LIGHTHOUSE", "この先 300m 右側 P有", (226, 40, 24), GOLD),
     ("港湾大花火", "brush", "8月2日(土) 19:30", "雨天順延 旧市街埠頭", INK, ORANGE), ("LANTERN FILMS", "tall", "近日公開", "写真館ランタン提供", (120, 24, 30), CREAM),
 )
 NAMES = tuple(q[0] for q in BILLBOARDS)
@@ -36,21 +37,27 @@ BLADES_ACROSS, BLADES_DOWN = 8, 2
 
 
 # ---------------------------------------------------------------- facades
-LIT = dict(ribbon=.46, punched=.40, glass=.24, flats=.40, brick=.36, fins=.42, stone=.40, piers=.38, office=.44, slab=.34)
-HOMES = ("flats", "brick", "punched", "slab")
+LIT = dict(ribbon=.46, punched=.40, glass=.24, flats=.40, brick=.36, fins=.42, stone=.40, piers=.38, office=.44, slab=.34, **{k: .36 for k in fronts.HOMES}, **{k: .42 for k in fronts.OFFICES}, metal=.20)
+HOMES = ("flats", "brick", "punched", "slab", "pencil", "striped") + fronts.HOMES
 
 
 def facade(style, seed, wall, night):
     """A photographed front: its colours, the light in its windows at night, its relief and how rough it is."""
     rng = np.random.default_rng(seed)
-    a = np.asarray(load("facade_" + style), float)
-    rough = np.asarray(load(f"facade_{style}_rough", "L").resize((a.shape[1], a.shape[0])), float)
+    if style in fronts.FRONTS:
+        whole, rough, relief = fronts.paint(style, seed)
+    else:
+        whole, rough, relief = load("facade_" + style), load(f"facade_{style}_rough", "L"), load(f"facade_{style}_relief")
+    a = np.asarray(whole, float)
+    inside = a
+    rough = np.asarray(rough.resize((a.shape[1], a.shape[0])), float)
     pane = step(54 - rough, 0, 18)[..., None]                                   # smooth parts are glass
     solid = a[pane[..., 0] < .1]
     tone = solid.mean(0) if len(solid) > a.shape[0]*40 else a.mean((0, 1))*2
-    a = a*(1 - pane)*(.35 + .65*np.array(wall, float)/tone) + a*pane*(1.15 if not night else .55)
+    wall = tone if wall is None else np.array(wall, float)                     # the new fronts bring their own colours
+    a = a*(1 - pane)*(.35 + .65*wall/tone) + a*pane*(1.15 if not night else .55)
     a = a.mean((0, 1)) + (a - a.mean((0, 1)))*1.22
-    relief, slick = load(f"facade_{style}_relief"), image(np.dstack([rough*0, np.clip(rough*1.2, 14, 255), rough*0]))
+    slick = image(np.dstack([rough*0, np.clip(rough*1.2, 14, 255), rough*0]))
     if not night:
         return image(a), None, relief, slick
     n, (cols, rows) = a.shape[0], GRID[style]
@@ -59,13 +66,12 @@ def facade(style, seed, wall, night):
         on, warm = False, WARM[0]
         for col in range(cols):
             if col == 0 or style in HOMES or rng.random() < .3:                 # offices light up in runs, homes one by one
-                on, warm = rng.random() < LIT[style], WARM[rng.integers(len(WARM))]
+                on, warm = rng.random() < LIT.get(style, .38), WARM[rng.integers(len(WARM))]
             light[row, col] = warm/255*on*rng.uniform(.45, 1)
     wide = n//cols
     bare = 1 - sum(pane[:, k*wide:(k + 1)*wide, 0].mean(0) for k in range(cols))/cols
     wall_at = int(np.argmax(np.convolve(np.tile(bare, 3), np.ones(wide//5), "same")[wide:2*wide]))       # the wall between two windows
     lamp = light[np.minimum(np.arange(n)*rows//n, rows - 1)][:, (np.arange(n) - wall_at)*cols//n % cols]
-    inside = np.asarray(load("facade_" + style), float)
     seen = inside.mean(2, keepdims=True)/max(1, np.median(inside[pane[..., 0] > .6]))            # furniture and blinds show against the light
     fall = (1.05 - .45*((np.arange(n)*rows/n) % 1))[:, None, None]
     return image(a), image(np.array([150, 150, 150])*(.55 if style == "glass" else 1)*np.clip(seen, .15, 1.5)*lamp*pane*fall), relief, slick

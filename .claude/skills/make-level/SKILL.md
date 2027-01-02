@@ -147,6 +147,7 @@ Set `place="city"`. The ground is flat at height 0, and `heights` decides what t
 - Allow 170 m of ramp for 10 m of height. Change from `street` to `parapet` just before the ramp starts to rise.
 - Use `railing` where there is something to see, and `panel` to close a side before a view opens. `twin` makes an expressway feel wide. It is scenery, 10 m across, and needs that room. It goes on the right, because traffic keeps left.
 - `buildings` sets their usual `height`, the share of `towers`, `density`, `styles` and wall colours. Low `flats`, `punched` and `brick` with `density=.6` read as a suburb. `glass`, `ribbon`, `office` and `fins` with more towers read as a business district.
+- There are 26 facade styles, and all are used unless `styles` picks some. Sixteen are Japanese: homes with balconies and washing (`mansion_*`, `gallery`, `stucco`, `siding`), shared buildings with firms' names on the windows (`pencil`, `striped`), and offices (`bands_*`, `curtain`, `bank` and more). The README has the list. For a city elsewhere, name the styles that fit. Variety of fronts is what a real street has most of, so add fronts before you add props.
 - **Make streets lopsided** with `setback`: `setback=dict(left=0, right=[(0, 26), (215, 0)])` puts 26 m of park with rows of trees on the right, then buildings again. Swap sides every 200 m or so, and never open both at once for long.
 - **Widen the main street** to 12 to 13 m with `lanes=3`. Keep 9 to 9.5 m and two lanes for side districts and expressways.
 - **Put something overhead** every 100 to 300 m with `overheads`: a `footbridge` on a street, a `viaduct` at 45 to 65 degrees to the road over a street or a deck. Buildings, trees and lamps make room by themselves.
@@ -178,10 +179,11 @@ A city in another country needs more than new names: its own side of the road, m
 
 ## Stores and signs
 
-- Lettering comes from `tools/signkit`: 26 open-source English and Japanese faces, picked by the job they do, such as `highway`, `road_jp`, `brush` or `neon`. Its README says what each is for. `pick(text, size, roles...)` finds a face that has every character.
+- Lettering comes from `tools/signkit`: 27 open-source English and Japanese faces, picked by the job they do, such as `highway`, `road_jp`, `race`, `brush` or `neon`. Its README says what each is for. `pick(text, size, roles...)` finds a face that has every character.
 - A shopping street looks generic when the same flat board repeats. Mix Japanese and English, add small print such as opening hours and phone numbers, and vary the shape: flat boards, boxes, tall signs, awnings, round signs, lanterns.
 - The 48 stores are in `STORES` in `stores.py`. Keep the list at 48, or change `ACROSS` and `DOWN` with it. Invent every name, and start phone numbers with 00.
 - `signs_names` picks the billboards, and `route_signs` takes `"港|Harbour"` for a Japanese name over the Latin one.
+- Race gantries and tyre brands use `race`, a wide, squared motorsport face. Keep the Japanese display faces for Japanese words and shops: English set in `action` looks like a fake Asian font.
 - Add a font only if its licence lets the file itself be passed on, and keep the licence beside it.
 
 ## Textures
@@ -189,6 +191,7 @@ A city in another country needs more than new names: its own side of the road, m
 - The photos are in `tools/levelkit/photos`, all CC0 from ambientCG and Poly Haven. `photos/SOURCES.md` lists them.
 - To add or change one, edit the tables at the top of `photos.py` and run `python3 photos.py NAME`. Both sites must be reachable: `ambientcg.com` and `dl.polyhaven.org`.
 - Only use pictures whose licence allows use and redistribution in a game. Check it at the source, and keep the credit list complete.
+- Whole-front photos are scarce. When there are none left, put a front together in `fronts.py`: a wall photo, windows cut from another front, and painted slabs, rails, pipes and washing. `python3 fronts.py sheet.png` draws them all.
 - Good finds for a new place: a building front with its own window grid, a local paving, a bark or leaf, another sky.
 
 ## Night

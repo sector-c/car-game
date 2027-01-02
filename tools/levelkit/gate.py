@@ -17,6 +17,16 @@ CLEAR, HIGH = 5.3, 1.25                     # free height below the board, and i
 up = np.array([0, 1.0, 0])
 
 
+def slanted(im, word, box, ink, lean=.17):
+    """A word in the race face, leaning forward as on a race car, as large as the box allows."""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    mask = Image.new("L", (w, h))
+    write(ImageDraw.Draw(mask), word, "race", (int(h*lean), 0, w - int(h*lean), h), 255, 1)
+    mask = mask.transform((w, h), Image.AFFINE, (1, lean, -lean*h/2, 0, 1, 0), Image.BICUBIC)
+    im.paste(Image.new("RGB", (w, h), ink), (x0, y0), mask)
+
+
 def sheet():
     """Four boards, one above the other, each eight times as wide as high: a word between two checkered ends."""
     w, h = 2048, 256
@@ -27,14 +37,15 @@ def sheet():
         if word == "CHECKPOINT":
             back, ink = (238, 178, 24), (20, 20, 22)
         d.rectangle([0, y, w, y + h], fill=back)
-        for side in (0, 1):
-            for a in range(6):
-                for b in range(4):
-                    x = a*64 if side == 0 else w - 64 - a*64
-                    if a >= 3 + (b + side) % 2 + (b % 3 == 0):       # the checks break up toward the word
-                        continue
-                    d.rectangle([x, y + b*64, x + 63, y + b*64 + 63], fill=(244, 244, 240) if (a + b) % 2 else (16, 16, 18))
-        write(d, word, "action", (400, y + 22, w - 400, y + h - 22), ink, .95)
+        lean = .17*h                                                     # the checks lean with the word
+        for row in range(4):
+            for col in range(-1, 5):
+                for x0 in (col*64, w - 64 - col*64):
+                    s0, s1 = lean*(.5 - row/4), lean*(.5 - (row + 1)/4)
+                    black = (x0//64 + row) % 2
+                    d.polygon([(x0 + s0, y + row*64), (x0 + 64 + s0, y + row*64), (x0 + 64 + s1, y + row*64 + 64), (x0 + s1, y + row*64 + 64)],
+                              fill=(16, 16, 18) if black else (244, 244, 240))
+        slanted(im, word, (384, y + 40, w - 384, y + h - 40), ink)
         d.rectangle([0, y, w, y + 9], fill=(206, 32, 30))
         d.rectangle([0, y + h - 10, w, y + h], fill=(206, 32, 30))
     return im
