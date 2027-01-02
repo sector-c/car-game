@@ -1,0 +1,15 @@
+{
+  "common":{"baseTorque":600,"scale44":0.3,"radius48":0.32,"inertiaE":2.2,"inertiaD":1.5,"drag0":1.2,"drag1":0.001,"drag2":0.000003,"dragDrive":0.002,"clutchK":25,"clutchCap":6,"engage":0.8,"torqueMultiplier":0.8,"gear":2,"flags":0,"idle":800,"max":6500,"maxGear":5,"shiftFactor":0.9,"limiter":0.1,"ramp6C":0.2,"ramp70":0.1,"low":0.5,"peakAt":0.5,"high":0.7,"smoothed":0,"countdown":0,"gearFlag":0},
+  "core":[
+    {"state":{"engine":3000,"driven":5500,"ratios":[0,3.5,2.5,1.8,1.2,1]},"input":{"speed":15,"load":1200,"scale":0.9,"driveFree":true},"expected":[2970.07885742,5507.88232422,-1645.6628418,295.5871582]},
+    {"state":{"engine":3000,"driven":10500,"ratios":[0,3.5,2.5,1.8,1.2,1]},"input":{"speed":90,"load":1200,"scale":0.9,"driveFree":true},"expected":[3032.96484375,10470.96191406,1813.06640625,-1088.92822266]},
+    {"state":{"engine":1700,"driven":-2200,"ratios":[0,3.5,-2.5,1.8,1.2,1]},"input":{"speed":-3,"load":-1200,"scale":0.9,"driveFree":true},"expected":[1670.35839844,-2208.04174805,-1630.28808594,-301.56555176]}
+  ],
+  "entry":[
+    {"state":{"engine":3000,"driven":5500,"ratios":[0,3.5,2.5,1.8,1.2,1]},"input":{"speed":15,"control":0.8,"load":1200,"scale":0.9,"driveFree":true,"torqueEnabled":true},"expected":{"engine":2977.84106445,"driven":5503.46386719,"gear":2,"engage":0.60000002,"torqueMultiplier":0.88596487,"smoothed":0.70877182,"control":0.8}},
+    {"state":{"engine":7000,"driven":5500,"ratios":[0,3.5,2.5,1.8,1.2,1]},"input":{"speed":15,"control":0.8,"load":1200,"scale":0.9,"driveFree":true,"torqueEnabled":true},"expected":{"engine":6973.06055,"driven":5503.80078,"torqueMultiplier":0,"control":0.4}},
+    {"state":{"engine":3000,"driven":5500,"gearFlag":1,"ratios":[0,3.5,2.5,1.8,1.2,1]},"input":{"speed":600,"control":0.8,"load":1200,"scale":0.9,"driveFree":true,"torqueEnabled":true},"expected":{"engine":3011.420166,"driven":5495.66748,"gear":5,"control":1}},
+    {"state":{"engine":3000,"driven":5500,"gearFlag":1,"ratios":[0,3.5,2.5,1.8,1.2,1]},"input":{"speed":0.5,"control":0.8,"load":1200,"scale":0.9,"driveFree":true,"torqueEnabled":true},"expected":{"engine":2965.968994,"driven":5503.53613,"gear":1,"control":0}}
+  ],
+  "wheel":[{"args":[30,8,0,0.7,0.3,0.6],"expected":31.3920001984},{"args":[30,8,1,0.7,0.3,0.6],"expected":33.2480010986}]
+}
