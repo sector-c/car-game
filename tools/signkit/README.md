@@ -44,6 +44,16 @@ Needs `pip install pillow`. levelkit draws its stores, billboards and direction 
 | `script` | `pacifico/Pacifico-Regular.ttf` | no | painted script: cafes, surf shops, ice cream |
 | `script_bold` | `lobster/Lobster-Regular.ttf` | no | bold script: restaurants, bars |
 
+## Pictograms
+
+`icons.py` holds plain one-colour shapes for what a shop sells: a pizza, a key, a tooth. They are the filled set of [Phosphor Icons](https://phosphoricons.com) 2.1.1, under the MIT licence in `icons/LICENSE`.
+
+    from icons import icon, stamp
+    stamp(im, "pizza", (x0, y0, x1, y1), (196, 32, 30))      # drawn onto a picture
+    python3 icons.py guitar                                  # fetches one more, needs `pip install cairosvg`
+
+The set also holds logos of real companies. Never use those.
+
 ## Road signs: what is exact and what is close
 
 - **US:** Overpass is the open face drawn after Highway Gothic, the lettering on US highway signs.

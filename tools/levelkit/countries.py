@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+import ads
 import citytex as ct
 import stores
 import usa
@@ -35,6 +36,8 @@ class Country:
     wires: bool = True                  # power poles along the streets
     fence: bool = True                  # a pipe fence between pavement and road
     canopy: bool = True                 # a slab over the shop fronts
+    ads: dict = field(default_factory=dict)            # billboards with pictures, by brand: see ads.py
+    blade_looks: dict = field(default_factory=dict)    # and upright signs with pictures, pictograms, bulbs or neon
     steps: bool = False                 # fire escapes, cornices, water tanks and what else usa_parts.py builds
 
     @property
@@ -58,7 +61,7 @@ COUNTRIES = {
         keeps="right", words=dict(slow=("SLOW", 2.5, 4.4), sharp=("SLOW", 2.5, 4.4), stop=("STOP", 2.4, 4.2)),
         marks=usa.MARKS, plates=usa.PLATES, draw_plates=usa.plates, draw_routes=usa.route_signs, stores=usa.STORES, shop_words=usa.WORDS,
         billboards=usa.BILLBOARDS, blades=usa.BLADES, styles=tuple(usa.LOTS), towers=("glass", "deco", "curtain", "office", "deco_brick"),
-        walls=usa.WALLS, lots=usa.LOTS, paints=usa.PAINTS, yellow="always", signals="standing", blade_share=1, wires=False, fence=False, canopy=False, steps=True),
+        walls=usa.WALLS, lots=usa.LOTS, paints=usa.PAINTS, yellow="always", signals="standing", blade_share=1, wires=False, fence=False, canopy=False, steps=True, ads=ads.ADS, blade_looks=ads.LOOKS),
 }
 DISTRICTS = ("loose", "grid")            # how the buildings stand: with yards between them, or in closed blocks
 

@@ -59,3 +59,26 @@ All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them, e
 | wall_brick_old | [Poly Haven brick_wall_006](https://polyhaven.com/a/brick_wall_006) |
 | sky_fair | [Poly Haven kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) |
 | sky_dull | [Poly Haven kloofendal_overcast_puresky](https://polyhaven.com/a/kloofendal_overcast_puresky) |
+
+## Pictures on signs, in `ads/`
+
+Also CC0 1.0. `adphotos.py` fetched, rendered and cropped them. The Smithsonian marks each picture's `usage` as CC0 in its [open data](https://registry.opendata.aws/smithsonian-open-access).
+
+| Picture | Source |
+|---|---|
+| curtain | [Poly Haven theater_01, panorama](https://polyhaven.com/a/theater_01) |
+| station | [Poly Haven dresden_station_night, panorama](https://polyhaven.com/a/dresden_station_night) |
+| harbour_night | [Poly Haven golden_bay, panorama](https://polyhaven.com/a/golden_bay) |
+| coast | [Poly Haven thompsons_beach_overlook, panorama](https://polyhaven.com/a/thompsons_beach_overlook) |
+| snow_path | [Poly Haven snowy_forest_path_01, panorama](https://polyhaven.com/a/snowy_forest_path_01) |
+| croissant | [Poly Haven croissant, 3D scan or model](https://polyhaven.com/a/croissant) |
+| chess | [Poly Haven chess_set, 3D scan or model](https://polyhaven.com/a/chess_set) |
+| boombox | [Poly Haven boombox, 3D scan or model](https://polyhaven.com/a/boombox) |
+| television | [Poly Haven television_02, 3D scan or model](https://polyhaven.com/a/television_02) |
+| cake | [Poly Haven strawberry_chocolate_cake, 3D scan or model](https://polyhaven.com/a/strawberry_chocolate_cake) |
+| spectacles | [Poly Haven round_spectacles, 3D scan or model](https://polyhaven.com/a/round_spectacles) |
+| lantern | [Poly Haven Lantern_01, 3D scan or model](https://polyhaven.com/a/Lantern_01) |
+| waves | [Cooper Hewitt: Utagawa Hiroshige, Great Wave at Satta Beach, 1858](https://collection.cooperhewitt.org/view/objects/asitem/id/74558) |
+| herons | [Freer Gallery: Kano Sadanobu, Herons and Old Willow](https://asia.si.edu/object/F1902.20/) |
+| rooster | [Cooper Hewitt: Arnold Print Works, Rooster, 1892](https://collection.cooperhewitt.org/view/objects/asitem/id/136614) |
+| car | Our own Kestrel RS, from toybox-assets |
