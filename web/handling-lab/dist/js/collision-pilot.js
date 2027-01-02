@@ -2,6 +2,7 @@
 // point impulse primitives and post-impact yaw damper are source-informed,
 // restitution/friction/manifold choices are independent test values.
 import {nativePostImpact} from './native-collision-reference.js';
+import {MATERIALS,mixContactMaterials,biasedNormalVelocity,nativeContactImpulse} from './native-contact-solver.js';
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const rad=a=>a*TAU/65536,headingToUnits=a=>a*65536/TAU;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],mul=(a,s)=>[a[0]*s,a[1]*s];
@@ -82,6 +83,30 @@ export function resolvePoint(a,b,contact,{restitution=.10,friction=.32,position=
  }
  return {impulse,tangentImpulse,closingSpeed:Math.max(0,-closing)};
 }
+// Native planar comparison: contact coordinates [horizontal tangent, unused
+// vertical tangent, normal]. The full 3-by-3 source math is preserved, but
+// the current lab contributes only horizontal translation and yaw inertia.
+// Named Car/Concrete materials are chosen for our own collision proxies.
+export function resolveNativePoint(a,b,contact,{position=true,materialA=MATERIALS.Car,materialB=b?MATERIALS.Car:MATERIALS.Concrete}={}){
+ const {point,normal:n}=contact,ra=lever(a,point),rb=b?lever(b,point):[0,0],t=[-n[1],n[0]];
+ const relative=sub(pointVelocity(a,point),b?pointVelocity(b,point):[0,0]);
+ const closing=dot(relative,n),inv=inverseMass(a)+inverseMass(b);
+ const rnt=cross(ra,n),rtt=cross(ra,t),snt=cross(rb,n),stt=cross(rb,t);
+ const ia=inverseI(a),ib=inverseI(b),tt=inv+rtt*rtt*ia+stt*stt*ib,nn=inv+rnt*rnt*ia+snt*snt*ib,tn=rtt*rnt*ia+stt*snt*ib;
+ const K=[tt,0,tn,0,inv,0,tn,0,nn],material=mixContactMaterials(materialA,materialB);
+ const result=nativeContactImpulse(K,[dot(relative,t),0,biasedNormalVelocity(closing,contact.depth)],material);
+ const [tangentImpulse,,impulse]=result.impulse;
+ if(impulse>0){
+  const j=add(mul(n,impulse),mul(t,tangentImpulse));impart(a,j,point);impart(b,mul(j,-1),point);
+ }
+ // Still an independent discrete OBB adapter, with the same correction and
+ // iteration policy as V12. The original 3D manifold is not recovered here.
+ if(position&&contact.depth>.002){
+  const correction=mul(n,(contact.depth-.001)*.9/inv);
+  a.origin=add(a.origin,mul(correction,inverseMass(a)));if(b)b.origin=sub(b.origin,mul(correction,inverseMass(b)));
+ }
+ return {impulse:Math.max(0,impulse),tangentImpulse,closingSpeed:Math.max(0,-closing),branch:result.branch,material};
+}
 function verticalOverlap(a,b){return a.y+.18<b.y+b.shape.height&&b.y+.18<a.y+a.shape.height;}
 function nearbyWalls(world,a){
  const radius=Math.hypot(a.shape.halfWidth,Math.max(a.shape.front,a.shape.rear))+.8,minX=Math.min(a.origin[0],a.before[0])-radius,maxX=Math.max(a.origin[0],a.before[0])+radius,minZ=Math.min(a.origin[1],a.before[1])-radius,maxZ=Math.max(a.origin[1],a.before[1])+radius;
@@ -114,7 +139,7 @@ function intoCar(a,dt){
  if(c.dsf)c.dsf.yawRate=clamp(a.yawRate,-4,4);
  if(moved||a.impact>0)c.pose();
 }
-export function solvePilotContacts(world,cars,dt=1/60){
+export function solvePilotContacts(world,cars,dt=1/60,native=false){
  const bodies=cars.filter(c=>c.collisionShape).map(fromCar);
  // Small, deterministic sequential impulse solve over penetrations. A
  // continuous, full 3D contact manifold is still outside this pilot.
@@ -123,13 +148,13 @@ export function solvePilotContacts(world,cars,dt=1/60){
    for(const w of nearbyWalls(world,a)){
     if(a.y+.18>=w.high||a.y+a.shape.height<=w.low)continue;
     const hit=wallContact(makeOBB(a.origin,a.angle,a.shape),a.before,w);
-    if(hit)mark(a,null,resolvePoint(a,null,hit,{restitution:.12,friction:.28}),'Wall');
+    if(hit)mark(a,null,(native?resolveNativePoint(a,null,hit):resolvePoint(a,null,hit,{restitution:.12,friction:.28})),'Wall');
    }
   }
   for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
    const a=bodies[i],b=bodies[j];if(!verticalOverlap(a,b))continue;
    const hit=boxContact(makeOBB(a.origin,a.angle,a.shape),makeOBB(b.origin,b.angle,b.shape));
-   if(hit)mark(a,b,resolvePoint(a,b,hit),'Vehicle');
+   if(hit)mark(a,b,native?resolveNativePoint(a,b,hit):resolvePoint(a,b,hit),'Vehicle');
   }
  }
  for(const a of bodies)intoCar(a,dt);

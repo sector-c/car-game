@@ -36,3 +36,7 @@ DRVSF modes default to a native-informed planar point-impulse pilot; Legacy push
 
 ## V13 world-speed policy
 Powertrain limited is the default for DRVSF. The previously forced arcade speed governor is now an optional comparison switch; true km/h HUD, engine redline, boost, tires and gearing remain unchanged. The runway is 4.1 km long. Run `node check-speed-policy.mjs`. See the [speed-policy results and remaining calibration](../../godot/DRVSF-SPEED-POLICY.md).
+
+
+## V14 native collision materials and constraint solve
+The new Native material pilot uses recovered ordinary contact-matrix impulse equations and source material combinations in our planar browser adapter. V12 impulse and Legacy push remain selectable. Run `node check-native-contact-solver.mjs` and `node check-native-contact-adapter.mjs`. See [evidence and limits](../../godot/DRVSF-NATIVE-CONSTRAINTS.md).
