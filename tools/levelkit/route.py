@@ -314,13 +314,18 @@ class Branch(Route):
 
 
 class Lap(Route):
-    """A circuit made of parts of several roads. `via` names them in driving order, with a - for one driven against its direction."""
+    """A way round made of parts of several roads, a lap on a circuit or a run from start to finish on a stage. `via` names them in driving order, with a - for one driven against its direction."""
 
     def __init__(self, spec, roads):
-        self.loop, self.name, self.stretched = True, spec["name"], (0.0, np.zeros(1))
+        self.loop = loop = roads["main"].loop
+        self.name, self.stretched = spec["name"], (0.0, np.zeros(1))
         via = [(n.lstrip("-"), -1 if n.startswith("-") else 1) for n in spec["via"]]
         enter, leave = [None]*len(via), [None]*len(via)
-        for k, (name, way) in enumerate(via):                          # where each part hands over to the next
+        if not loop:
+            if via[0] != ("main", 1) or via[-1] != ("main", 1):
+                raise SystemExit(f"FAIL layout {self.name}: on a stage, via begins and ends with main")
+            enter[0], leave[-1] = 0.0, roads["main"].length
+        for k, (name, way) in enumerate(via if loop else via[:-1]):    # where each part hands over to the next
             m = (k + 1) % len(via)
             other, oway = via[m]
             mine, theirs = (roads[name].end if way > 0 else roads[name].start) if name != "main" else None, \
@@ -335,7 +340,7 @@ class Lap(Route):
         parts, self.parts = [], []
         for k, (name, way) in enumerate(via):
             r, a, b = roads[name], int(round(enter[k]/STEP)), int(round(leave[k]/STEP))
-            if name == "main" and k == 0:                              # the lap starts inside this part
+            if name == "main" and k == 0 and loop:                              # the lap starts inside this part
                 go = int(round(spec.get("start", 0)/STEP))
                 home = np.arange(a, go + 1) if a <= go else np.concatenate([np.arange(a, r.n), np.arange(1, go + 1)])
                 i, tail = np.arange(go, b + 1), home
@@ -344,14 +349,15 @@ class Lap(Route):
                 i = np.arange(a, b + way, way)
             self.parts.append((name, i))
             parts.append((name, i))
-        parts.append((via[0][0], tail))
+        if loop:
+            parts.append((via[0][0], tail))
         rows = np.concatenate([np.column_stack([roads[n].pos[i][:, [0, 2, 1]], roads[n].width[i]])[1 if k else 0:] for k, (n, i) in enumerate(parts)])
-        rows = spaced(rows, STEP, True)
+        rows = spaced(rows, STEP, loop)
         self.n = len(rows)
         self.s = np.arange(self.n)*STEP
         self.length = float(self.s[-1])
         Branch._directions(self, rows[:, :2])
-        self.pos[:, 1], self.width = smooth(rows[:, 2], 4, True), smooth(rows[:, 3], 12, True)
+        self.pos[:, 1], self.width = smooth(rows[:, 2], 4, loop), smooth(rows[:, 3], 12, loop)
         self.grade = np.gradient(self.pos[:, 1], STEP)
         self.camber = np.zeros(self.n)
 

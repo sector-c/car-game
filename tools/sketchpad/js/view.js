@@ -1,6 +1,7 @@
 // The course in 3D: for raising and lowering its points, and for driving it. Plain on purpose: this is about the road.
 import * as THREE from '../lib/three.module.js';
 import { LID, ROOF, STEP } from './course.js';
+import { beside, closings, outside } from './network.js';
 
 const COLOR = { Tarmac: 0x4a4d50, Gravel: 0x9b8b70, Dirt: 0x7d6046, Snow: 0xe4eaf0 }, GRASS = new THREE.Color(0x71805a), HIGH = new THREE.Color(0x97946f);
 const random = seed => () => (seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0, ((seed ^ seed >>> 14) >>> 0) / 4294967296);
@@ -39,17 +40,27 @@ export class View {
   }
 
   /** The road itself: quick enough to redo on every move of the pointer. */
-  setRoad(c) {
+  setRoad(course, way = null) {
     this.clear(this.road);
-    const bands = new Map(), edge = (i, k) => c.at(i === c.n - 1 && c.loop ? 0 : i * STEP, k);
+    const bands = new Map(), posts = [], rail = [[], []], put = new THREE.Object3D();
+    for (const road of course.roads) this.strip(course, road, bands, posts, rail, put);
+    this.finish(course, way, bands, posts, rail, put);
+  }
+
+  /** One road, with what stands beside it. Where it lies on another road, the course goes first. */
+  strip(course, c, bands, posts, rail, put) {
+    const others = course.roads.filter(r => r !== c), sink = c === course ? 0 : -.03, edge = (i, k) => c.at(i === c.n - 1 && c.loop ? 0 : i * STEP, k);
     const quad = (color, i, a, b, lift = 0, drop = 0) => {
       if (!bands.has(color)) bands.set(color, []);
       const v = bands.get(color), half = c.width[i] / 2, half2 = c.width[i + 1] / 2, side = Math.sign(a + b);
       const at = (k, h, t) => { const p = edge(k, (Math.abs(t) > 1 ? Math.sign(t) * (h + Math.abs(t) - 1) : t * h)); return [p.x, drop && Math.abs(t) > 4.5 ? edge(k, 0).y - drop - c.lean[k] : p.y + lift, p.z]; };
+      if (close && lift <= 0) lift += sink;
+      if (close && (Math.abs(a) !== 1 || Math.abs(b) !== 1)) { const m = at(i, half, (a + b) / 2), n = at(i + 1, half2, (a + b) / 2); if (close.some(o => outside(o, m[0], m[2]) < .2 && outside(o, n[0], n[2]) < .2)) return; }
       const p = at(i, half, a), q = at(i, half, b), r = at(i + 1, half2, a), s = at(i + 1, half2, b);
       v.push(...p, ...r, ...q, ...q, ...r, ...s);
       return side;
     };
+    let close = null;                                    // the roads that are near enough to be in the way
     // A bridge: parapets and a slab. Beside it the road stands between walls that go down to the lower road.
     const structure = (i, deck) => {
       const face = (color, p) => { if (!bands.has(color)) bands.set(color, []); const [a, b, d, e] = p; bands.get(color).push(...a, ...b, ...d, ...d, ...b, ...e); };
@@ -77,6 +88,8 @@ export class View {
       sheet(0x6c7a56, spot(k, -wide, LID - .1, out), spot(k, wide, LID - .1, out), spot(k, -wide, LID - .1, -out * 800), spot(k, wide, LID - .1, -out * 800));
     });
     for (let i = 0; i < c.n - 1; i++) {
+      const met = others.filter(o => { const { i: k, f, o: across } = beside(o, c.x[i], c.z[i]); return Math.hypot(f, across) < o.width[k] / 2 + c.width[i] / 2 + 16 && Math.abs(o.y[k] - c.y[i]) < 4; });
+      close = met.length ? met : null;
       const surface = COLOR[c.surface[i]];
       quad(surface, i, -1, 1);                            // numbers past 1 are metres past the road's edge, plus 1
       const deck = c.under[i] !== null && c.under[i + 1] !== null, verge = 1 + Math.max(c.verge[i], c.verge[i + 1]);
@@ -87,6 +100,28 @@ export class View {
         if (i % 6 < 2) quad(0xf2f2ec, i, -.012, .012, .03);
       }
     }
+    // Posts every 24 m, and a red and white rail round the outside of slow corners.
+    const clear = (s, k) => { const p = c.at(s, k); return others.every(o => outside(o, p.x, p.z) > 1) && course.openings.every(o => [o.line, o.other ?? []].every(line => line.every(q => Math.hypot(q.x - p.x, q.z - p.z) > o.w / 2 + 2.5))); };
+    const stand = (list, s, k, high) => { const p = c.at(s, k); if (!clear(s, k)) return; put.position.set(p.x, p.y + high, p.z); put.rotation.y = -p.heading; put.updateMatrix(); list.push(put.matrix.clone()); };
+    for (let s = 12; s < c.length - 6; s += 24) if (c.verge[Math.round(s / STEP)] > 2.9) for (const side of [-1, 1]) stand(posts, s, side * (c.at(s).width / 2 + 1), .45);
+    for (const q of c.corners) if (q.radius < 75) for (let s = q.start - 10, i = 0; s < q.end + 6; s += 2, i++) if (c.verge[Math.round(c.wrap(s) / STEP)] > 2.9) stand(rail[i >> 1 & 1], s, (q.side === 'right' ? -1 : 1) * (c.at(s).width / 2 + 2.9), .55);
+  }
+
+  /** Everything that is not one of the roads: what leads off them, barriers, the boards at the start and finish. */
+  finish(c, way, bands, posts, rail, put) {
+    const flat = (color, rows) => { if (!bands.has(color)) bands.set(color, []); for (let i = 0; i + 1 < rows.length; i++) { const [a, b] = rows[i], [d, e] = rows[i + 1]; bands.get(color).push(...a, ...b, ...d, ...d, ...b, ...e); } };
+    const boards = [], board = (x, y, z, heading) => { put.position.set(x, y + .55, z); put.rotation.y = -heading; put.updateMatrix(); boards.push(put.matrix.clone()); };
+    for (const o of c.openings) for (const line of [o.line, o.other ?? []]) if (line.length > 1) {
+      const a = line[0], b = line.at(-1), l = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / l, dz = (b.z - a.z) / l, high = o.kind.kind === 'highway';
+      const rows = (from, to, lift, keep = () => true) => { let part = []; for (const p of line) { const m = [p.x - dz * (from + to) / 2, p.z + dx * (from + to) / 2], row = [[p.x - dz * from, p.y + lift, p.z + dx * from], [p.x - dz * to, p.y + lift, p.z + dx * to]]; if (keep(...m)) part.push(row); else if (part.length) { flat.rows.push(part); part = []; } } if (part.length) flat.rows.push(part); };
+      const lay = (color, from, to, lift, keep) => { flat.rows = []; rows(from, to, lift, keep); for (const r of flat.rows) flat(color, r); };
+      const w = o.w / 2, off = (x, z) => outside(c, x, z) > .3;
+      lay(COLOR[high ? 'Tarmac' : 'Dirt'], -w, w, -.05); lay(0x7f8166, w, w + 2.5, -.08, off); lay(0x7f8166, -w - 2.5, -w, -.08, off);
+      if (high) { lay(0xf2f2ec, w - .35, w - .2, -.015, off); lay(0xf2f2ec, .2 - w, .35 - w, -.015, off); line.forEach((p, i) => { if (i % 2 && i + 1 < line.length && off(p.x, p.z)) { const q = line[i + 1], at = (v, t) => [v.x - dz * t, v.y - .015, v.z + dx * t]; flat(0xf2f2ec, [[at(p, -.08), at(p, .08)], [at(q, -.08), at(q, .08)]]); } }); }
+      // the road is closed where it meets the verge
+      for (let i = 0, last = null; i < c.n - 1; i++) for (const side of [-1, 1]) { const e = c.at(i * STEP, side * (c.width[i] / 2 + 3)), u = (e.x - a.x) * dx + (e.z - a.z) * dz, v = Math.abs((e.z - a.z) * dx - (e.x - a.x) * dz); if (u > 0 && u < l && v < w + 1 && Math.abs(e.y - a.y) < 15 && (!last || Math.hypot(e.x - last.x, e.z - last.z) > 2.9)) { last = e; board(e.x, e.y, e.z, e.heading + Math.PI / 2); } }
+    }
+    if (way) for (const q of closings(c, way)) { const n = Math.max(2, Math.round(Math.hypot(q.b.x - q.a.x, q.b.z - q.a.z) / 3)); for (let i = 0; i < n; i++) { const t = (i + .5) / n; board(q.a.x + (q.b.x - q.a.x) * t, q.a.y + (q.b.y - q.a.y) * t, q.a.z + (q.b.z - q.a.z) * t, q.a.heading); } }
     this.skirts = [];
     for (const [color, at] of bands) {
       const g = new THREE.BufferGeometry();
@@ -96,18 +131,15 @@ export class View {
       this.road.add(m);
       if (color === 0x6c7a56) { m.visible = this.land.visible; this.skirts.push(m); }
     }
-    // Posts every 24 m, a red and white rail round the outside of slow corners, and boards at the start and finish.
-    const posts = [], rail = [[], []], put = new THREE.Object3D();
+    // Boards at the start and finish.
     const stand = (list, s, k, high) => { const p = c.at(s, k); put.position.set(p.x, p.y + high, p.z); put.rotation.y = -p.heading; put.updateMatrix(); list.push(put.matrix.clone()); };
-    for (let s = 12; s < c.length - 6; s += 24) if (c.verge[Math.round(s / STEP)] > 2.9) for (const side of [-1, 1]) stand(posts, s, side * (c.at(s).width / 2 + 1), .45);
-    for (const q of c.corners) if (q.radius < 75) for (let s = q.start - 10, i = 0; s < q.end + 6; s += 2, i++) if (c.verge[Math.round(c.wrap(s) / STEP)] > 2.9) stand(rail[i >> 1 & 1], s, (q.side === 'right' ? -1 : 1) * (c.at(s).width / 2 + 2.9), .55);
     const many = (list, size, color) => {
       if (!list.length) return;
       const m = new THREE.InstancedMesh(new THREE.BoxGeometry(...size), new THREE.MeshLambertMaterial({ color }), list.length);
       list.forEach((x, i) => m.setMatrixAt(i, x));
       this.road.add(m);
     };
-    many(posts, [.14, .9, .1], 0xf5f5f0); many(rail[0], [.16, .7, 2.05], 0xd2301c); many(rail[1], [.16, .7, 2.05], 0xf5f5f0);
+    many(posts, [.14, .9, .1], 0xf5f5f0); many(rail[0], [.16, .7, 2.05], 0xd2301c); many(rail[1], [.16, .7, 2.05], 0xf5f5f0); many(boards, [2.7, 1, .22], 0xd2301c); many(boards, [2.4, .3, .26], 0xf5f5f0);
     for (const s of c.loop ? [0] : [10, c.length - 30]) {
       const beam = [], legs = [], w = c.at(s).width + 3;
       stand(beam, s, 0, 5.4); stand(legs, s, -w / 2, 2.8); stand(legs, s, w / 2, 2.8);
@@ -121,6 +153,9 @@ export class View {
     const cell = Math.max(10, c.length / 260), pad = 220, lo = a => Math.min(...a) - pad, hi = a => Math.max(...a) + pad;
     const x0 = lo(c.x), z0 = lo(c.z), nx = Math.ceil((hi(c.x) - x0) / cell), nz = Math.ceil((hi(c.z) - z0) / cell);
     const every = Math.max(1, Math.floor(c.n / 260)), at = [], color = [], tri = [], low = Math.min(...c.y), span = Math.max(Math.max(...c.y) - low, 30), tint = new THREE.Color();
+    const spare = [];                                    // side routes, and what leads off the road: the land lies below them too
+    for (const b of c.branches) for (let i = 0; i < b.n; i += every) spare.push([b.x[i], b.z[i], b.y[i], .5 + Math.abs(b.camber[i]) * b.width[i] / 2]);
+    for (const o of c.openings) for (const line of [o.line, o.other ?? []]) for (const p of line) spare.push([p.x, p.z, p.y, .3]);
     const near = [], bridges = [];                       // the land keeps off the road below a bridge
     for (const q of c.crossings) if (q.ok && !q.tunnel) for (let d = -q.half - 40; d <= q.half + 40; d += 4) { const i = Math.round(c.wrap(q.under + d) / STEP); bridges.push({ i, r: (c.width[i] / 2 + 4 + cell * 1.45) ** 2 }); }
     const over = new Set(), front = new Set(), tubes = c.crossings.filter(q => q.ok && q.tunnel).map(q => { const list = []; for (let i = q.ends[0]; ; i = (i + 1) % (c.loop ? c.n - 1 : c.n)) { list.push([i, i === q.ends[0] ? -1 : i === q.ends[1] ? 1 : 0]); if (i === q.ends[1]) return list; } });
@@ -133,6 +168,11 @@ export class View {
         const d = (c.x[q] - x) ** 2 + (c.z[q] - z) ** 2, w = 1 / (d + 60) ** 2;
         sum += w * c.y[q]; all += w;
         if (d < close) { close = d; under = c.y[q] - c.lean[q]; }
+      }
+      for (const [px, pz, py, lean] of spare) {
+        const d = (px - x) ** 2 + (pz - z) ** 2, w = 1 / (d + 60) ** 2;
+        sum += w * py; all += w;
+        if (d < close) { close = d; under = py - lean; }
       }
       let floor = -Infinity, open = Infinity;               // over a tunnel the ground stays above its roof, and in front of a mouth it stays below the road
       for (const q of tubes) for (const [i, end] of q) {
@@ -162,6 +202,7 @@ export class View {
       const i = Math.floor(next() * c.n), side = next() < .5 ? -1 : 1, p = c.at(i * STEP, side * (c.width[i] / 2 + 15 + next() ** 2 * 70));
       let clear = Infinity;
       for (let q = 0; q < c.n; q += 3) clear = Math.min(clear, Math.hypot(c.x[q] - p.x, c.z[q] - p.z) - c.width[q] / 2);
+      for (const [x, z] of spare) clear = Math.min(clear, Math.hypot(x - p.x, z - p.z) - 5);
       if (clear < 11) continue;
       const gx = (p.x - x0) / cell, gz = (p.z - z0) / cell, a = Math.floor(gz) * (nx + 1) + Math.floor(gx), fx = gx % 1, fz = gz % 1, h = j => at[j * 3 + 1];
       const y = (h(a) * (1 - fx) + h(a + 1) * fx) * (1 - fz) + (h(a + nx + 1) * (1 - fx) + h(a + nx + 2) * fx) * fz, size = .7 + next() * .8;
@@ -176,13 +217,17 @@ export class View {
   /** For shaping heights the country makes way for a flat table, and the road stands on walls that show how high it is. */
   setModel(c) {
     this.clear(this.model);
-    const low = Math.min(...c.y) - 8, at = [], tri = [], color = [], tint = new THREE.Color(), span = Math.max(Math.max(...c.y) - low, 40);
+    const main = c, low = Math.min(...c.roads.flatMap(r => r.y)) - 8, at = [], tri = [], color = [], tint = new THREE.Color(), span = Math.max(Math.max(...c.y) - low, 40);
+    for (const c of main.roads) {
+    const base = at.length / 3, hidden = new Set();
     for (let i = 0; i < c.n; i++) for (const side of [-1, 1]) {
       const p = c.at(i === c.n - 1 && c.loop ? 0 : i * STEP, side * (c.width[i] / 2 + c.verge[i] - (c.steep[i] === null ? 0 : .4)));      // behind the walls of a bridge
+      if (main.roads.some(o => o !== c && outside(o, p.x, p.z) < 2.5 && Math.abs(o.y[beside(o, p.x, p.z).i] - p.y) < 3)) hidden.add(i * 4 + side + 1);
       tint.setHex(0xb98a5a).lerp(HIGH.clone().setHex(0xe9dcb8), (p.y - low) / span);
       at.push(p.x, p.y - .05, p.z, p.x, low, p.z); color.push(tint.r, tint.g, tint.b, tint.r * .55, tint.g * .55, tint.b * .55);
     }
-    for (let i = 0; i < c.n - 1; i++) if (c.under[i] === null || c.under[i + 1] === null) for (const k of [0, 2]) { const a = i * 4 + k; tri.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
+    for (let i = 0; i < c.n - 1; i++) if (c.under[i] === null || c.under[i + 1] === null) for (const k of [0, 2]) { if (hidden.has(i * 4 + k) || hidden.has(i * 4 + 4 + k)) continue; const a = base + i * 4 + k; tri.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); g.setIndex(tri);
     this.model.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
@@ -202,16 +247,16 @@ export class View {
   }
 
   /** A ball on a pole above every point of the course. */
-  setHandles(c, selected) {
+  setHandles(course, selected, branch = null) {
     this.clear(this.handles);
-    c.sketch.points.forEach((_, i) => {
-      const p = c.at(c.knots[i]), on = i === selected;
+    course.roads.forEach((c, r) => c.knots.forEach((_, i) => {
+      const p = c.at(c.knots[i]), mine = r ? r - 1 : null, on = i === selected && mine === branch;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 1, 6), new THREE.MeshBasicMaterial({ color: on ? 0xd2301c : 0xffffff, fog: false }));
       const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshLambertMaterial({ color: on ? 0xd2301c : 0xffffff, emissive: on ? 0x7a1408 : 0x555555, fog: false }));
-      ball.userData.point = i;
+      ball.userData.point = { i, on: mine };
       Object.assign(ball.userData, { pole, road: new THREE.Vector3(p.x, p.y, p.z) });
       this.handles.add(pole, ball);
-    });
+    }));
   }
 
   aimOrbit() {

@@ -57,7 +57,28 @@ expect(await get(() => { const c = editor.course; return Math.abs(c.camber[Math.
 await page.click('#cross .pair button:nth-child(2)'); await page.waitForFunction(() => editor.run);
 expect(await get(() => editor.course.crossings[0].tunnel && editor.course.crossings[0].ok && editor.course.tube.some(Boolean) && editor.run.finished && editor.run.off < .5), 'the switch makes it a tunnel, lifts the road above it, and the computer drives through');
 await shoot('bridge'); await page.click('[data-view=shape]'); await page.waitForTimeout(300); await shoot('bridge_heights');
-await page.click('[data-view=map]'); await page.click('#open');
+// A side route drawn freehand on a stage, driven by the computer, and everything that can lead off the road.
+await page.click('[data-view=map]');
+await get(() => editor.load({ title: 'Fork', points: [[0, 0], [0, -260], [260, -430], [560, -430], [760, -260], [1040, -260], [1300, -330]].map(([x, z]) => ({ x, z, r: 60, y: 0, w: 10, s: 'Tarmac' })) }));
+const on = (x, z) => page.evaluate(([x, z]) => editor.plan.toScreen(x, z), [x, z]).then(p => [box.x + p[0], box.y + p[1]]);
+const line = [];
+for (const [x, z] of [[300, -430], [400, -400], [500, -330], [600, -230], [720, -190], [820, -215], [900, -260]]) line.push(await on(x, z));
+await page.click('#side'); await m.move(...line[0]); await m.down(); for (const p of line.slice(1)) await m.move(...p, { steps: 4 }); await m.up();
+await page.waitForFunction(() => editor.run);
+console.log('    ', JSON.stringify(await get(() => [editor.sketch.branches, editor.course.problems().map(p => p.text)])));
+expect(await get(() => editor.sketch.branches.length === 1 && editor.way !== editor.course && editor.run.finished && editor.run.off < .5 && editor.course.road.layouts[0].via.join() === 'main,route1,main'), 'a side route drawn freehand can be driven');
+const place = async (kind, x, z) => { await page.click(`#openings [data-kind=${kind}]`); await page.waitForTimeout(50); const p = await on(x, z); await m.click(...p); };
+await place('split', 0, -225); await place('lane', 1, -100); await place('cross', 1000, -260);
+await page.waitForFunction(() => editor.run);
+const led = await get(() => ({ kinds: editor.course.road.spurs?.map(s => s.kind), loose: editor.course.surface[200], wrong: editor.course.openings.map(o => o.wrong) }));
+console.log('    ', JSON.stringify(led));
+expect(led.kinds?.join() === 'highway,track_entrance,crossroads' && led.loose === 'Gravel', 'the highway runs on and the race goes onto gravel, with a side road and a crossroads');
+const end = await on(...await get(() => { const q = editor.sketch.branches[0].join; return [q.x, q.z]; }));
+await m.move(...end); await m.down(); await m.move(end[0] + 12, end[1], { steps: 3 }); await m.up();
+expect(await get(() => editor.sketch.branches[0].join.x) > 903, 'where a side route joins can be dragged along the road');
+await page.click('#undo'); await page.waitForFunction(() => editor.run); await shoot('fork');
+await page.click('#routes button:nth-child(1)'); expect(await get(() => editor.way === editor.course), 'the way to drive can be chosen');
+await page.click('#open');
 await page.locator('#examples button').first().click(); await page.waitForFunction(() => editor.run);
 // Drive it: the page's own loop is slow here, so the clock is run by hand with the computer's steering.
 await page.click('[data-view=drive]'); await page.waitForTimeout(300);

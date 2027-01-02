@@ -13,7 +13,7 @@ from route import Route
 HERE = os.path.dirname(os.path.abspath(__file__))
 # What a level can lend to another one: its country and its colours. Everything with a distance in it stays behind.
 LOOK = ("place", "country", "district", "region", "two_way", "mix", "plants", "rolling", "sun", "palette", "night", "time", "verge_surface",
-        "rim", "peaks", "treeline", "snowline", "event", "boulders", "buildings", "lanes", "grip", "tree_gap")
+        "rim", "peaks", "treeline", "snowline", "event", "boulders", "buildings", "lanes", "grip", "tree_gap", "canyon", "mesas")
 
 
 def level(path):
@@ -29,8 +29,23 @@ def look(name):
     return {k: spec[k] for k in LOOK if k in spec}
 
 
-def road(name):
-    """line, heights, width and surface of a sketch, ready for a level file."""
+CITY = {"track_entrance": "side_street", "farm_gate": "driveway"}      # what an opening from the course editor becomes in a city
+
+
+def openings(found, city):
+    """Side roads as the course editor has them, in the kinds of the place."""
+    out = []
+    for q in found:
+        if city:
+            q = {**q, "kind": CITY.get(q["kind"], q["kind"])}
+        elif q["kind"] == "crossroads":                   # the country has none, so a track on each side
+            q = {**q, "kind": "track_entrance", "side": "both", "angle": 90, "width": 7.0}
+        out.append(q)
+    return out
+
+
+def road(name, city=False, spurs=()):
+    """line, heights, width, surface and everything else a sketch says about its roads, ready for a level file. `spurs` are added to its own."""
     with open(os.path.join(HERE, "sketches", name + ".json")) as f:
         q = json.load(f)["road"]
     out = {k: [tuple(x) for x in q[k]] for k in ("line", "heights", "width", "surface")}
@@ -38,6 +53,13 @@ def road(name):
         out["bank"] = [tuple(x) for x in q["bank"]]
     if q.get("tunnels"):
         out["tunnels"] = q["tunnels"]
+    if "heading" in q:
+        out["heading"] = q["heading"]
+    if q.get("branches"):
+        out["branches"] = [{"bumps": .05, **b, "leave": tuple(b["leave"]), "join": tuple(b["join"]), "points": [tuple(p) for p in b["points"]], **({"heights": [tuple(h) for h in b["heights"]]} if "heights" in b else {})} for b in q["branches"]]
+        out["layouts"] = q.get("layouts", [])
+    if q.get("spurs") or spurs:
+        out["spurs"] = openings(q.get("spurs", []), city) + list(spurs)
     return dict(out, loop=True) if q.get("loop") else out
 
 
@@ -107,15 +129,16 @@ def start(path, like):
     to = os.path.join(HERE, "levels", name + ".py")
     if os.path.exists(to):
         raise SystemExit(f"{to} is there already. It takes its road from the sketch, so just build it again.")
-    spec = {**look(like), **road(name)}
-    r, city = Route(spec), spec.get("place") == "city"
+    city = look(like).get("place") == "city"
+    spec = {**look(like), **road(name, city)}
+    r = Route(spec)
     guess = {k: [(0, "street")] for k in ("left", "right")} if city else sides(r)
     notes = "".join(f"    # {m['at']:.0f} m: {' '.join(str(m.get('text') or 'flagged').split())}\n" for m in q.get("marks", []))
     text = f'''"""{q["title"]}: say here what this course is about, and the one corner people should remember."""
 from sketch import look, road
 
 SPEC = dict(
-    look("{like}"), **road("{name}"),             # its place and colours to begin with, and the road from sketches/{name}.json
+    look("{like}"), **road("{name}"{", city=True" if city else ""}),             # its place and colours to begin with, and the road from sketches/{name}.json
     name="{name}", title={json.dumps(q["title"], ensure_ascii=False)}, seed={sum(map(ord, name)) % 97 + 1},
     # {r.length:.0f} m. Corners: {", ".join(f"{c['start']:.0f} {c['side']} {c['radius']:.0f} m" for c in r.corners())}
 {notes}    left={guess["left"]},
