@@ -1,6 +1,6 @@
 // The course in 3D: for raising and lowering its points, and for driving it. Plain on purpose: this is about the road.
 import * as THREE from '../lib/three.module.js';
-import { STEP } from './course.js';
+import { LID, ROOF, STEP } from './course.js';
 
 const COLOR = { Tarmac: 0x4a4d50, Gravel: 0x9b8b70, Dirt: 0x7d6046, Snow: 0xe4eaf0 }, GRASS = new THREE.Color(0x71805a), HIGH = new THREE.Color(0x97946f);
 const random = seed => () => (seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0, ((seed ^ seed >>> 14) >>> 0) / 4294967296);
@@ -45,16 +45,43 @@ export class View {
     const quad = (color, i, a, b, lift = 0, drop = 0) => {
       if (!bands.has(color)) bands.set(color, []);
       const v = bands.get(color), half = c.width[i] / 2, half2 = c.width[i + 1] / 2, side = Math.sign(a + b);
-      const at = (k, h, t) => { const p = edge(k, (Math.abs(t) > 1 ? Math.sign(t) * (h + Math.abs(t) - 1) : t * h)); return [p.x, p.y + lift - (Math.abs(t) > 4.5 ? drop : 0), p.z]; };
+      const at = (k, h, t) => { const p = edge(k, (Math.abs(t) > 1 ? Math.sign(t) * (h + Math.abs(t) - 1) : t * h)); return [p.x, drop && Math.abs(t) > 4.5 ? edge(k, 0).y - drop - c.lean[k] : p.y + lift, p.z]; };
       const p = at(i, half, a), q = at(i, half, b), r = at(i + 1, half2, a), s = at(i + 1, half2, b);
       v.push(...p, ...r, ...q, ...q, ...r, ...s);
       return side;
     };
+    // A bridge: parapets and a slab. Beside it the road stands between walls that go down to the lower road.
+    const structure = (i, deck) => {
+      const face = (color, p) => { if (!bands.has(color)) bands.set(color, []); const [a, b, d, e] = p; bands.get(color).push(...a, ...b, ...d, ...d, ...b, ...e); };
+      const post = (k, side, y, more = 0) => { const p = edge(k, side * (c.width[k] / 2 + c.verge[k] + more)); return [p.x, y === null ? c.steep[k] ?? p.y - 3 : p.y + y, p.z]; };
+      for (const side of [-1, 1]) {
+        face(deck ? 0xb4b6b0 : 0x8d8f88, [post(i, side, 0), post(i, side, deck ? -1.1 : null), post(i + 1, side, 0), post(i + 1, side, deck ? -1.1 : null)]);
+        if (c.verge[i] < 2.9) for (const [u, v, a, b] of [[0, 0, 0, .8], [0, .3, .8, .8], [.3, .3, .8, -1.1]]) face(0xc6c8c2, [post(i, side, a, u), post(i, side, b, v), post(i + 1, side, a, u), post(i + 1, side, b, v)]);
+      }
+      if (deck) face(0x6d6f6b, [post(i, -1, -1.1), post(i, 1, -1.1), post(i + 1, -1, -1.1), post(i + 1, 1, -1.1)]);
+      for (const [k, next] of [[i, i - 1], [i + 1, i + 2]]) if (deck && (c.under[next] ?? null) === null) face(0x7e807a, [post(k, -1, -.1), post(k, -1, null), post(k, 1, -.1), post(k, 1, null)]);
+    };
+    // A tunnel: walls and a roof round the lower road, lamps, and a wall across each mouth with the hill on top.
+    const spot = (k, across, y, along = 0) => { const p = edge(k, across), h = p.heading; return [p.x + Math.sin(h) * along, edge(k, 0).y + y, p.z - Math.cos(h) * along]; };
+    const sheet = (color, a, b, d, e) => { if (!bands.has(color)) bands.set(color, []); bands.get(color).push(...a, ...b, ...d, ...d, ...b, ...e); };
+    for (let i = 0; i < c.n - 1; i++) if (c.tube[i] && c.tube[i + 1]) {
+      const w = k => c.width[k] / 2 + .6, low = -.8;
+      for (const t of [-1, 1]) sheet(0xb0aa98, spot(i, t * w(i), low), spot(i, t * w(i), ROOF), spot(i + 1, t * w(i + 1), low), spot(i + 1, t * w(i + 1), ROOF));
+      sheet(0x77746c, spot(i, -w(i), ROOF), spot(i, w(i), ROOF), spot(i + 1, -w(i + 1), ROOF), spot(i + 1, w(i + 1), ROOF));
+      if (i % 6 === 0) for (const t of [-1, 1]) sheet(0xffc873, spot(i, t * (w(i) - .8), ROOF - .1), spot(i, t * (w(i) - .5), ROOF - .1), spot(i + 1, t * (w(i) - .8), ROOF - .1), spot(i + 1, t * (w(i) - .5), ROOF - .1));
+    }
+    for (const q of c.crossings) if (q.ok && q.tunnel) q.ends.forEach((k, end) => {
+      const w = c.width[k] / 2 + .6, wide = w + 22, top = LID + 1.1, out = end ? .02 : -.02;
+      sheet(0xa9aaa4, spot(k, -w, ROOF, out), spot(k, w, ROOF, out), spot(k, -w, top, out), spot(k, w, top, out));
+      for (const t of [-1, 1]) sheet(0xa9aaa4, spot(k, t * w, -4, out), spot(k, t * wide, -4, out), spot(k, t * w, top, out), spot(k, t * wide, LID - 1, out));
+      sheet(0x6c7a56, spot(k, -wide, LID - .1, out), spot(k, wide, LID - .1, out), spot(k, -wide, LID - .1, -out * 800), spot(k, wide, LID - .1, -out * 800));
+    });
     for (let i = 0; i < c.n - 1; i++) {
       const surface = COLOR[c.surface[i]];
       quad(surface, i, -1, 1);                            // numbers past 1 are metres past the road's edge, plus 1
-      quad(0x7f8166, i, 1, 4); quad(0x7f8166, i, -4, -1);
-      quad(0x6c7a56, i, 4, 14, 0, 2.6); quad(0x6c7a56, i, -14, -4, 0, 2.6);
+      const deck = c.under[i] !== null && c.under[i + 1] !== null, verge = 1 + Math.max(c.verge[i], c.verge[i + 1]);
+      quad(deck ? 0x9a9c98 : 0x7f8166, i, 1, verge); quad(deck ? 0x9a9c98 : 0x7f8166, i, -verge, -1);
+      if (deck || c.steep[i] !== null) structure(i, deck); else if (!c.tube[i] || !c.tube[i + 1]) { quad(0x6c7a56, i, 4, 14, 0, 2.9); quad(0x6c7a56, i, -14, -4, 0, 2.9); }
       if (c.surface[i] === 'Tarmac') {
         quad(0xf2f2ec, i, -.96, -.92, .03); quad(0xf2f2ec, i, .92, .96, .03);
         if (i % 6 < 2) quad(0xf2f2ec, i, -.012, .012, .03);
@@ -65,15 +92,15 @@ export class View {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, new THREE[color === 0xffc873 ? 'MeshBasicMaterial' : 'MeshLambertMaterial']({ color, side: THREE.DoubleSide }));
       this.road.add(m);
       if (color === 0x6c7a56) { m.visible = this.land.visible; this.skirts.push(m); }
     }
     // Posts every 24 m, a red and white rail round the outside of slow corners, and boards at the start and finish.
     const posts = [], rail = [[], []], put = new THREE.Object3D();
     const stand = (list, s, k, high) => { const p = c.at(s, k); put.position.set(p.x, p.y + high, p.z); put.rotation.y = -p.heading; put.updateMatrix(); list.push(put.matrix.clone()); };
-    for (let s = 12; s < c.length - 6; s += 24) for (const side of [-1, 1]) stand(posts, s, side * (c.at(s).width / 2 + 1), .45);
-    for (const q of c.corners) if (q.radius < 75) for (let s = q.start - 10, i = 0; s < q.end + 6; s += 2, i++) stand(rail[i >> 1 & 1], s, (q.side === 'right' ? -1 : 1) * (c.at(s).width / 2 + 2.9), .55);
+    for (let s = 12; s < c.length - 6; s += 24) if (c.verge[Math.round(s / STEP)] > 2.9) for (const side of [-1, 1]) stand(posts, s, side * (c.at(s).width / 2 + 1), .45);
+    for (const q of c.corners) if (q.radius < 75) for (let s = q.start - 10, i = 0; s < q.end + 6; s += 2, i++) if (c.verge[Math.round(c.wrap(s) / STEP)] > 2.9) stand(rail[i >> 1 & 1], s, (q.side === 'right' ? -1 : 1) * (c.at(s).width / 2 + 2.9), .55);
     const many = (list, size, color) => {
       if (!list.length) return;
       const m = new THREE.InstancedMesh(new THREE.BoxGeometry(...size), new THREE.MeshLambertMaterial({ color }), list.length);
@@ -94,22 +121,35 @@ export class View {
     const cell = Math.max(10, c.length / 260), pad = 220, lo = a => Math.min(...a) - pad, hi = a => Math.max(...a) + pad;
     const x0 = lo(c.x), z0 = lo(c.z), nx = Math.ceil((hi(c.x) - x0) / cell), nz = Math.ceil((hi(c.z) - z0) / cell);
     const every = Math.max(1, Math.floor(c.n / 260)), at = [], color = [], tri = [], low = Math.min(...c.y), span = Math.max(Math.max(...c.y) - low, 30), tint = new THREE.Color();
-    const near = [];
+    const near = [], bridges = [];                       // the land keeps off the road below a bridge
+    for (const q of c.crossings) if (q.ok && !q.tunnel) for (let d = -q.half - 40; d <= q.half + 40; d += 4) { const i = Math.round(c.wrap(q.under + d) / STEP); bridges.push({ i, r: (c.width[i] / 2 + 4 + cell * 1.45) ** 2 }); }
+    const over = new Set(), front = new Set(), tubes = c.crossings.filter(q => q.ok && q.tunnel).map(q => { const list = []; for (let i = q.ends[0]; ; i = (i + 1) % (c.loop ? c.n - 1 : c.n)) { list.push([i, i === q.ends[0] ? -1 : i === q.ends[1] ? 1 : 0]); if (i === q.ends[1]) return list; } });
     for (let k = 0; k <= nz; k++) for (let i = 0; i <= nx; i++) {
       const x = x0 + i * cell, z = z0 + k * cell;
-      let sum = 0, all = 0, close = Infinity, under = 0;
+      let sum = 0, all = 0, close = Infinity, under = 0, cap = Infinity;
+      for (const b of bridges) { const d = (c.x[b.i] - x) ** 2 + (c.z[b.i] - z) ** 2; if (d < b.r) cap = Math.min(cap, c.y[b.i] - 2.4 - c.lean[b.i]); }
       for (let q = 0; q < c.n; q += every) {
+        if (c.under[q] !== null || c.tube[q]) continue;
         const d = (c.x[q] - x) ** 2 + (c.z[q] - z) ** 2, w = 1 / (d + 60) ** 2;
         sum += w * c.y[q]; all += w;
-        if (d < close) { close = d; under = c.y[q]; }
+        if (d < close) { close = d; under = c.y[q] - c.lean[q]; }
       }
+      let floor = -Infinity, open = Infinity;               // over a tunnel the ground stays above its roof, and in front of a mouth it stays below the road
+      for (const q of tubes) for (const [i, end] of q) {
+        const dx = x - c.x[i], dz = z - c.z[i];
+        if (dx * dx + dz * dz > 900) continue;
+        const h = c.heading[i], out = (dx * Math.sin(h) - dz * Math.cos(h)) * end, side = Math.abs(dx * Math.cos(h) + dz * Math.sin(h));
+        if (side > c.width[i] / 2 + 2 + cell * 1.42) continue;
+        if (end && out > 0) { if (out < cell * 1.45) open = Math.min(open, c.y[i] - 2.4); } else if (!end ? Math.abs(out) < 1 || dx * dx + dz * dz < side * side + 9 : out > -3) floor = Math.max(floor, c.y[i] + LID + .1);
+      }
+      if (floor > -Infinity) over.add(at.length / 3); else if (open < Infinity) { front.add(at.length / 3); cap = Math.min(cap, open); }
       const far = Math.sqrt(close), y = sum / all, hill = Math.sin(x * .013) * Math.cos(z * .011) * Math.min(Math.max(far - 40, 0) * .09, 12);
       near.push(far);
-      at.push(x, (far < 30 ? Math.min(y, under) - 2.4 : y - 2.4 + hill), z);
+      at.push(x, Math.max(floor, Math.min(far < 30 ? Math.min(y, under) - 2.4 : y - 2.4 + hill, cap)), z);
       tint.copy(GRASS).lerp(HIGH, Math.min(Math.max((y - low) / span, 0), 1) * .8 + hill * .02);
       color.push(tint.r, tint.g, tint.b);
     }
-    for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const a = k * (nx + 1) + i; tri.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
+    for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const a = k * (nx + 1) + i, b = a + nx + 1; for (const t of [[a, b, a + 1], [a + 1, b, b + 1]]) if (!(t.some(v => over.has(v)) && t.some(v => front.has(v)))) tri.push(...t); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
@@ -138,11 +178,11 @@ export class View {
     this.clear(this.model);
     const low = Math.min(...c.y) - 8, at = [], tri = [], color = [], tint = new THREE.Color(), span = Math.max(Math.max(...c.y) - low, 40);
     for (let i = 0; i < c.n; i++) for (const side of [-1, 1]) {
-      const p = c.at(i === c.n - 1 && c.loop ? 0 : i * STEP, side * (c.width[i] / 2 + 3));
+      const p = c.at(i === c.n - 1 && c.loop ? 0 : i * STEP, side * (c.width[i] / 2 + c.verge[i] - (c.steep[i] === null ? 0 : .4)));      // behind the walls of a bridge
       tint.setHex(0xb98a5a).lerp(HIGH.clone().setHex(0xe9dcb8), (p.y - low) / span);
       at.push(p.x, p.y - .05, p.z, p.x, low, p.z); color.push(tint.r, tint.g, tint.b, tint.r * .55, tint.g * .55, tint.b * .55);
     }
-    for (let i = 0; i < c.n - 1; i++) for (const k of [0, 2]) { const a = i * 4 + k; tri.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
+    for (let i = 0; i < c.n - 1; i++) if (c.under[i] === null || c.under[i + 1] === null) for (const k of [0, 2]) { const a = i * 4 + k; tri.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); g.setIndex(tri);
     this.model.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));

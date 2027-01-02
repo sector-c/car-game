@@ -34,6 +34,10 @@ def road(name):
     with open(os.path.join(HERE, "sketches", name + ".json")) as f:
         q = json.load(f)["road"]
     out = {k: [tuple(x) for x in q[k]] for k in ("line", "heights", "width", "surface")}
+    if q.get("bank"):
+        out["bank"] = [tuple(x) for x in q["bank"]]
+    if q.get("tunnels"):
+        out["tunnels"] = q["tunnels"]
     return dict(out, loop=True) if q.get("loop") else out
 
 
@@ -49,6 +53,8 @@ def points(spec):
         name = name.rstrip("2")
         out.append(dict(x=round(float(x[0]), 1), z=round(float(x[1]), 1), r=round(float(radius), 1), y=round(float(r.pos[i, 1]), 1),
                         w=round(float(r.width[i])*2)/2, s=name if name in ("Tarmac", "Gravel", "Dirt", "Snow") else "Tarmac"))
+        if spec.get("bank"):
+            out[-1]["b"] = round(abs(float(np.interp(s, *np.array(spec["bank"], float).T))))
     if not r.loop:
         add(p, 40, 0)
     from route import closed

@@ -7,6 +7,7 @@ import numpy as np
 
 from route import STEP, Branch, Route, labels, outside, smooth, surface_height, zones
 import bridges
+import crossing
 import spurs
 from textures import noise
 
@@ -29,10 +30,12 @@ SIDES = {
     "rail": dict(pts=[(0, 0), (.35, .02), (1.0, 0), (1.7, -.25), (3, -1.2), (4.5, -2.5), (6.5, -4.1)],
                  mats=["shoulder", "shoulder", "grass", "grass", "grass", "grass"], slope=-.52, stop=.55),
     "bridge": bridges.SIDE,
+    "tunnel": dict(pts=[(0, 0), (.5, .02), (.56, 1.7), (.60, 3.4), (.64, crossing.ROOF), (.66, crossing.ROOF), (.68, crossing.ROOF)],
+                   mats=["gutter", "tunnel", "tunnel", "tunnel", "tunnel", "grass"], slope=.05, stop=.5),
 }
 STRIPS = ("shoulder", "gutter", "grass", "rock", "wall")
 GORE = 1.8           # metres between two roads that part, below which there is no room for a roadside
-TILE = {"shoulder": 3.0, "gutter": 1.2, "grass": 4.0, "rock": 7.0, "wall": 4.5}       # metres per repeat
+TILE = {"shoulder": 3.0, "gutter": 1.2, "grass": 4.0, "rock": 7.0, "wall": 4.5, "tunnel": crossing.ROOF}       # metres per repeat
 
 
 class Level:
@@ -50,6 +53,7 @@ class Level:
         self.sun = np.array([math.cos(el)*math.sin(az), math.sin(el), -math.cos(el)*math.cos(az)])
         self.name, self.roads = "main", [self]
         self.routes = {"main": r}
+        crossing.plan(self)
         self.spurs = spurs.plan(self)                     # side roads that open off this road and are closed
         for k, b in enumerate(spec.get("branches", [])):
             self.routes[b["name"]] = Branch(b, self.routes, self.seed + 60 + k)
@@ -70,6 +74,8 @@ class Level:
         self._plant()
         if spec.get("bridges"):
             bridges.clear(self)
+        if self.decks:
+            crossing.clear(self)
         if self.spurs:
             spurs.clear(self)
             self.heads = np.concatenate([lv.heads for lv in self.roads])
@@ -122,6 +128,7 @@ class Level:
             self.kind[side][np.convolve(self.mouth[side], np.ones(2*self.open_reach + 1), "same") > 0] = self.open_kind
         if self.name == "main":
             bridges.sides(self)
+            crossing.sides(self)
         self.trees = {k: zones(spec.get("trees", .8) if not isinstance(spec.get("trees"), dict) else spec["trees"][k], r.s) for k in ("left", "right")}
 
     def _together(self):
@@ -132,10 +139,12 @@ class Level:
             on = np.ones(r.n, bool)
             for other in list(self.routes.values())[:n]:              # a branch speaks up once it has left the other road
                 on &= outside(r.pos[:, [0, 2]], other) > -2.5
+            if not n:
+                on &= ~self.apart                          # the ground under a deck belongs to the road below
             rows.append((lv, on, np.flatnonzero(on), np.arange(0, r.n, 3)))
         both = lambda f: np.concatenate([f(lv)[on] for lv, on, _, _ in rows])
         self.all = SimpleNamespace(
-            pos=both(lambda lv: lv.route.pos), right=both(lambda lv: lv.route.right), width=both(lambda lv: lv.route.width),
+            pos=both(lambda lv: lv.route.pos), right=both(lambda lv: lv.route.right), width=both(lambda lv: lv.route.width), tilt=both(lambda lv: lv.route.tilt),
             road=np.concatenate([np.full(len(i), n) for n, (_, _, i, _) in enumerate(rows)]), at=np.concatenate([i for _, _, i, _ in rows]),
             prof={k: tuple(both(lambda lv: lv.prof[k][j]) for j in (0, 1)) for k in ("left", "right")},
             slope={k: both(lambda lv: lv.slope[k]) for k in ("left", "right")}, trees={k: both(lambda lv: lv.trees[k]) for k in ("left", "right")})
@@ -224,7 +233,7 @@ class Level:
     def _clearance(self):
         """How far each side can reach before it gets closer to another stretch of road than to its own."""
         r, far = self.route, 14.0
-        centre = [r.pos[:, [0, 2]]]
+        centre = [r.pos[~self.apart][:, [0, 2]] if self.name == "main" else r.pos[:, [0, 2]]]
         for name, other in self.routes.items():           # where another road lies apart from this one
             if name != self.name:
                 q = other.pos[:, [0, 2]]
@@ -262,6 +271,8 @@ class Level:
             self.prof[side] = (np.maximum.accumulate(off, 1), h)
             self.slope[side] = self.smooth(np.array([self.sides[k]["slope"] for k in self.kind[side]]), 30)*self.spec.get("hills", 1)
             self.stop[side] = self.smooth(np.array([self.sides[k]["stop"] for k in self.kind[side]]), 8)
+        if self.name == "main" and self.tunnels:
+            crossing.profiles(self)
 
     def edge(self, side):
         sign = -1 if side == "left" else 1
@@ -313,7 +324,9 @@ class Level:
         under = self.near < half + reach - .2
         low = np.minimum(r.prof["left"][1].min(1), r.prof["right"][1].min(1))[self.near_i]
         self.hole = np.zeros_like(under)
-        self.shown = np.where(under, r.pos[self.near_i, 1] + np.minimum(low, 0) - 1.6, self.H)
+        self.shown = np.where(under, r.pos[self.near_i, 1] + np.minimum(low, 0) - 1.6 - np.abs(r.tilt*r.width/2)[self.near_i], self.H)
+        if self.tunnels:
+            crossing.terrain(self, P)
 
     def _side_of(self, P, i):
         d = P - self.all.pos[i][:, [0, 2]]
@@ -342,12 +355,13 @@ class Level:
             # Beside the road this is plain left or right. Past its ends the two hillsides melt together.
             t = np.clip(lr/np.maximum(d, .5)*.9 + .5, 0, 1)
             ask = 0
-            for side, share in (("left", 1 - t), ("right", t)):
+            lean = (r.tilt*r.width/2)[pick][None]         # a banked road's outer edge lies higher, its inner one lower
+            for side, share, rise in (("left", 1 - t, lean), ("right", t, -lean)):
                 off, h = r.prof[side]
                 foot, end, sl = off[pick, 6], h[pick, 6], r.slope[side][pick]
                 x = np.maximum(e - foot[None], 0)
                 inner = np.clip(e/np.maximum(foot[None], .5), 0, 1)*end[None]
-                ask = ask + share*(c[None, :, 1] + inner + sl[None]*55*(1 - np.exp(-x/55)))
+                ask = ask + share*(c[None, :, 1] + rise + inner + sl[None]*55*(1 - np.exp(-x/55)))
             w = 1/np.maximum(d, .5)**5
             out[a:a + 4000] = (w*ask).sum(1)/w.sum(1)
         return out
@@ -382,7 +396,7 @@ class Level:
         self.lamps, s, turn = [], 24.0, 1
         while s < r.length - 8:
             k = int(s/STEP)
-            if gap[k] <= 0:
+            if gap[k] <= 0 or self.name == "main" and self.apart[k]:
                 s += STEP
                 continue
             open_ = [q for q in ("left", "right") if self.kind[q][k] in ("rail", "verge") and self.room[q][k] > 1.8]
@@ -423,7 +437,7 @@ class Level:
             low = spec.get("plants", 1.0)
             for i in range(0, r.n - 1):
                 kind = lv.kind[side][i]
-                if lv.room[side][i] < 1.5 or lv.cut[side][i]:
+                if lv.room[side][i] < 1.5 or lv.cut[side][i] or lv.name == "main" and lv.apart[i]:
                     continue
                 first = {"verge": 2.2, "bank": 1.1, "rock": 3.0, "wall": 1.6, "rail": 1.3, "alp": 2.9, "drop": 1.8, "street": 9, "runoff": 9.8, "bridge": bridges.PLANTS}[kind]
                 n = rng.poisson(low*{"verge": 3.0, "bank": 6.0, "rock": 2.2, "wall": 2.6, "rail": 4.5, "alp": 4.0, "drop": 3.5, "street": 0, "runoff": 1.0, "bridge": 1.0}[kind])
@@ -491,6 +505,8 @@ class Level:
             inside = np.clip((ray - g - self.crown[0])/1.2, 0, 1)*np.clip((g + self.crown[1] - ray)/2, 0, 1)
             crown += (self.grid(self.cover, q)*inside*.34).sum(0)
         c = 1 - np.exp(-crown)
+        if self.decks or self.tunnels:
+            block = np.maximum(block, crossing.shade(self, P))
         return c*(1 - block) if leafy else np.maximum(block, c)
 
     # ------------------------------------------------------------ meshes
@@ -515,6 +531,11 @@ class Level:
 
     def tint(self, P, light=(1, 1, 1), dark=(.24, .29, .34), jitter=.06):
         """Vertex colour: sun or bluish shade, with slight blotches so that tiles do not show."""
+        if self.tunnels and self.name == "main" and not getattr(self, "_lit", False):       # lamps burn in a tunnel by day too
+            self._lit, t = True, crossing.inside(self, P, 6.0)[:, None]
+            out = self.tint(P, light, dark, jitter)
+            self._lit = False
+            return out*(1 - t) + np.array((.60, .43, .25))*t
         if self.night:
             return np.sqrt(self.glow(P))             # stored as a square root, or dark tones would show steps
         s = self.shade(P)[:, None]
@@ -551,7 +572,7 @@ class Level:
                 n = int(24/STEP)
                 i = np.arange(0, r.n, n)
                 q = r.pos[i][:, [0, 2]] + r.right[i][:, [0, 2]]*(sign*(off + 5*np.sin(i*.37)))[:, None]
-                d = nearest(q, self.all.pos[:, [0, 2]])[0]
+                d = nearest(q, np.concatenate([self.all.pos[:, [0, 2]], self.route.pos[self.apart][:, [0, 2]]]) if self.decks or self.tunnels else self.all.pos[:, [0, 2]])[0]
                 y = self.grid(self.H, q)
                 for k in range(len(i) - 1):
                     if min(d[k], d[k + 1]) < off*.82 or self.trees[side][i[k]] < .15:

@@ -151,6 +151,8 @@ Plan the widths together with the corners, before dressing the sides:
 ## Circuits
 
 - `loop=True` closes a country or alpine road into a circuit. Cities can't do this yet.
+- **A road over itself** makes a place people remember: you see the bridge first, and drive it later. Give it a bend or a climb on each side, so that the crossing is not one long straight. With 6 m between the two, the bridge builds itself. `tunnels=[distance]` puts the lower road under solid ground instead, which needs 7.5 m. `levels/kestrel_eight.py` shows one.
+- **Bank a corner** with the slider in the editor, which writes `bank`. 5 to 10 degrees reads as a fast country bend, 18 to 24 as a bowl. Bank a run of fast corners of 70 m or more, and leave slow and loose ones flat. The car's handling takes no extra grip from it: it changes the look and the lean.
 - Let the corners add up to about 360 degrees in all, counting left against right. `--check` says how far corners and straights had to give to meet.
 - Settle the line first. Closing the loop moves every distance, so read `heights`, `surface`, `left` and `right` off `map.png` afterwards.
 - Keep the same height, surface and sides at the start and the finish.
@@ -383,7 +385,7 @@ Put them beside a picture of the style you are after. Differences are easier to 
 
 ## Limits
 
-- Roads can fork and rejoin, but not cross. No drivable crossroads or overpasses, no drivable forks or circuits in cities, and `layouts` only on a circuit. Side roads that are closed (`spurs`) work everywhere. Tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
+- Roads can fork and rejoin, and a country or alpine road can pass over itself on a bridge or through a tunnel. No drivable crossroads, no crossings in cities and none between a road and a branch, no drivable forks or circuits in cities, and `layouts` only on a circuit. Side roads that are closed (`spurs`) work everywhere. Long tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
 - Water only as the stream under a bridge. No traffic, trams or people yet.
 - Landmarks are models you make or the user supplies.
 

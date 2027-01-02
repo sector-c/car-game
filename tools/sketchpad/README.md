@@ -9,9 +9,10 @@ Draw a road from above, raise and lower it in 3D, and drive it straight away, be
 - **From above:** drag a point, or drag the road itself to bend it. "Draw road" takes a freehand line, and makes a circuit if it ends where it began. Colours show the speed of a computer driver.
 - **3D heights:** drag a ball up or down. The strip at the bottom does the same.
 - **Drive:** the car of the game on the plain road. F flags a spot, and the flag takes a note afterwards.
+- **Crossings:** where the road crosses itself, the higher stretch gets a bridge or the lower one a tunnel, at the press of a button. A bridge needs 6 m between the two and a tunnel 7.5 m, at 30 degrees or more. The button under "To fix" lifts the upper road until it fits.
 - **To fix** lists what the level builder would refuse.
 
-Corner radius, height, width and surface belong to points. Height runs evenly from point to point. Width and surface hold from halfway to the point before to halfway to the next.
+Corner radius, banking, height, width and surface belong to points. Banking leans the road into its corner, full from end to end of it and level again 35 m away. Height runs evenly from point to point. Width and surface hold from halfway to the point before to halfway to the next.
 
 ## From a course to a level
 

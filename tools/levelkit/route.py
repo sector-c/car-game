@@ -24,11 +24,11 @@ def smooth(a, metres, loop=False):
 
 
 def closed(line):
-    """Makes a circuit meet itself: the corners share out what is missing to a full turn, then the straights stretch or shrink.
+    """Makes a circuit meet itself: the corners share out what is missing to whole turns, then the straights stretch or shrink.
 
     Returns the new line and what changed, in degrees and metres."""
     turn = sum({"right": 1, "left": -1}.get(k, 0)*v[1] for k, *v in line if k != "straight")
-    missing = math.copysign(360, turn) - turn
+    missing = 360*round(turn/360) - turn                  # one turn for a ring, none for a figure of eight
     total = sum(v[1] for k, *v in line if k != "straight")
     line = [(k, *v) if k == "straight" else (k, v[0], v[1] + (1 if k == "right" else -1)*missing*v[1]/total) for k, *v in line]
     def walk(lengths):
@@ -118,7 +118,14 @@ class Route:
             width[np.abs(self.s - q["at"]) <= q["length"]/2 + EASE] = q["width"]
         self.width = smooth_(width, EASE + 1)
         lean = spec.get("camber", .05)
-        self.camber = smooth_(np.clip(self.curv*2.2, -lean, lean), 16)        # positive raises the left side
+        flat = np.clip(self.curv*2.2, -lean, lean)
+        self.camber = smooth_(flat, 16)                   # positive raises the left side
+        self.tilt = np.zeros(self.n)                      # how much of that is banking, beyond what any corner has
+        if spec.get("bank"):
+            at, steep = np.array(spec["bank"], float).T
+            steep = np.tan(np.radians(np.interp(self.s, at, steep)))
+            self.tilt = smooth_(np.where(np.abs(steep) > np.abs(flat), steep, flat), 16) - self.camber
+            self.camber = self.camber + self.tilt
 
     def at(self, s, offset=0.0):
         """World point at a distance along the road and metres to the right of its centre."""
@@ -301,6 +308,7 @@ class Branch(Route):
             free[q] = y[q]
         self.pos[:, 1] = easy*(1 - hold) + free*hold
         soft = smooth(lean, 10)
+        self.tilt = np.zeros(self.n)
         self.camber = soft*(1 - hold) + (lean if hold.min() < 1 else smooth(lean, 4))*hold
         self.grade = np.gradient(self.pos[:, 1], STEP)
 

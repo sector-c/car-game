@@ -45,10 +45,21 @@ export class Plan {
       const c = course, p = Array.from({ length: c.n }, (_, i) => this.toScreen(c.x[i], c.z[i]));
       const band = (extra, color) => { g.strokeStyle = color; for (let i = 0; i < c.n - 1; i += 2) { const e = Math.min(i + 2, c.n - 1); g.lineWidth = Math.max(c.width[i] * this.zoom, 5) + extra; g.beginPath(); g.moveTo(...p[i]); g.lineTo(...p[Math.min(i + 1, c.n - 1)]); g.lineTo(...p[e]); g.stroke(); } };
       band(5, ink.road);
-      for (let i = 0; i < c.n - 1; i += 2) {
+      const paint = i => {
         g.strokeStyle = run ? speedColor(run.speed[i]) : ink.sheet;
         g.lineWidth = Math.max(c.width[i] * this.zoom, 5);
         g.beginPath(); g.moveTo(...p[i]); g.lineTo(...p[Math.min(i + 1, c.n - 1)]); g.lineTo(...p[Math.min(i + 2, c.n - 1)]); g.stroke();
+      };
+      for (let i = 0; i < c.n - 1; i += 2) paint(i);
+      for (const q of c.crossings) {                      // the upper road goes on top, between the two lines of its parapets
+        const from = Math.max(Math.floor((q.over - q.half) / STEP / 2) * 2, 0), to = Math.min(Math.ceil((q.over + q.half) / STEP), c.n - 2);
+        g.lineCap = 'butt';
+        for (const wide of [9, 0]) for (let i = from; i < to; i += 2) if (wide) { g.strokeStyle = q.ok ? q.tunnel ? ink.road : ink.ink : ink.hot; g.lineWidth = Math.max(c.width[i] * this.zoom, 5) + wide; g.beginPath(); g.moveTo(...p[i]); g.lineTo(...p[i + 1]); g.lineTo(...p[Math.min(i + 2, c.n - 1)]); g.stroke(); } else paint(i);
+        g.lineCap = 'round';
+        if (q.ok && q.tunnel) q.ends.forEach((k, end) => {  // the mouths of a tunnel, and the road between them dashed
+          const m = c.at(k * STEP), [u, v] = p[k], cos = Math.cos(m.heading), sin = Math.sin(m.heading), w = Math.max(m.width * this.zoom, 5) / 2 + 7, t = end ? 1 : -1;
+          g.strokeStyle = ink.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(u - cos * w + sin * 6 * t, v - sin * w - cos * 6 * t); g.lineTo(u - cos * (w - 4), v - sin * (w - 4)); g.lineTo(u + cos * (w - 4), v + sin * (w - 4)); g.lineTo(u + cos * w + sin * 6 * t, v + sin * w - cos * 6 * t); g.stroke();
+        });
       }
       // Loose surfaces are speckled.
       g.fillStyle = '#0007';
@@ -94,6 +105,10 @@ export class Profile {
     const line = (key, color, width, fill) => { g.beginPath(); for (let i = 0; i < c.n; i++) g[i ? 'lineTo' : 'moveTo'](...key(i)); if (fill) { g.lineTo(w - 14, h - 24); g.lineTo(14, h - 24); g.fillStyle = color; g.fill(); } else { g.strokeStyle = color; g.lineWidth = width; g.stroke(); } };
     line(i => this.place(c, i * STEP, c.y[i]), ink.grid, 0, true);
     if (run) for (let i = 0; i < c.n - 1; i++) { g.strokeStyle = speedColor(run.speed[i]); g.lineWidth = 4; g.beginPath(); g.moveTo(...this.place(c, i * STEP, c.y[i])); g.lineTo(...this.place(c, i * STEP + STEP, c.y[i + 1])); g.stroke(); } else line(i => this.place(c, i * STEP, c.y[i]), ink.road, 3);
+    for (const q of c.crossings) {                        // the road that passes below, and how high this one has to be
+      const low = c.y[Math.floor(q.under / STEP)], [u, a] = this.place(c, q.over, low), [, b] = this.place(c, q.over, low + q.need);
+      g.strokeStyle = q.lift >= q.need ? ink.ink : ink.hot; g.lineWidth = 2; g.beginPath(); g.moveTo(u - 9, a); g.lineTo(u + 9, a); g.moveTo(u - 6, b); g.lineTo(u + 6, b); g.moveTo(u, a); g.lineTo(u, b); g.stroke();
+    }
     g.fillStyle = ink.quiet; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
     const every = [100, 250, 500, 1000, 2000].find(s => s / c.length * w > 70) ?? 5000;
     for (let s = 0; s <= c.length; s += every) { const [u] = this.place(c, s, 0); if (u > 30 && u < w - 40) g.fillText(`${s} m`, u, h - 7); }

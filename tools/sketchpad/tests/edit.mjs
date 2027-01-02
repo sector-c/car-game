@@ -47,6 +47,18 @@ await page.click('#fit'); await shoot('drawn');
 await page.click('#save'); await page.waitForTimeout(200); await page.click('#open'); await page.waitForTimeout(200);
 expect(await page.locator('#saved button').count() === 2, 'a saved course is on the shelf'); await shoot('courses');
 await page.locator('#examples button').first().click(); await page.waitForFunction(() => editor.run);
+// A figure of eight, all on one level: the list offers a bridge. Then bank a corner.
+await get(() => editor.load({ title: 'Eight', loop: true, points: [[-150, -120], [150, 120], [260, 0], [150, -120], [-150, 120], [-260, 0]].map(([x, z]) => ({ x, z, r: 70, y: 0, w: 10, s: 'Tarmac' })) }));
+await page.click('.fix'); await page.waitForFunction(() => editor.run);
+expect(await get(() => editor.course.crossings[0].ok && editor.run.finished && editor.run.off < .5 && !editor.course.problems().some(p => /cross/.test(p.text))), 'one button makes a bridge where the road crosses itself, and the computer drives over and under it');
+const corner = await get(() => { const p = editor.sketch.points[2]; return editor.plan.toScreen(p.x, p.z); });
+await m.click(box.x + corner[0], box.y + corner[1]); await page.locator('#b').fill('20');
+expect(await get(() => { const c = editor.course; return Math.abs(c.camber[Math.round(c.knots[2] / 2)]) > .3; }), 'the slider banks a corner');
+await page.click('#cross .pair button:nth-child(2)'); await page.waitForFunction(() => editor.run);
+expect(await get(() => editor.course.crossings[0].tunnel && editor.course.crossings[0].ok && editor.course.tube.some(Boolean) && editor.run.finished && editor.run.off < .5), 'the switch makes it a tunnel, lifts the road above it, and the computer drives through');
+await shoot('bridge'); await page.click('[data-view=shape]'); await page.waitForTimeout(300); await shoot('bridge_heights');
+await page.click('[data-view=map]'); await page.click('#open');
+await page.locator('#examples button').first().click(); await page.waitForFunction(() => editor.run);
 // Drive it: the page's own loop is slow here, so the clock is run by hand with the computer's steering.
 await page.click('[data-view=drive]'); await page.waitForTimeout(300);
 await page.evaluate(() => { const c = editor.you.constructor.prototype, step = c.step; c.step = function () { editor.autopilot(editor.course, this, editor.at); step.call(this); }; for (let i = 0; i < 60 * 14; i++) editor.tick(); });

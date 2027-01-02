@@ -154,6 +154,8 @@ class Valley(Alpine):
         half = r.width[i].min()/2
         over = 5.0
         shade = shadow.cast(self, tris, a, b, -1 - over/half, 1 + over/half)
+        if self.name == "main" and self.tunnels:          # no tree throws a shadow into a tunnel
+            shade[self.tube[np.minimum(((a + (np.arange(len(shade)) + .5)/shadow.PER_M)/STEP).round().astype(int), r.n - 1)]] = 0
         self.shaded = getattr(self, "shaded", []) + [float((shade[:, shade.shape[1]//4:-shade.shape[1]//4] > 128).mean())]
         if shade.max() < 20:
             return 0

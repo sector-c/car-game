@@ -15,7 +15,7 @@ const { tuning, courses } = await (await fetch('data/start.json')).json(), car =
 let view3d;
 try { view3d = new View($('#view')); } catch { for (const b of document.querySelectorAll('[data-view=shape], [data-view=drive]')) { b.disabled = true; b.title = 'This browser cannot show 3D graphics'; } }
 
-const empty = () => ({ id: null, title: 'New course', loop: false, points: [], marks: [] });
+const empty = () => ({ id: null, title: 'New course', loop: false, points: [], marks: [], tunnels: [] });
 let sketch = empty(), course = null, run = null, world = null, selected = null, mode = 'map', tool = 'move', stroke = null, hover = null, look = null;
 let past = [], ahead = [], calm = JSON.stringify(sketch), saved = calm, later = 0, db = null;
 
@@ -24,6 +24,7 @@ let past = [], ahead = [], calm = JSON.stringify(sketch), saved = calm, later = 
 function change() {
   if (selected !== null && !sketch.points[selected]) selected = null;
   course = sketch.points.length > 1 ? new Course(sketch) : null;
+  if (course) for (const q of course.crossings) if (q.mark) Object.assign(q.mark, { x: +q.x.toFixed(1), z: +q.z.toFixed(1) });       // a tunnel moves with its crossing
   run = world = null;
   if (course) for (const m of sketch.marks) m.at = clamp(m.at, 0, course.length);
   if (mode === 'shape' && course) { view3d.setRoad(course); view3d.setModel(course); view3d.setHandles(course, selected); }
@@ -62,8 +63,9 @@ function travel(from, to) {
 function load(next, fresh = true) {
   const num = (v, or) => Number.isFinite(+v) ? +v : or;
   sketch = { id: next.id ?? null, title: String(next.title || 'Course').slice(0, 40), loop: !!next.loop,
-    points: (next.points ?? []).slice(0, 400).map(p => ({ x: num(p.x, 0), z: num(p.z, 0), r: clamp(num(p.r, 40), 5, 2000), y: num(p.y, 0), w: clamp(num(p.w, 11), 5, 20), s: SURFACES.includes(p.s) ? p.s : 'Tarmac' })),
-    marks: (next.marks ?? []).slice(0, 200).map(m => ({ at: num(m.at, 0), text: String(m.text ?? '') })) };
+    points: (next.points ?? []).slice(0, 400).map(p => ({ x: num(p.x, 0), z: num(p.z, 0), r: clamp(num(p.r, 40), 5, 2000), y: num(p.y, 0), w: clamp(num(p.w, 11), 5, 20), b: clamp(num(p.b, 0), 0, 30), s: SURFACES.includes(p.s) ? p.s : 'Tarmac' })),
+    marks: (next.marks ?? []).slice(0, 200).map(m => ({ at: num(m.at, 0), text: String(m.text ?? '') })),
+    tunnels: (next.tunnels ?? []).slice(0, 50).map(m => ({ x: num(m.x, 0), z: num(m.z, 0) })) };
   if (fresh) { past = []; ahead = []; }
   calm = saved = JSON.stringify(sketch);
   selected = look = null;
@@ -75,7 +77,7 @@ const road2 = () => course.x.map((x, i) => ({ x, z: course.z[i] })), title = () 
 /** Between two points, everything about the new one is between theirs. */
 function insert(i, x, z) {
   const a = sketch.points[i], b = sketch.points[(i + 1) % sketch.points.length], t = clamp(Math.hypot(x - a.x, z - a.z) / Math.max(Math.hypot(b.x - a.x, b.z - a.z), 1), 0, 1);
-  sketch.points.splice(i + 1, 0, { x, z, r: 50, y: +(a.y + (b.y - a.y) * t).toFixed(1), w: a.w, s: a.s });
+  sketch.points.splice(i + 1, 0, { x, z, r: 50, y: +(a.y + (b.y - a.y) * t).toFixed(1), w: a.w, b: 0, s: a.s });
   selected = i + 1;
 }
 /** The leg of the drawn line closest to a place on the map. */
@@ -106,7 +108,7 @@ function finishStroke(line) {
   if (closes) found.pop();
   if (on) found.shift();
   const base = on ? end : { y: 0, w: 11, s: 'Tarmac' };
-  found = found.map(p => ({ x: Math.round(p.x), z: Math.round(p.z), r: 40, y: base.y, w: base.w, s: base.s }));
+  found = found.map(p => ({ x: Math.round(p.x), z: Math.round(p.z), r: 40, y: base.y, w: base.w, b: 0, s: base.s }));
   const all = on ? [...P, ...found] : found, n = all.length, from = on ? P.length : 0;
   if (n < 2) return;
   for (let i = Math.max(from, closes ? 0 : 1); i < (closes ? n : n - 1); i++) {
@@ -156,6 +158,7 @@ function panel() {
     fact(run ? run.finished ? clock(run.time) : 'Stuck' : '...', run && !run.finished ? `at ${run.stopped.toFixed(0)} m` : 'by the computer');
     fact(run ? `${run.top.toFixed(0)} km/h` : '...', 'top speed');
     fact(course.corners.length, 'corners');
+    for (const kind of ['bridge', 'tunnel']) { const many = course.crossings.filter(q => q.ok && q.tunnel === (kind === 'tunnel')).length; if (many) fact(many, many === 1 ? kind : kind + 's'); }
   }
   $('#facts').replaceChildren(...facts.map(([v, n]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v; d.append(b, n); return d; }));
   $('#point').hidden = !p;
@@ -164,7 +167,8 @@ function panel() {
     const got = course?.radii[selected] ?? 0, turns = !!course?.turn[selected];
     $('#r-out').textContent = !turns ? 'straight here' : got < p.r - 1 ? `${got.toFixed(0)} m, no room for ${p.r.toFixed(0)}` : `${p.r.toFixed(0)} m`;
     $('#y-out').textContent = `${p.y.toFixed(1)} m`; $('#w-out').textContent = `${p.w} m`;
-    for (const k of ['r', 'y', 'w']) { const e = $('#' + k); if (k === 'y') { e.min = Math.min(-20, p.y); e.max = Math.max(120, p.y); } if (k === 'r') e.disabled = !turns; if (document.activeElement !== e || +e.value !== p[k]) e.value = p[k]; }
+    $('#b-out').textContent = !turns ? 'straight here' : p.b ? `${p.b}°` : 'nearly flat';
+    for (const k of ['r', 'y', 'w', 'b']) { const e = $('#' + k); if (k === 'y') { e.min = Math.min(-20, p.y); e.max = Math.max(120, p.y); } if (k === 'r' || k === 'b') e.disabled = !turns; if (document.activeElement !== e || +e.value !== p[k]) e.value = p[k]; }
     for (const b of document.querySelectorAll('#s button')) b.setAttribute('aria-pressed', b.textContent === p.s);
     $('#remove').disabled = sketch.points.length < 3;
   }
@@ -176,8 +180,31 @@ function list() {
   const found = course ? course.problems() : [], say = (at, text) => found.push({ at, text });
   if (run && !run.finished) say(run.stopped, `The computer driver got stuck at ${run.stopped.toFixed(0)} m.`);
   else if (run?.off > .5) say(0, `The computer driver left the road for ${run.off.toFixed(1)} s.`);
-  $('#checks ul').replaceChildren(...found.map(q => { const li = document.createElement('li'), b = document.createElement('button'); b.textContent = q.text; b.onclick = () => lookAt(q.at); li.append(b); return li; }));
+  $('#checks ul').replaceChildren(...found.map(q => { const li = document.createElement('li'), b = document.createElement('button'); b.textContent = q.text; b.onclick = () => lookAt(q.at); li.append(b); if (q.bridge) { const fix = document.createElement('button'); fix.className = 'fix'; fix.textContent = q.bridge.tunnel ? 'Make room for the tunnel' : 'Make a bridge'; fix.onclick = () => { sketch.points = course.bridge(q.bridge); selected = null; change(); commit(); settle(); }; li.append(fix); } return li; }));
   if (!found.length) { const li = document.createElement('li'); li.className = 'fine'; li.textContent = course ? 'Nothing. The level builder can use this road.' : 'Draw a road first.'; $('#checks ul').append(li); }
+  const cross = course?.crossings ?? [];
+  $('#cross').hidden = !cross.length;
+  $('#cross ul').replaceChildren(...cross.map((q, i) => {
+    const li = document.createElement('li'), go = document.createElement('button'), pair = document.createElement('div');
+    go.textContent = `Crossing ${i + 1}: over at ${q.over.toFixed(0)} m, under at ${q.under.toFixed(0)} m`; go.onclick = () => lookAt(q.over);
+    pair.className = 'pair';
+    for (const kind of ['Bridge', 'Tunnel']) {
+      const b = document.createElement('button');
+      b.textContent = kind; b.setAttribute('aria-pressed', q.tunnel === (kind === 'Tunnel'));
+      b.onclick = () => {
+        if (q.tunnel === (kind === 'Tunnel')) return;
+        if (q.mark) sketch.tunnels = sketch.tunnels.filter(m => m !== q.mark); else sketch.tunnels.push({ x: +q.x.toFixed(1), z: +q.z.toFixed(1) });
+        change();
+        const now = course.crossings.find(k => Math.hypot(k.x - q.x, k.z - q.z) < 5);
+        if (now && now.lift < now.need && q.ok) { sketch.points = course.bridge(now); selected = null; change(); }      // a tunnel needs more height than a bridge
+        commit(); settle();
+        if (mode === 'drive') show('map');
+      };
+      pair.append(b);
+    }
+    li.append(go, pair);
+    return li;
+  }));
   $('#flags').hidden = !sketch.marks.length;
   $('#flags ul').replaceChildren(...sketch.marks.map((m, i) => {
     const li = document.createElement('li'), go = document.createElement('button'), t = document.createElement('input'), x = document.createElement('button');
@@ -344,13 +371,13 @@ for (const b of document.querySelectorAll('[data-view]')) b.onclick = e => { b.b
 $('#move').onclick = () => pick('move'); $('#draw').onclick = () => pick('draw');
 $('#fit').onclick = () => { if (mode === 'shape') view3d.frame(course); else plan.fit(course ? road2() : []); redraw(); };
 $('#undo').onclick = () => travel(past, ahead); $('#redo').onclick = () => travel(ahead, past);
-for (const k of ['r', 'y', 'w']) { $('#' + k).oninput = e => { sketch.points[selected][k] = +e.target.value; change(); }; $('#' + k).onchange = commit; }
+for (const k of ['r', 'y', 'w', 'b']) { $('#' + k).oninput = e => { sketch.points[selected][k] = +e.target.value; change(); }; $('#' + k).onchange = commit; }
 for (const s of SURFACES) { const b = document.createElement('button'); b.textContent = s; b.onclick = () => { sketch.points[selected].s = s; change(); commit(); }; $('#s').append(b); }
 const remove = () => { if (selected === null || sketch.points.length < 3) return; sketch.points.splice(selected, 1); if (sketch.points.length < 3) sketch.loop = false; selected = null; change(); commit(); };
 $('#remove').onclick = remove;
 $('#add').onclick = () => {
   const P = sketch.points, a = P[selected];
-  if (selected === P.length - 1 && !sketch.loop) { const p = P[selected - 1], d = Math.hypot(a.x - p.x, a.z - p.z) || 1; P.push({ ...a, x: +(a.x + (a.x - p.x) / d * 90).toFixed(1), z: +(a.z + (a.z - p.z) / d * 90).toFixed(1), r: 40 }); selected++; } else { const b = P[(selected + 1) % P.length]; insert(selected, +((a.x + b.x) / 2).toFixed(1), +((a.z + b.z) / 2).toFixed(1)); }
+  if (selected === P.length - 1 && !sketch.loop) { const p = P[selected - 1], d = Math.hypot(a.x - p.x, a.z - p.z) || 1; P.push({ ...a, x: +(a.x + (a.x - p.x) / d * 90).toFixed(1), z: +(a.z + (a.z - p.z) / d * 90).toFixed(1), r: 40, b: 0 }); selected++; } else { const b = P[(selected + 1) % P.length]; insert(selected, +((a.x + b.x) / 2).toFixed(1), +((a.z + b.z) / 2).toFixed(1)); }
   change(); commit();
 };
 $('#loop').onchange = e => { sketch.loop = e.target.checked; change(); commit(); };
@@ -377,7 +404,7 @@ document.fonts.ready.then(redraw);
 
 // ------------------------------------------------------------ saving and opening
 /** The course with its road worked out, as the level builder wants it. */
-const whole = () => ({ title: sketch.title, loop: sketch.loop, points: sketch.points, marks: sketch.marks, road: course?.road });
+const whole = () => ({ title: sketch.title, loop: sketch.loop, points: sketch.points, marks: sketch.marks, tunnels: sketch.tunnels, road: course?.road });
 async function store() {
   if (!course) return toast('Draw a road first.');
   commit();
