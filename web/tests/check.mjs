@@ -52,4 +52,18 @@ for (const [difficulty, commitment] of [['Easy', .7], ['Medium', .8], ['Hard', .
   while (race.time < 40) { race.step(); wide = Math.max(wide, Math.abs(race.you.side)); }
   expect(race.you.rescues === 0 && race.you.distance > 200, `swerving into the walls for 40 s: ${race.you.distance.toFixed(0)} m, at most ${wide.toFixed(1)} m from the middle, put back ${race.you.rescues} times`);
 }
+
+// Nor do wilder swerves, which hit the walls nose first, backwards and where a side road opens: [seconds a swerve takes, how hard, pull to one side].
+{
+  const styles = [[2, .5, -.15], [2, 1, -.15], [4, .25, -.15], [4, .5, .15], [6, .5, .15], [9, 1, .15], [14, .5, 0], [14, 1, -.15]];
+  let rescues = 0, push = 0;
+  for (const [period, hard, pull] of styles) {
+    const race = new Race(track, 'Easy', car => { car.gas = 1; car.steer = Math.max(-1, Math.min(1, (race.time % period < period / 2 ? hard : -hard) + pull)); });
+    race.begin();
+    race.step();      // the first step sets the car down
+    while (race.time < 60) { race.step(); push = Math.max(push, race.you.car.wallPush); }
+    rescues += race.you.rescues;
+  }
+  expect(rescues === 0 && push < 1, `${styles.length} wilder swerves of 60 s: put back ${rescues} times, moved at most ${push.toFixed(2)} m by walls in one step`);
+}
 process.exit(failed ? 1 : 0);
