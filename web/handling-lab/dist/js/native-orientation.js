@@ -14,7 +14,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const transform=(basis,v)=>add(add(scale(basis.right,v[0]),scale(basis.up,v[1])),scale(basis.back,v[2]));
 const rotate=(v,axis,a)=>add(add(scale(v,Math.cos(a)),scale(cross(axis,v),Math.sin(a))),scale(axis,dot(axis,v)*(1-Math.cos(a))));
 export function contactGate(old,contactCount,chassisUpY,angularY){
- const target=clamp01(contactCount)*(chassisUpY>.2?1:0)*clamp01(1-120*(Math.abs(angularY)-1.5));
+ const target=clamp01(contactCount)*(chassisUpY>.2?1:0)*clamp01(1-.5*(Math.abs(angularY)-1.5));
  const value=old+(target-old)*(target>=old?.01:.25);
  return {value,target,effective:value<.05?0:value};
 }

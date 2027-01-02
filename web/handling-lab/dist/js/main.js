@@ -51,11 +51,11 @@ function makeCar(p,color,key){
  }
  const visual={group,wheels,original:null};
  if(MODEL_KEYS.includes(key)){
-  loadOriginal(key,p).then(original=>{
+  loadOriginal(key,p,renderer.capabilities.getMaxAnisotropy()).then(original=>{
    if(!group.parent)return;
    for(const child of group.children)child.visible=false;
    group.add(original.model);visual.original=original;
-   if(visual===model)$('#modelStatus').textContent='Original Carkit model loaded';
+   if(visual===model)$('#modelStatus').textContent='Original Carkit model loaded · '+original.filtering.level+'× texture filtering';
   }).catch(error=>{console.error(error);if(visual===model)$('#modelStatus').textContent='Original model failed to load — reference mesh shown';});
  }
  return visual;

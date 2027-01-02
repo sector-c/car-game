@@ -48,3 +48,6 @@ Next investigation: actual physical pressure evolution, native update cadence, f
 
 ## Follow-up: V11 native reference studies
 The physical pressure state machine and final 3D chase assembly now have independent reference implementations and regression tests. See [Native pressure](DRVSF-NATIVE-PRESSURE.md) and [Native orientation](DRVSF-NATIVE-ORIENTATION.md). The live V10 camera and drive-force model have not been changed. Run `node check-native-pressure.mjs` and `node check-native-orientation.mjs` from the browser lab directory.
+
+## Follow-up: native force consumers and ordinary camera pivot
+See [PS3 force consumers](DRVSF-NATIVE-FORCE-CONSUMERS.md) and [camera pivot follow-up](DRVSF-NATIVE-PIVOT.md) for the normal governor, downstream thrust and traction applications, precise ordinary mount sign, and remaining uncertainty. The previous contact weighting factor 120 was corrected to .5.

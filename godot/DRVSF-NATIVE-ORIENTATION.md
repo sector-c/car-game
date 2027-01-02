@@ -9,7 +9,7 @@ Let U=(0,1,0) be world up, Bx/By/Bz vehicle right/up/forward axes, V actual line
 At 0x552ED4 an integer contact count is retrieved; reset and increment verified at 0x5ABD18/0x5AC010. Camera 0x214B80–0x214C48 computes:
 
     targetG = clamp01(contactCount) * I(By.y > .2)
-              * clamp01(1 - 120*(abs(A.y)-1.5))
+              * clamp01(1 - .5*(abs(A.y)-1.5))
     G += (targetG-G) * (targetG >= G ? .01 : .25)
     g = G < .05 ? 0 : G
 

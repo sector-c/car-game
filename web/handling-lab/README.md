@@ -27,3 +27,6 @@ V10: PS3 native-informed chase (default) adds the recovered speed/pressure-depen
 
 ## Follow-up: V11 native reference studies
 The physical pressure state machine and final 3D chase assembly now have independent reference implementations and regression tests. See [Native pressure](../../godot/DRVSF-NATIVE-PRESSURE.md) and [Native orientation](../../godot/DRVSF-NATIVE-ORIENTATION.md). The live V10 camera and drive-force model have not been changed. Run `node check-native-pressure.mjs` and `node check-native-orientation.mjs` from the browser lab directory.
+
+## Native follow-up and sharper livery viewing
+Standalone reference checks: `node check-native-force-reference.mjs`, `node check-native-pivot-reference.mjs`. See [Force consumers](../../godot/DRVSF-NATIVE-FORCE-CONSUMERS.md) and [Chase pivot](../../godot/DRVSF-NATIVE-PIVOT.md). These changes do not replace the live solver. The browser now requests up to 16x anisotropic filtering for car livery maps; it preserves the source atlas files. Run `node check-texture-filter.mjs` after setup.

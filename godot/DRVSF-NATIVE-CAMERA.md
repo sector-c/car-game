@@ -73,3 +73,5 @@ Next: follow the full native yaw path around 0x214080–0x216114 and trace the a
 
 ## Follow-up: native V10 camera
 See [Native boost and turn study](DRVSF-NATIVE-BOOST-TURN.md) for the recovered speed/pressure-dependent camera response and turn/drift primitives. Browser V10 includes these findings; the physical boost solver and native Godot implementation are unchanged.
+
+Follow-up: [Native pivot and orbit return](DRVSF-NATIVE-PIVOT.md) confirms the ordinary speed-dependent offset subtracts p600 from the positive rear distance, and a speed pivot shifts the focus rather than translating the entire camera identically.

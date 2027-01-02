@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {sharpenLivery} from './dist/js/models.js';
+const map={isTexture:true,generateMipmaps:true,anisotropy:1};
+const emissive={isTexture:true,generateMipmaps:true,anisotropy:1};
+const noMips={isTexture:true,generateMipmaps:false,anisotropy:1};
+const root={traverse:f=>{f({isMesh:true,material:[{map,emissiveMap:emissive},{map,normalMap:noMips}]});f({isMesh:false})}};
+assert.deepEqual(sharpenLivery(root,32),{level:16,textures:2});
+assert.equal(map.anisotropy,16);assert.equal(emissive.anisotropy,16);assert.equal(noMips.anisotropy,1);assert.equal(map.needsUpdate,true);
+assert.equal(sharpenLivery(root,4).level,4);assert.equal(map.anisotropy,4);
+assert.equal(sharpenLivery(root,0).level,1);assert.equal(map.anisotropy,1);
+console.log('Anisotropic filtering, hardware limits and shared atlas checks passed.');

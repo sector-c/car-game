@@ -72,3 +72,5 @@ The camera's native live-pressure input should ultimately be supplied by this st
 - Next: identify the final torque/tire/limiting equation consumers and synchronise native physics and camera scheduler against measured reference behavior. Do not turn intermediate gains into unverified vehicle speed caps.
 
 See also [native chase orientation](DRVSF-NATIVE-ORIENTATION.md).
+
+See [native pressure downstream consumers](DRVSF-NATIVE-FORCE-CONSUMERS.md). The traced ordinary speed governor does not use the top-speed boost factor.

@@ -23,7 +23,20 @@ function get(key){
   if(!cache.has(key))cache.set(key,loader.loadAsync(new URL('../models/'+MODEL_STEMS[key]+'.glb',import.meta.url).href).then(g=>g.scene).catch(err=>{cache.delete(key);throw err}));
   return cache.get(key);
 }
-export async function loadOriginal(key,p){
+// Mipmap filtering alone selects an excessively coarse level at grazing angles.
+// Preserve authored atlases and request the GPU-supported anisotropic level.
+export function sharpenLivery(root,maxAnisotropy=1){
+  const level=Math.max(1,Math.min(16,Math.floor(maxAnisotropy)||1)), textures=new Set();
+  root.traverse(part=>{
+    if(!part.isMesh)return;
+    for(const material of Array.isArray(part.material)?part.material:[part.material]){
+      for(const value of Object.values(material??{}))if(value?.isTexture&&value.generateMipmaps)textures.add(value);
+    }
+  });
+  for(const texture of textures){if(texture.anisotropy!==level){texture.anisotropy=level;texture.needsUpdate=true;}}
+  return {level,textures:textures.size};
+}
+export async function loadOriginal(key,p,maxAnisotropy=1){
   if(!MODEL_KEYS.includes(key))throw Error('Unknown Carkit model: '+key);
   const source=await get(key),model=source.clone(true);
   model.rotation.y=Math.PI;
@@ -49,7 +62,7 @@ export async function loadOriginal(key,p){
   if(Math.abs(Math.abs(hubs[0].rest.x-hubs[1].rest.x)-p.Track)>.005||
     Math.abs(Math.abs(hubs[0].rest.z-hubs[2].rest.z)-p.Wheelbase)>.005||
     Math.abs(hubs[0].rest.y-p.WheelRadius)>.005)throw Error('Carkit geometry does not match its handling profile: '+key);
-  return {model,hubs,brake};
+  return {model,hubs,brake,filtering:sharpenLivery(model,maxAnisotropy)};
 }
 export function animateOriginal(original,c,wheels){
   const spin=new THREE.Quaternion();
