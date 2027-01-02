@@ -40,3 +40,6 @@ Powertrain limited is the default for DRVSF. The previously forced arcade speed 
 
 ## V14 native collision materials and constraint solve
 The new Native material pilot uses recovered ordinary contact-matrix impulse equations and source material combinations in our planar browser adapter. V12 impulse and Legacy push remain selectable. Run `node check-native-contact-solver.mjs` and `node check-native-contact-adapter.mjs`. See [evidence and limits](../../godot/DRVSF-NATIVE-CONSTRAINTS.md).
+
+## V15 3D compound pilot
+New default: fitted collision shapes from our own GLBs, 3D box contact, wheel cylinder proxies, rotated inertia matrix, pitch/roll response and 120 Hz collision samples. V14 and V12 remain selectable. Use Show 3D collision shapes and comparison scenarios; run `node check-compound-contact.mjs`. [Pilot design, verification and outstanding retail gaps](../../godot/DRVSF-COMPOUND-PILOT.md).

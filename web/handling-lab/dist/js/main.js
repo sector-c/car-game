@@ -7,6 +7,7 @@ import {MODEL_KEYS,loadOriginal,animateOriginal} from './models.js';
 import {DynamicCamera,CAMERA_MODES,CAMERA_NAMES,cameraSize} from './camera.js';
 import {cameraWorld} from './camera-world.js';
 import {collisionShape,solvePilotContacts} from './collision-pilot.js';
+import {shape3D,solveCompoundContacts,compoundForCar} from './collision-pilot-3d.js';
 const profiles={...references,...roster};
 import {tunings} from './tunings.js';
 const $=s=>document.querySelector(s),canvas=$('#track');
@@ -34,6 +35,24 @@ for(const z of [runwayEnd,100]){walls.push([-90,z,210,z,0,2]);box(scene,[300,2,1
 for(const x of [15,75]){const z=-200,n=x===15?'Tarmac':'Gravel';quad(n,[[x-5,0,z+9],[x+5,0,z+9],[x+5,1.9,z-9],[x-5,1.9,z-9]],0xc39845);box(scene,[10,.18,.65],[x,1.82,z-9],mat.white)}
 const world=new World({ground,walls});
 const cameraEnvironment=cameraWorld(world,walls),chaseRig=new DynamicCamera();
+const colliderOverlay=new THREE.Group();scene.add(colliderOverlay);
+const debugMats={Car:new THREE.LineBasicMaterial({color:0x5fc6ff,depthTest:false,transparent:true,opacity:.9}),Tyre:new THREE.LineBasicMaterial({color:0x48ffc7,depthTest:false,transparent:true,opacity:.9})};
+function clearColliders(){for(const line of [...colliderOverlay.children]){colliderOverlay.remove(line);line.geometry.dispose();}}
+function showColliders(){
+ const visible=$('#showColliders').checked&&$('#collisionMode').value==='compound'&&mode!=='sr2';
+ colliderOverlay.visible=visible;if(!visible)return;
+ const shapes=[...compoundForCar(car).parts,...compoundForCar(parked).parts];
+ if(colliderOverlay.children.length!==shapes.length){clearColliders();for(const p of shapes){
+  const g=p.type==='box'?new THREE.BoxGeometry(...p.half.map(v=>2*v)):new THREE.CylinderGeometry(p.radialRadius,p.radialRadius,2*p.halfHeight,24);
+  const line=new THREE.LineSegments(new THREE.EdgesGeometry(g),debugMats[p.material]??debugMats.Car);g.dispose();line.renderOrder=100;colliderOverlay.add(line);
+ }}
+ for(let i=0;i<shapes.length;i++){
+  const p=shapes[i],line=colliderOverlay.children[i];line.position.set(...p.center);
+  if(p.type==='box')line.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(...p.axes.map(v=>new THREE.Vector3(...v))));
+  else line.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...p.axis));
+ }
+}
+
 let cameraMode='chase',reduceShake=false,cameraPadPrevious=false;
 const inputs=new Set();let mode='dsf2',profile='pronghorn',assists=true,paused=false,car=null,elapsed=0,distance=0,parked=null,model=null,parkedMesh=null;
 function makeCar(p,color,key){
@@ -75,11 +94,11 @@ function spawn(){
  const pilot=mode!=='sr2'&&$('#collisionMode').value!=='legacy';
  const start=scenario==='wall'?new THREE.Vector3(-76,0,0):scenario==='free'?new THREE.Vector3(x,0,35):new THREE.Vector3(x,0,20);
  const heading=scenario==='wall'?-Math.PI/2:0;
- car.place(start,heading);car.impulseCollisions=pilot;car.collisionShape=collisionShape(profile,p);
+ car.place(start,heading);car.impulseCollisions=pilot;car.collisionShape=collisionShape(profile,p);car.collision3D=shape3D(profile,p);
  if(scenario!=='free'){car.model.speed=12;if(car.dsf)car.dsf.omega.fill(12/p.WheelRadius);}model=makeCar(p,0x396cb9,profile);$('#modelStatus').textContent=profile in roster?'Loading original Carkit model…':'Generic benchmark mesh';
  if(!parked){parked=new Car(world,tune('bubbi'));parked.wheelPositions=Array.from({length:4},(_,j)=>[(j%2?1:-1)*profiles.bubbi.Track/2,(j<2?-1:1)*profiles.bubbi.Wheelbase/2]);parkedMesh=makeCar(profiles.bubbi,0xd9af4a,'bubbi');}
  parked.place(scenario==='rear'||scenario==='offset'?new THREE.Vector3(x+(scenario==='offset'?.72:0),0,3):new THREE.Vector3(-12,0,-60),0);
- parked.impulseCollisions=pilot;parked.collisionShape=collisionShape('bubbi',profiles.bubbi);
+ parked.impulseCollisions=pilot;parked.collisionShape=collisionShape('bubbi',profiles.bubbi);parked.collision3D=shape3D('bubbi',profiles.bubbi);clearColliders();
  parked.impactAge=Infinity;parked.impactRamp=0;parked.lastImpact=null;
  parked.dsf=pilot?new DriverSf(profiles.bubbi):null;
  if(parked.dsf){parked.dsf.assist=false;parked.dsf.advanced=mode==='dsf2';}
@@ -110,11 +129,11 @@ function tick(){
  const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected),axis=pad?.axes?.[0]??0;
  const target=(inputs.has('d')||inputs.has('arrowright')?1:0)-(inputs.has('a')||inputs.has('arrowleft')?1:0)|| (Math.abs(axis)>.12?axis:0);
  car.steer+=Math.max(-5/60,Math.min(5/60,target-car.steer));car.gas=Math.max(inputs.has('w')||inputs.has('arrowup')?1:0,pad?.buttons?.[7]?.value??0);car.brake=Math.max(inputs.has('s')||inputs.has('arrowdown')?1:0,pad?.buttons?.[6]?.value??0);car.handbrake=inputs.has(' ')||Boolean(pad?.buttons?.[0]?.pressed);car.boost=inputs.has('e')||Boolean(pad?.buttons?.[5]?.pressed);
- if(!car.impulseCollisions)findContacts([car,parked]);car.step();parked.step();if(car.impulseCollisions)solvePilotContacts(world,[car,parked],1/60,$('#collisionMode').value==='native');elapsed+=1/60;distance+=car.speed/60;
+ if(!car.impulseCollisions)findContacts([car,parked]);car.step();parked.step();if(car.impulseCollisions){if($('#collisionMode').value==='compound')solveCompoundContacts(world,[car,parked]);else solvePilotContacts(world,[car,parked],1/60,$('#collisionMode').value==='native');}elapsed+=1/60;distance+=car.speed/60;
  for(let j=0;j<4;j++){model.wheels[j].angle-= (car.dsf?.omega[j]??(car.handbrake&&j>=2?0:car.speed/profiles[profile].WheelRadius))/60;parkedMesh.wheels[j].angle-=(parked.dsf?.omega[j]??parked.speed/profiles.bubbi.WheelRadius)/60}
  if(!Number.isFinite(car.at.y)||car.at.y<-8||Math.abs(car.at.x)>230||car.at.z<-930||car.at.z>130){spawn();notice('Car left the test area — reset.')}
 }
-function hud(){const m=car.model,p=profiles[profile],dsf=car.dsf;if(dsf){const b=dsf.boost;$('#boostFill').style.width=100*b.points/b.capacity+'%';$('#boostMeter .boost-track span').style.left=100*10/b.capacity+'%';$('#boostValue').textContent=Math.floor(b.points)+' / '+b.capacity;$('#boostMeter').classList.toggle('boosting',b.active);$('#boostStatus').textContent=b.active?'BOOSTING':b.points<10?'RECHARGING':b.points>=b.capacity?'READY':'CHARGING';}$('#speed').textContent=Math.round(car.speed*3.6);$('#gear').textContent=m.gear<0?'R':m.gear||'N';$('#rpm').textContent=Math.round(m.rpm)+' RPM';$('#rpmbar').style.width=Math.min(100,100*m.rpm/(dsf?p.Redline:9000))+'%';$('#slip').textContent='SLIDE '+Math.round(radians(m.visibleSlide)*180/Math.PI)+'°';$('#road').textContent=SURFACES[car.surface[2]]+(car.airborne?' • AIR':'');$('#modeName').textContent=dsf?(dsf.advanced?'DRVSF V2':'DRVSF V1'):'SEGA RALLY 2';$('#throttle').style.width=car.gas*100+'%';$('#brake').style.width=car.brake*100+'%';$('#frontG').textContent=dsf?dsf.longitudinalG.toFixed(2)+' g LONG':'LEGACY MODEL';$('#sideG').textContent=dsf?dsf.lateralG.toFixed(2)+' g LAT':'';$('#impactTelemetry').textContent=car.lastImpact?car.lastImpact.type+' · '+(car.lastImpact.closingSpeed*3.6).toFixed(0)+' km/h · '+(car.lastImpact.impulse/1000).toFixed(1)+' kN·s':car.impulseCollisions?($('#collisionMode').value==='native'?'Native material pilot · no impact':'V12 impulse pilot · no impact'):'Legacy push · no impulse telemetry';$('#distance').textContent=Math.round(distance)+' m';$('#time').textContent=elapsed.toFixed(1)+' s'}
+function hud(){const m=car.model,p=profiles[profile],dsf=car.dsf;if(dsf){const b=dsf.boost;$('#boostFill').style.width=100*b.points/b.capacity+'%';$('#boostMeter .boost-track span').style.left=100*10/b.capacity+'%';$('#boostValue').textContent=Math.floor(b.points)+' / '+b.capacity;$('#boostMeter').classList.toggle('boosting',b.active);$('#boostStatus').textContent=b.active?'BOOSTING':b.points<10?'RECHARGING':b.points>=b.capacity?'READY':'CHARGING';}$('#speed').textContent=Math.round(car.speed*3.6);$('#gear').textContent=m.gear<0?'R':m.gear||'N';$('#rpm').textContent=Math.round(m.rpm)+' RPM';$('#rpmbar').style.width=Math.min(100,100*m.rpm/(dsf?p.Redline:9000))+'%';$('#slip').textContent='SLIDE '+Math.round(radians(m.visibleSlide)*180/Math.PI)+'°';$('#road').textContent=SURFACES[car.surface[2]]+(car.airborne?' • AIR':'');$('#modeName').textContent=dsf?(dsf.advanced?'DRVSF V2':'DRVSF V1'):'SEGA RALLY 2';$('#throttle').style.width=car.gas*100+'%';$('#brake').style.width=car.brake*100+'%';$('#frontG').textContent=dsf?dsf.longitudinalG.toFixed(2)+' g LONG':'LEGACY MODEL';$('#sideG').textContent=dsf?dsf.lateralG.toFixed(2)+' g LAT':'';$('#impactTelemetry').textContent=car.lastImpact?car.lastImpact.type+' · '+(car.lastImpact.closingSpeed*3.6).toFixed(0)+' km/h · '+(car.lastImpact.impulse/1000).toFixed(1)+' kN·s':car.impulseCollisions?($('#collisionMode').value==='compound'?'3D compound pilot · no impact':$('#collisionMode').value==='native'?'V14 native material pilot · no impact':'V12 impulse pilot · no impact'):'Legacy push · no impulse telemetry';$('#contactDetail').textContent=$('#collisionMode').value==='compound'?(car.lastImpact?.partA?car.lastImpact.partA+' / '+car.lastImpact.partB+' · '+car.lastImpact.materialA+' / '+car.lastImpact.materialB+' · '+(car.lastImpact.verticalImpulse/1000).toFixed(2)+' kN·s vertical':'Four body boxes and wheel cylinders. Wheel contacts use a faceted proxy.'):'Previous planar collision model.';$('#distance').textContent=Math.round(distance)+' m';$('#time').textContent=elapsed.toFixed(1)+' s'}
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();spawn();
 const target=new THREE.Vector3(),look=new THREE.Vector3(),cameraDirection=new THREE.Vector3();let hudTime=0;
 function frame(now){requestAnimationFrame(frame);const delta=Math.min(.10,Math.max(0,(now-last)/1000));last=now;if(!paused){acc+=delta;while(acc>=1/60){tick();acc-=1/60}}
@@ -128,6 +147,6 @@ function frame(now){requestAnimationFrame(frame);const delta=Math.min(.10,Math.m
  cam.position.set(pose.eye.x,pose.eye.y,pose.eye.z);look.set(pose.focus.x,pose.focus.y,pose.focus.z);
  cam.fov=pose.fov;cam.updateProjectionMatrix();cameraDirection.subVectors(look,cam.position).normalize();cam.up.set(0,1,0).applyAxisAngle(cameraDirection,pose.roll);cam.lookAt(look);
  if(now-hudTime>40)$('#cameraTelemetry').textContent=(pose.horizontalFov!=null?pose.horizontalFov.toFixed(1)+'° H-FOV':pose.fov.toFixed(1)+'° V-FOV')+' · '+pose.pullback.toFixed(2)+' m boost';
- sun.position.set(target.x-21,target.y+37,target.z+16);sun.target.position.copy(target);sun.target.updateMatrixWorld();renderer.render(scene,cam);if(now-hudTime>40){hud();hudTime=now}if(now>noticeUntil)$('#notice').style.opacity=.28
+ sun.position.set(target.x-21,target.y+37,target.z+16);sun.target.position.copy(target);sun.target.updateMatrixWorld();showColliders();renderer.render(scene,cam);if(now-hudTime>40){hud();hudTime=now}if(now>noticeUntil)$('#notice').style.opacity=.28
 }
 requestAnimationFrame(frame);
