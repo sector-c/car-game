@@ -20,6 +20,7 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `levels/anvil_valley.py` | A finished valley circuit of 2.3 km under a granite wall, two thirds tarmac and one third dirt. Also builds as the Rockies or the Alps with `--region` |
 | `levels/heron_gap.py` | A finished country level whose road was drawn in the [course editor](../sketchpad/README.md) |
 | `sketch.py`, `sketches/` | Roads from the course editor. `start` begins a level on one, `points` turns a level's road into one |
+| `levels/tamarack_fork.py` | A stage that leaves a highway for gravel, with a dirt shortcut and a highway home, all from the course editor |
 | `levels/kestrel_eight.py` | A figure of eight of 2.5 km with banked corners, which crosses over itself on a bridge |
 | `levels/ochre_rim.py` | A finished dirt circuit of 2.3 km along the rim of a desert canyon |
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
@@ -188,7 +189,7 @@ Levels with a region get finer road paint: dashes of 3 m, a double line in and n
 
 ## Roads that branch off
 
-A country or alpine level can have more roads than the one in `line`, and a circuit can offer several ways round. `levels/murmel_ring.py` has both.
+A country or alpine level can have more roads than the one in `line`, and offer several ways round. `levels/murmel_ring.py` has both on a circuit, and `levels/tamarack_fork.py` on a stage.
 
 `branches` lists the extra roads. Each leaves a road and flows into another one, or back into the same one, without a step or a corner:
 
@@ -203,13 +204,13 @@ A country or alpine level can have more roads than the one in `line`, and a circ
 
 Where roads meet, the roadsides turn to `verge` by themselves, and a bare wedge fills the gap until both have a roadside again.
 
-`layouts` lists the ways round, next to the whole circuit, which is always called `full`:
+`layouts` lists the ways round, next to the whole road, which is always called `full`:
 
 | Key | Meaning |
 |---|---|
 | `name`, `title` | `Level.Layout` takes the name |
-| `via` | The roads in driving order, such as `["main", "cut"]`, with `-cut` to drive one against its direction. The lap comes back to the first |
-| `start` | Where on `main` the lap begins, 0 if left out. It gets a gate of its own if none is there |
+| `via` | The roads in driving order, such as `["main", "cut"]`, with `-cut` to drive one against its direction. A lap comes back to the first. On a stage, begin and end with `main` |
+| `start` | On a circuit, where on `main` the lap begins, 0 if left out. It gets a gate of its own if none is there |
 | `gates` | `(road, distance)`: checkpoints for this layout only. It keeps those of the full circuit that it passes |
 
 Red and white barriers close every road that a layout leaves out. `--check` floods each junction in each layout, and fails if the walls and barriers let a car out or stand in its way.

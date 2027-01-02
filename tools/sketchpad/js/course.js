@@ -2,9 +2,9 @@
 // numbers a level file holds, and the same road that tools/levelkit/route.py makes of them. No drawing and no page here.
 export const STEP = 2, EASE = 19, LIFT = 6, DEEP = 7.5, SHARP = .5, ROOF = 4.8, LID = 5.5;        // from LIFT on: see crossing.py
 export const SURFACES = ['Tarmac', 'Gravel', 'Dirt', 'Snow'];
-const clamp = (x, a, b) => Math.min(Math.max(x, a), b), deg = 180 / Math.PI;
-const even = x => { const f = Math.floor(x), d = x - f; return d > .5 || d === .5 && f % 2 ? f + 1 : f; };      // rounds halves as Python does
-const fixed = (x, n = 1) => +x.toFixed(n);
+export const clamp = (x, a, b) => Math.min(Math.max(x, a), b), deg = 180 / Math.PI;
+export const even = x => { const f = Math.floor(x), d = x - f; return d > .5 || d === .5 && f % 2 ? f + 1 : f; };      // rounds halves as Python does
+export const fixed = (x, n = 1) => +x.toFixed(n);
 
 /** What a level file needs: line, heights, width and surface. Also `knots`, where along the road each point ended up, and
  *  `radii`, the radius each corner got, which is less than asked where the straights beside it are too short. */
@@ -99,7 +99,7 @@ function close(line) {
   }
 }
 
-function smooth(a, metres, loop) {
+export function smooth(a, metres, loop) {
   const k = Math.max(1, even(metres / STEP)), pad = k - 1, out = [], src = loop ? a.slice(0, -1) : a, n = src.length;
   for (let i = 0; i < n; i++) {
     let sum = 0;
@@ -119,9 +119,48 @@ const lerp = (knots, s) => {
 };
 const zone = (zones, s) => zones.findLast(z => z[0] <= s)[1];
 
+/** What every road can do: the course itself, a side route, and a way round made of parts of both. */
+export class Road {
+  findCorners() {
+    const out = [], sign = this.curv.map(k => Math.abs(k) > 1 / 200 ? Math.sign(k) : 0);
+    for (let i = 0, j; i < this.n; i = j) {
+      for (j = i; j < this.n && sign[j] === sign[i];) j++;
+      let sum = 0, most = 0, apex = i;
+      for (let k = i; k < j; k++) { const c = Math.abs(this.curv[k]); sum += c * STEP; if (c > most) { most = c; apex = k; } }
+      if (sign[i] && sum * deg >= 12) out.push({ start: i * STEP, end: Math.min(j, this.n - 1) * STEP, side: sign[i] > 0 ? 'right' : 'left', degrees: Math.round(sum * deg), radius: 1 / most, apex: apex * STEP });
+    }
+    return out;
+  }
+
+  wrap(s) { return this.loop ? ((s % this.length) + this.length) % this.length : clamp(s, 0, this.length); }
+
+  /** A place on the road: metres from the start, metres to the right of the middle. */
+  at(distance, right = 0) {
+    const t = Math.min(this.wrap(distance) / STEP, this.n - 1.001), i = Math.floor(t), f = t - i, mix = a => a[i] + (a[i + 1] - a[i]) * f;
+    const heading = mix(this.heading), cos = Math.cos(heading), sin = Math.sin(heading), lean = mix(this.camber), wide = mix(this.width) / 2;       // beyond the edge a bank ends
+    return { x: mix(this.x) + cos * right, y: mix(this.y) - clamp(right, -wide, wide) * lean - (right - clamp(right, -wide, wide)) * clamp(lean, -.05, .05), z: mix(this.z) + sin * right, heading, width: mix(this.width) };
+  }
+
+  /** Metres from the start to the nearest point of the road, and metres to its right. Looks near `from` when that is given. */
+  along(x, z, from) {
+    let a = 0, b = this.n - 2, best = Infinity, found = 0, side = 0;
+    if (from !== undefined) { a = Math.floor(from / STEP) - 10; b = a + 24; if (!this.loop) { a = Math.max(a, 0); b = Math.min(b, this.n - 2); } }
+    for (let k = a; k <= b; k++) {
+      const i = ((k % (this.n - 1)) + this.n - 1) % (this.n - 1), ux = this.x[i + 1] - this.x[i], uz = this.z[i + 1] - this.z[i], px = x - this.x[i], pz = z - this.z[i];
+      const t = clamp((px * ux + pz * uz) / (ux * ux + uz * uz), 0, 1), far = Math.hypot(px - ux * t, pz - uz * t);
+      if (far < best) { best = far; found = (i + t) * STEP; side = far * (ux * pz - uz * px < 0 ? -1 : 1); }
+    }
+    return { s: found, side };
+  }
+
+  /** Metres of road between two places on it. */
+  apart(a, b) { const d = Math.abs(a - b); return this.loop ? Math.min(d, this.length - d) : d; }
+}
+
 /** The road, sampled every 2 m. Follows Route in route.py, without its small random bumps. */
-export class Course {
+export class Course extends Road {
   constructor(sketch) {
+    super();
     const made = toRoad(sketch), { road, start } = made, loop = this.loop = road.loop;
     Object.assign(this, made, { sketch });
     let kap = [];
@@ -183,9 +222,6 @@ export class Course {
       }
   }
 
-  /** Metres of road between two places on it. */
-  apart(a, b) { const d = Math.abs(a - b); return this.loop ? Math.min(d, this.length - d) : d; }
-
   /** Where the road crosses itself, as find() in crossing.py: metres along the upper and the lower stretch, and half the length of the deck. */
   findCrossings() {
     const { x, z, y, n } = this, out = [];
@@ -230,38 +266,6 @@ export class Course {
     return P;
   }
 
-  findCorners() {
-    const out = [], sign = this.curv.map(k => Math.abs(k) > 1 / 200 ? Math.sign(k) : 0);
-    for (let i = 0, j; i < this.n; i = j) {
-      for (j = i; j < this.n && sign[j] === sign[i];) j++;
-      let sum = 0, most = 0, apex = i;
-      for (let k = i; k < j; k++) { const c = Math.abs(this.curv[k]); sum += c * STEP; if (c > most) { most = c; apex = k; } }
-      if (sign[i] && sum * deg >= 12) out.push({ start: i * STEP, end: Math.min(j, this.n - 1) * STEP, side: sign[i] > 0 ? 'right' : 'left', degrees: Math.round(sum * deg), radius: 1 / most, apex: apex * STEP });
-    }
-    return out;
-  }
-
-  wrap(s) { return this.loop ? ((s % this.length) + this.length) % this.length : clamp(s, 0, this.length); }
-
-  /** A place on the road: metres from the start, metres to the right of the middle. */
-  at(distance, right = 0) {
-    const t = Math.min(this.wrap(distance) / STEP, this.n - 1.001), i = Math.floor(t), f = t - i, mix = a => a[i] + (a[i + 1] - a[i]) * f;
-    const heading = mix(this.heading), cos = Math.cos(heading), sin = Math.sin(heading), lean = mix(this.camber), wide = mix(this.width) / 2;       // beyond the edge a bank ends
-    return { x: mix(this.x) + cos * right, y: mix(this.y) - clamp(right, -wide, wide) * lean - (right - clamp(right, -wide, wide)) * clamp(lean, -.05, .05), z: mix(this.z) + sin * right, heading, width: mix(this.width) };
-  }
-
-  /** Metres from the start to the nearest point of the road, and metres to its right. Looks near `from` when that is given. */
-  along(x, z, from) {
-    let a = 0, b = this.n - 2, best = Infinity, found = 0, side = 0;
-    if (from !== undefined) { a = Math.floor(from / STEP) - 10; b = a + 24; if (!this.loop) { a = Math.max(a, 0); b = Math.min(b, this.n - 2); } }
-    for (let k = a; k <= b; k++) {
-      const i = ((k % (this.n - 1)) + this.n - 1) % (this.n - 1), ux = this.x[i + 1] - this.x[i], uz = this.z[i + 1] - this.z[i], px = x - this.x[i], pz = z - this.z[i];
-      const t = clamp((px * ux + pz * uz) / (ux * ux + uz * uz), 0, 1), far = Math.hypot(px - ux * t, pz - uz * t);
-      if (far < best) { best = far; found = (i + t) * STEP; side = far * (ux * pz - uz * px < 0 ? -1 : 1); }
-    }
-    return { s: found, side };
-  }
-
   /** What the level builder would refuse, and what makes a course dull. Each has a place on the road to look at. */
   problems() {
     const out = [], say = (at, text) => out.push({ at, text });
@@ -296,31 +300,8 @@ export class Course {
     if (this.loop && this.corners.length && this.corners[0].start + this.length - last > gap) { gap = this.corners[0].start + this.length - last; from = last; }
     if (gap > 320) say((from + gap / 2) % this.length, `${gap.toFixed(0)} m without a corner. Country roads feel empty after 320 m, city roads after 500 m.`);
     if (Math.max(...this.width) - Math.min(...this.width) < 2.5) say(0, 'The whole road is nearly one width. Make a few places 2.5 m wider or narrower, where the driver can see why.');
-    return out;
+    return [...out, ...this.extra ?? []];
   }
-}
-
-/** The course as the car feels it: ground to stand on and walls beside it, for the World in car.js. */
-export function ground(course) {
-  const parts = new Map(), walls = [];
-  const put = (surface, a, b, c, d) => {
-    if (!parts.has(surface)) parts.set(surface, { surface, at: [], tri: [] });
-    const p = parts.get(surface), k = p.at.length / 3;
-    for (const v of [a, b, c, d]) p.at.push(v.x, v.y, v.z);
-    p.tri.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-  };
-  const edge = (i, side, more = 0) => course.at(i === course.n - 1 && course.loop ? 0 : i * STEP, side * (course.width[i] / 2 + more));
-  for (let i = 0; i < course.n - 1; i++) {
-    put(course.surface[i], edge(i, -1), edge(i, 1), edge(i + 1, -1), edge(i + 1, 1));
-    for (const side of [-1, 1]) {
-      const a = edge(i, side, course.verge[i]), b = edge(i + 1, side, course.verge[i + 1]);
-      put(course.surface[i] === 'Snow' ? 'Snow' : 'Dirt', edge(i, side), a, edge(i + 1, side), b);
-      if (Math.hypot(a.x - b.x, a.z - b.z) > .01) walls.push([a.x, a.z, b.x, b.z, Math.min(a.y, b.y) - 1, Math.max(a.y, b.y) + 3]);
-    }
-  }
-  if (!course.loop)                                      // closes both ends
-    for (const i of [0, course.n - 1]) { const a = edge(i, -1, 3), b = edge(i, 1, 3); walls.push([a.x, a.z, b.x, b.z, a.y - 1, a.y + 3]); }
-  return { ground: [...parts.values()], walls };
 }
 
 /** Steers at a point ahead by asking the handling for just the turn that leads there, and brakes for the tightest bend it can see. */

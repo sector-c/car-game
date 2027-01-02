@@ -36,7 +36,7 @@ def main():
     folder = os.path.join(KIT, "sketches")
     for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         q = json.load(open(os.path.join(folder, f)))
-        found.append({k: q[k] for k in ("title", "loop", "points", "marks", "tunnels") if k in q})
+        found.append({k: q[k] for k in ("title", "loop", "points", "marks", "tunnels", "branches", "openings") if k in q})
     drawn = {os.path.splitext(f)[0] for f in (os.listdir(folder) if os.path.isdir(folder) else [])}
     for f in sorted(os.listdir(os.path.join(KIT, "levels"))):
         if f.endswith(".py") and f[:-3] not in drawn:

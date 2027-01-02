@@ -24,7 +24,7 @@
   <section id="stage">
     <canvas id="plan" aria-label="Map of the course"></canvas>
     <canvas id="view" aria-label="The course in 3D"></canvas>
-    <div id="mapbar"><button id="move">Move points</button><button id="draw">Draw road</button><button id="fit">Show all</button></div>
+    <div id="mapbar"><button id="move">Move points</button><button id="draw">Draw road</button><button id="side">Draw side route</button><button id="fit">Show all</button></div>
     <p id="hint"></p>
     <div id="hud"><div id="clock">0:00.0</div><div id="where"></div><div id="speed"><b>0</b> km/h</div></div>
     <div id="drivebar"><button id="flag">Flag this spot<span> (F)</span></button><button id="back">Back on road<span> (R)</span></button><button id="again">Restart<span> (Enter)</span></button><button id="mute">Sound on</button></div>
@@ -39,9 +39,9 @@
     <div id="facts"></div>
     <section id="point">
       <h2></h2>
-      <label>Corner radius <output id="r-out"></output><input id="r" type="range" min="12" max="200" step="1"></label>
+      <label class="main-only">Corner radius <output id="r-out"></output><input id="r" type="range" min="12" max="200" step="1"></label>
       <label>Height <output id="y-out"></output><input id="y" type="range" min="-20" max="120" step="0.5"></label>
-      <label>Banking <output id="b-out"></output><input id="b" type="range" min="0" max="30" step="1"></label>
+      <label class="main-only">Banking <output id="b-out"></output><input id="b" type="range" min="0" max="30" step="1"></label>
       <label>Road width <output id="w-out"></output><input id="w" type="range" min="6" max="14" step="0.5"></label>
       <div id="s" role="group" aria-label="Surface"></div>
       <p class="row"><button id="add">Add a point after</button><button id="remove">Remove point</button></p>
@@ -49,6 +49,8 @@
     <section>
       <label class="check"><input id="loop" type="checkbox"> Circuit: the road leads back to its start</label>
     </section>
+    <section id="routes" hidden><h2>Way to drive</h2><div></div></section>
+    <section id="openings" hidden><h2>Roads that lead off</h2><p class="kinds"></p><ul></ul></section>
     <section id="cross" hidden><h2>Crossings</h2><ul></ul></section>
     <section id="checks"><h2>To fix</h2><ul></ul></section>
     <section id="flags"><h2>Flags</h2><ul></ul></section>

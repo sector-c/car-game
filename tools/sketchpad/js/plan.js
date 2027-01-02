@@ -1,5 +1,6 @@
 // The map from above and the strip with heights and speed. Draws only: main.js decides what a drag or a click does.
 import { STEP } from './course.js';
+import { closings } from './network.js';
 
 /** Slow is red, fast is blue, in between yellow. */
 export const speedColor = v => { const t = Math.min(Math.max((v - 50) / 130, 0), 1); return `hsl(${t < .5 ? 8 + t * 2 * 40 : 48 + (t - .5) * 2 * 160} ${t < .5 ? 82 : 72}% ${t < .5 ? 52 : 48}%)`; };
@@ -29,7 +30,11 @@ export class Plan {
     this.zoom = Math.min((this.canvas.clientWidth - 90) / (hi[0] - lo[0] + 40), (this.canvas.clientHeight - 130) / (hi[1] - lo[1] + 40), 3);
   }
 
-  draw({ course, sketch, selected, run, stroke, hover, look }) {
+  /** Where the marker of an opening stands: beside the road, at the same distance on screen whatever the zoom. */
+  sign(o) { const c = this.course, s = o.from ?? o.s, p = c.at(s, (o.side || 1) * (c.at(s).width / 2 + 17 / this.zoom)); return { x: p.x, z: p.z }; }
+
+  draw({ course, way, sketch, selected, on, run, stroke, hover, look }) {
+    this.course = course;
     const { g, w, h, ink } = ready(this.canvas), a = this.toWorld(0, 0), b = this.toWorld(w, h);
     const big = [50, 100, 200, 500, 1000, 2000].find(s => s * this.zoom > 70) ?? 5000;
     g.lineWidth = 1; g.strokeStyle = ink.grid;
@@ -43,10 +48,19 @@ export class Plan {
     g.lineCap = 'round'; g.lineJoin = 'round';
     if (course) {
       const c = course, p = Array.from({ length: c.n }, (_, i) => this.toScreen(c.x[i], c.z[i]));
+      const speed = c.roads.map(r => []);                 // of the chosen way, on each of its roads
+      if (run) if (way === c) speed[0] = run.speed; else way.parts.forEach(([r, i], k) => { for (const j of [i - 1, i, i + 1]) speed[r + 1][j] ??= run.speed[k]; speed[r + 1][i] = run.speed[k]; });
+      const trace = (points, color, wide, dash = []) => { g.strokeStyle = color; g.lineWidth = wide; g.setLineDash(dash); g.beginPath(); points.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...this.toScreen(q.x, q.z))); g.stroke(); g.setLineDash([]); };
+      for (const o of c.openings) if (o.line.length) for (const line of [o.line, o.other ?? []]) { g.lineCap = 'butt'; trace(line, ink.road, Math.max(o.w * this.zoom, 4) + 4); trace(line, ink.grid, Math.max(o.w * this.zoom, 4)); g.lineCap = 'round'; }
+      c.branches.forEach((b, r) => {
+        const line = b.x.map((x, i) => ({ x, z: b.z[i] }));
+        trace(line, ink.road, Math.max(b.w * this.zoom, 4) + 5);
+        for (let i = 0; i < b.n - 1; i += 2) trace(line.slice(i, i + 3), speed[r + 1][i] === undefined ? ink.sheet : speedColor(speed[r + 1][i]), Math.max(b.width[i] * this.zoom, 4));
+      });
       const band = (extra, color) => { g.strokeStyle = color; for (let i = 0; i < c.n - 1; i += 2) { const e = Math.min(i + 2, c.n - 1); g.lineWidth = Math.max(c.width[i] * this.zoom, 5) + extra; g.beginPath(); g.moveTo(...p[i]); g.lineTo(...p[Math.min(i + 1, c.n - 1)]); g.lineTo(...p[e]); g.stroke(); } };
       band(5, ink.road);
       const paint = i => {
-        g.strokeStyle = run ? speedColor(run.speed[i]) : ink.sheet;
+        g.strokeStyle = speed[0][i] === undefined ? ink.sheet : speedColor(speed[0][i]);
         g.lineWidth = Math.max(c.width[i] * this.zoom, 5);
         g.beginPath(); g.moveTo(...p[i]); g.lineTo(...p[Math.min(i + 1, c.n - 1)]); g.lineTo(...p[Math.min(i + 2, c.n - 1)]); g.stroke();
       };
@@ -64,6 +78,8 @@ export class Plan {
       // Loose surfaces are speckled.
       g.fillStyle = '#0007';
       for (let i = 0; i < c.n; i += Math.max(2, Math.round(5 / this.zoom / STEP))) if (c.surface[i] !== 'Tarmac') { g.beginPath(); g.arc(p[i][0], p[i][1], 1.5, 0, 7); g.fill(); }
+      for (const b of c.branches) if (b.s !== 'Tarmac') for (let i = 0; i < b.n; i += Math.max(2, Math.round(5 / this.zoom / STEP))) { g.beginPath(); g.arc(...this.toScreen(b.x[i], b.z[i]), 1.5, 0, 7); g.fill(); }
+      for (const q of closings(c, way)) trace([q.a, q.b], ink.hot, 4);
       g.strokeStyle = ink.line; g.lineWidth = 1.5; g.setLineDash([4, 5]);
       g.beginPath(); sketch.points.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...this.toScreen(q.x, q.z))); if (c.loop) g.closePath(); g.stroke(); g.setLineDash([]);
       // Direction of travel, start and finish.
@@ -76,12 +92,15 @@ export class Plan {
       for (const [i, m] of (sketch.marks ?? []).entries()) { const q = c.at(m.at), [u, v] = this.toScreen(q.x, q.z); g.strokeStyle = ink.ink; g.fillStyle = ink.hot; g.lineWidth = 2; g.beginPath(); g.moveTo(u, v); g.lineTo(u, v - 30); g.stroke(); g.beginPath(); g.moveTo(u, v - 30); g.lineTo(u + 18, v - 23); g.lineTo(u, v - 16); g.fill(); g.textAlign = 'left'; g.fillStyle = ink.ink; g.fillText(i + 1, u + 20, v - 23); }
       if (look !== null && look !== undefined) { const q = c.at(look), [u, v] = this.toScreen(q.x, q.z); g.strokeStyle = ink.hot; g.lineWidth = 3; g.beginPath(); g.arc(u, v, 24, 0, 7); g.stroke(); }
     }
-    sketch.points.forEach((q, i) => {
-      const [u, v] = this.toScreen(q.x, q.z), on = i === selected;
-      g.beginPath(); g.arc(u, v, on ? 10 : 7, 0, 7);
-      g.fillStyle = on ? ink.hot : ink.panel; g.fill();
-      g.strokeStyle = on ? ink.panel : ink.ink; g.lineWidth = 2; g.stroke();
-    });
+    const dot = (q, mine, size = 7) => {
+      const [u, v] = this.toScreen(q.x, q.z);
+      g.beginPath(); g.arc(u, v, mine ? 10 : size, 0, 7);
+      g.fillStyle = mine ? ink.hot : ink.panel; g.fill();
+      g.strokeStyle = mine ? ink.panel : ink.ink; g.lineWidth = 2; g.stroke();
+    };
+    sketch.points.forEach((q, i) => dot(q, on === null && i === selected));
+    sketch.branches.forEach((b, k) => { b.points.forEach((q, i) => dot(q, on === k && i === selected)); for (const end of [b.leave, b.join]) { const [u, v] = this.toScreen(end.x, end.z); g.fillStyle = ink.panel; g.strokeStyle = ink.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(u, v - 10); g.lineTo(u + 10, v); g.lineTo(u, v + 10); g.lineTo(u - 10, v); g.closePath(); g.fill(); g.stroke(); } });
+    if (course) for (const o of course.openings) { const q = this.sign(o), [u, v] = this.toScreen(q.x, q.z); g.fillStyle = o.wrong ? ink.hot : ink.panel; g.strokeStyle = ink.ink; g.lineWidth = 2; g.beginPath(); g.rect(u - 8, v - 8, 16, 16); g.fill(); g.stroke(); }
     if (hover) { g.beginPath(); g.arc(...this.toScreen(hover.x, hover.z), 7, 0, 7); g.strokeStyle = ink.hot; g.lineWidth = 2.5; g.stroke(); }
     if (stroke?.length > 1) { g.strokeStyle = ink.hot; g.lineWidth = 4; g.beginPath(); stroke.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...this.toScreen(q.x, q.z))); g.stroke(); }
   }
@@ -97,9 +116,17 @@ export class Profile {
     return [lo - pad, hi + pad];
   }
 
+  /** The points that the chosen way passes, and where on it. */
+  dots(w) {
+    if (!w.parts) return w.knots.map((s, i) => ({ s, i, on: null }));
+    const all = [], main = w.taken[0].main;
+    for (const [on, knots] of [[null, main.knots], ...main.branches.map((b, k) => [k, b.knots])]) knots.forEach((s, i) => { const k = w.parts.findIndex(([r, j]) => r === (on ?? -1) && Math.abs(j - s / STEP) < 2); if (k >= 0) all.push({ s: k * STEP, i, on }); });
+    return all;
+  }
+
   place(c, s, y) { const [lo, hi] = this.range(c), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return [14 + s / c.length * (w - 28), h - 24 - (y - lo) / (hi - lo) * (h - 46)]; }
 
-  draw({ course: c, sketch, selected, run }) {
+  draw({ course: c, selected, on, run }) {
     const { g, w, h, ink } = ready(this.canvas);
     if (!c) return;
     const line = (key, color, width, fill) => { g.beginPath(); for (let i = 0; i < c.n; i++) g[i ? 'lineTo' : 'moveTo'](...key(i)); if (fill) { g.lineTo(w - 14, h - 24); g.lineTo(14, h - 24); g.fillStyle = color; g.fill(); } else { g.strokeStyle = color; g.lineWidth = width; g.stroke(); } };
@@ -113,12 +140,12 @@ export class Profile {
     const every = [100, 250, 500, 1000, 2000].find(s => s / c.length * w > 70) ?? 5000;
     for (let s = 0; s <= c.length; s += every) { const [u] = this.place(c, s, 0); if (u > 30 && u < w - 40) g.fillText(`${s} m`, u, h - 7); }
     g.textAlign = 'left'; g.fillText('Height, coloured by speed', 14, 16);
-    sketch.points.forEach((_, i) => { const s = c.knots[i], [u, v] = this.place(c, s, c.at(s).y), on = i === selected; g.beginPath(); g.arc(u, v, on ? 9 : 6, 0, 7); g.fillStyle = on ? ink.hot : ink.panel; g.fill(); g.strokeStyle = on ? ink.panel : ink.ink; g.lineWidth = 2; g.stroke(); });
+    this.dots(c).forEach(q => { const [u, v] = this.place(c, q.s, c.at(q.s).y), mine = q.i === selected && q.on === on; g.beginPath(); g.arc(u, v, mine ? 9 : 6, 0, 7); g.fillStyle = mine ? ink.hot : ink.panel; g.fill(); g.strokeStyle = mine ? ink.panel : ink.ink; g.lineWidth = 2; g.stroke(); });
   }
 
   pick(c, u, v) {
     let best = null, least = 16;
-    c.knots.forEach((s, i) => { const [x, y] = this.place(c, s, c.at(s).y), d = Math.hypot((x - u) * 1.2, (y - v) * .6); if (d < least) { least = d; best = i; } });
+    for (const q of this.dots(c)) { const [x, y] = this.place(c, q.s, c.at(q.s).y), d = Math.hypot((x - u) * 1.2, (y - v) * .6); if (d < least) { least = d; best = q; } }
     return best;
   }
 }

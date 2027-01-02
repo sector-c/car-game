@@ -109,7 +109,7 @@ The road comes first. Settle it as a plain road that is fun to drive, and only t
    - The user's copy is the artifact called "Course editor". Saved courses are in its database, collection `courses`: `title`, and the whole course as JSON text in `course`. Read them with `db_list`. If there is no such artifact, build one as the sketchpad's README says and publish it.
    - To offer the user a course you drew, add it to `sketches/` and publish the editor again. It opens on the first one, and lists the others under Courses.
 3. **Agree on the road.** Ask the user to drive it and to flag what feels wrong (F). Each flag in `marks` is a distance and a note. Change the sketch, not the level, and repeat until they like it. Without a user to ask, go by the computer driver's time, the speed colours and the "To fix" list.
-4. **Save it as `sketches/NAME.json`** in levelkit, the text in `course` as it is, and run `python3 sketch.py start sketches/NAME.json --like cedar_pass`. That writes `levels/NAME.py` with the road, a first guess at the roadsides and the flags as comments. Use `--like` with the nearest place: `cedar_pass` for a wooded mountain pass, `frost_hollow` for snow, `lantern_bay` for a Japanese city, `alder_avenue` for an American one, `murmel_ring` for high mountains, `anvil_valley` for a forest valley, `ochre_rim` for a desert canyon. Read that file too: landmarks, side roads and villages are not copied.
+4. **Save it as `sketches/NAME.json`** in levelkit, the text in `course` as it is, and run `python3 sketch.py start sketches/NAME.json --like cedar_pass`. That writes `levels/NAME.py` with the road, its side routes and what leads off it, a first guess at the roadsides and the flags as comments. Use `--like` with the nearest place: `cedar_pass` for a wooded mountain pass, `frost_hollow` for snow, `lantern_bay` for a Japanese city, `alder_avenue` for an American one, `murmel_ring` for high mountains, `anvil_valley` for a forest valley, `ochre_rim` for a desert canyon. A sketch with a highway that runs on or comes in needs one of the last two. Read that file too: landmarks, its side roads and villages are not copied.
 5. **Run `--check`** and open `map.png`. Distances for everything that follows come from there.
 6. **Dress the sides** with `left` and `right`. Change something every 100 to 250 m, and give every change of width a reason (see "Road widths").
 7. **Set the palette.** The photos take on its colours. Keep tarmac dark, about 55 to 75. In the country, give two colours for each leaf and for grass, dark to light, and keep grass duller than feels right. For snow or sand lower `sunlight` to about 0.55 and `shadow` to about 0.45, or it burns out.
@@ -160,7 +160,7 @@ Plan the widths together with the corners, before dressing the sides:
 
 ## Roads that branch off
 
-Country and alpine levels can have extra roads in `branches`, and a circuit can offer several laps in `layouts`. `levels/murmel_ring.py` has both, and "Roads that branch off" in the README lists the keys.
+Country and alpine levels can have extra roads in `branches`, and several ways round in `layouts`. `levels/murmel_ring.py` has both on a circuit and `levels/tamarack_fork.py` on a stage, and "Roads that branch off" in the README lists the keys.
 
 - Each branch has a `leave` and a `join`, and either rough map `points` or one `radius`. Each layout lists its roads in driving order in `via`. Barriers close the roads a layout leaves out.
 - A drawn shortcut often meets the road against the driving direction. Add a short `radius` branch at each end to turn in and out.
@@ -385,7 +385,7 @@ Put them beside a picture of the style you are after. Differences are easier to 
 
 ## Limits
 
-- Roads can fork and rejoin, and a country or alpine road can pass over itself on a bridge or through a tunnel. No drivable crossroads, no crossings in cities and none between a road and a branch, no drivable forks or circuits in cities, and `layouts` only on a circuit. Side roads that are closed (`spurs`) work everywhere. Long tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
+- Roads can fork and rejoin, and a country or alpine road can pass over itself on a bridge or through a tunnel. No drivable crossroads, no crossings in cities and none between a road and a branch, and no drivable forks or circuits in cities. Side roads that are closed (`spurs`) work everywhere. Long tunnels exist only in cities. Add to the tools when a level needs more, and keep the checks passing.
 - Water only as the stream under a bridge. No traffic, trams or people yet.
 - Landmarks are models you make or the user supplies.
 

@@ -127,8 +127,6 @@ def validate(spec):
             wrong.append(f"{tag} angle: {base['angle']} should be 5 to 175 degrees")
         if "at" not in q:
             wrong.append(f"{tag}: needs at, the distance along the road")
-    if spec.get("layouts") and not spec.get("loop"):
-        wrong.append("layouts: only circuits can have them yet")
     wrong += [f"layout {q['name']!r}: a name of letters and digits, other than full" for q in spec.get("layouts", []) if not q["name"].isalnum() or q["name"] == "full"]
     for key, known in (("surface", SURFACES), ("left", sides), ("right", sides)):
         wrong += [f"{key}: {n!r} is not one of {', '.join(known)}" for n in sorted(names(spec[key]) - set(known))]
@@ -608,7 +606,7 @@ def closings(lv, laps):
                     if a <= k <= b:
                         route = lap or lv.route                        # a car that comes straight at it gets an arrow
                         j = int(nearest(r.pos[[k]][:, [0, 2]], route.pos[:, [0, 2]])[1][0])
-                        ahead = route.pos[(j + 14) % (route.n - 1)] - r.pos[k]
+                        ahead = route.pos[(j + 14) % (route.n - 1) if route.loop else min(j + 14, route.n - 1)] - r.pos[k]
                         arrow = int(np.sign(ahead @ r.right[k]*way)) if route.forward[j] @ r.forward[k]*way > .3 else 0
                         found.setdefault((name, int(round(k/2))*2, way, arrow), []).append("full" if lap is None else lap.name)
     return [(names, *where) for where, names in sorted(found.items())]
@@ -635,6 +633,7 @@ def layout(lv, q):
             if name != "main" or s not in shared:
                 out.gates.append((name, float(s)))
     out.checkpoints.sort()
+    out.finish = 16.0 if out.loop else out.length - spec_run_out(lv)
     views = {v.name: v for v in lv.roads}
     ground = np.concatenate([views[n].surface[i] for n, i in out.parts])
     out.surface = ground[nearest(out.pos[:, [0, 2]], np.concatenate([views[n].route.pos[i][:, [0, 2]] for n, i in out.parts]))[1]]
@@ -687,15 +686,15 @@ def leaks(lv, laps):
     spots = []
     for v in lv.roads:
         for side in ("left", "right"):
-            for a, b in runs(v.cut[side]):
+            for a, b in runs(v.cut[side] & ~v.mouth[side]):          # the mouths of spurs have a check of their own
                 p = v.route.pos[min((a + b)//2, v.route.n - 1)][[0, 2]]
                 if all(np.hypot(*(p - q)) > 25 for q in spots):
                     spots.append(p)
     walls = []
     for v in lv.roads:
         for side in ("left", "right"):
-            W = wall(v, side, np.arange(v.route.n)).mean(1)[:, [0, 2]]
-            walls += [W[a:b + 1] for a, b in runs(~v.cut[side][:-1] & ~v.cut[side][1:])]
+            W, cut = wall(v, side, np.arange(v.route.n)).mean(1)[:, [0, 2]], v.cut[side] & ~v.mouth[side]
+            walls += [W[a:b + 1] for a, b in runs(~cut[:-1] & ~cut[1:])]
     walls += [feet[:, [0, 2]] for _, _, feet, _ in lv.seams()]
     for spot in spots:
         lo = spot - size*cell/2
@@ -837,6 +836,8 @@ def main():
     lv = {"city": City, "alpine": (Canyon if "canyon" in spec else Valley) if "region" in spec else Alpine}.get(spec.get("place"), Level)(spec)
     lv.corners = lv.route.corners()
     lv.turnoffs = highway.turnoffs(lv) if isinstance(lv, Valley) else {}
+    for v in lv.roads[1:]:
+        v.turnoffs = {}
     notes = pace_notes(lv.route)
     lv.laps = [layout(lv, q) for q in spec.get("layouts", [])]
     for v in lv.roads[1:]:
@@ -1000,7 +1001,7 @@ def main():
         data["spurs"] = [sp.summary() for sp in lv.spurs]
     if lv.laps:
         data["layouts"] = [dict(
-            name=q.name, title=q.title, length=round(q.length, 1), start=12.0, finish=16.0, loop=True, checkpoints=q.checkpoints, surfaces=surfaces(q.surface),
+            name=q.name, title=q.title, length=round(q.length, 1), start=12.0, finish=round(q.finish, 1), loop=q.loop, checkpoints=q.checkpoints, surfaces=surfaces(q.surface),
             route=np.round(np.column_stack([q.pos, q.heading, q.width])[::2], 3).ravel().tolist(), pace_notes=pace_notes(q)) for q in lv.laps]
     with open(os.path.join(folder, "level.json"), "w") as f:
         json.dump(data, f, separators=(",", ":"))
