@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carkit
 import crew
 import paintlut
-from paint import RIMS, VINYLS, FontError, Painter, vinyl
+from paint import RIMS, VINYLS, EmblemError, FontError, Painter, vinyl
 
 # Polygon budgets, a little wider than the range measured on the eight original cars.
 BUDGET = {"body_lod0": (1100, 1900), "body_lod1": (380, 1070), "body_lod2": (150, 460), "body_lod3": (18, 35),
@@ -509,7 +509,7 @@ def main():
     atlas = carkit.Atlas(spec, a.atlas)
     carbon = {}
     try:
-        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"), plain=plain)
+        p = Painter(atlas, swatches=getattr(car, "SWATCHES", None), fonts=spec.get("fonts"), plain=plain, maker=spec.get("maker"))
         car.livery(p)
         if trim["vinyl"] != "none":
             p.body_color() if plain else None
@@ -527,7 +527,7 @@ def main():
             p.wheel(tyre="", **RIMS[trim["rims"]])
         elif plain and not p.wheel_done:
             p.wheel()
-    except FontError as e:
+    except (FontError, EmblemError) as e:
         print("FAIL", e)
         sys.exit(1)
     p.finish(spec, layers=finish is not None).save(path + "_livery.png")
@@ -554,6 +554,10 @@ def main():
             share, sheet = carbon[name]
             result.append((share > .0005, f"carbon {name}: {share:.1%} of the {sheet} sheet" if share > .0005 else
                            f"carbon {name} found no body paint inside its panel: check SPEC['panels']"))
+    missing = [where for sheet, where in (("front", "nose"), ("rear", "tail")) if sheet not in p.emblems]
+    result.append((not missing, f"{spec.get('maker')} emblem on the nose and the tail" if not missing else
+                   f"no {spec.get('maker')} emblem on the {' or the '.join(missing)}: call p.emblem('front', ...) and "
+                   "p.emblem('rear', ...) in stickers(p)"))
     loose = sorted(set(p.builtin))
     if plain:
         result.append((not loose, "plain paint in #%02x%02x%02x, no lettering" % p.body_color()))

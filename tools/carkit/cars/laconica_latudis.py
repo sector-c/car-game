@@ -103,7 +103,7 @@ def stickers(p):
     p.badge("side", (1.02, .672), .058, "OSTERO", CREAM, TEAL, font="sponsor"); p.badge("side", (.50, .60), 0.068, "Caldo", INK, ORANGE, font="script", fill=.85)
     p.badge("side", (.50, .685), 0.061, "Mirren", CREAM, PLUM, font="script", fill=.85); p.badge("side", (1.72, .27), .07, "NORDGRIP", INK, (244, 190, 50))
     p.badge("side", (-1.68, .42), .075, "NORDGRIP", INK, (244, 190, 50)); p.badge("side", (-.62, .28), 0.074, "Brisa", CREAM, PLUM, font="script", fill=.85)
-    p.badge("front", (0, .39), .075, "LACONICA", CREAM, PLUM, "pill", font="sponsor")
+    p.emblem("front", (0, .385), .10); p.emblem("rear", (0, .665), .12)
 
     p.text("top", (-.15, 0), .17, "8", PLUM, angle=-90, font="number"); p.text("top", (1.72, .0), .085, "OSTERO", INK, angle=90, slant=.2, font="sponsor", width=.6)
     p.poly("top", [(-.03, -.7), (.10, -.7), (.10, .7), (-.03, .7)], TEAL); p.text("top", (.04, 0), .07, "LACONICA SPORT", CREAM, angle=90, slant=.2, font="sponsor", width=1.18)

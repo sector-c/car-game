@@ -179,6 +179,7 @@ Every car belongs to an invented maker that stands in for a real one. `tools/car
 | Okombi | Volkswagen | Jost Bold |
 
 - Name the wordmark file as the `maker` role in `SPEC["fonts"]`, and use it for the maker's name and badges on the car.
+- Put the maker's emblem on the nose and the tail with `p.emblem("front", (x, y), height)` and `p.emblem("rear", ...)` in `stickers(p)`, 7 to 14 cm high, in a grille or between the tail lamps. It comes from `Branding/` through `tools/carkit/emblems.py`, stays on plain and stock cars, and the build fails without both.
 - None of the names has had a trademark check. All need one before release, Sankei especially, since it is also a Japanese newspaper group.
 
 ## Names and files
