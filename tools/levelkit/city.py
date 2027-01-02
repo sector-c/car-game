@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 import citytex as ct
+import fronts
 import spurs
 import stores
 import textures as tx
@@ -195,7 +196,7 @@ class City(Level):
                     shop = bool(b["shops"]) and band < 2
                     floors = max(2, int(round((tall + over*.5)/ct.FLOOR)))
                     high = floors*ct.FLOOR + (4.0 if shop else 0)
-                    style = str(rng.choice(["glass", "ribbon", "fins", "piers", "office"])) if tower else str(rng.choice(list(b["styles"])))
+                    style = str(rng.choice(["glass", "ribbon", "fins", "piers", "office", "curtain", "louvres", "bands_dark", "bands_grey", "bank"])) if tower else str(rng.choice(list(b["styles"])))
                     board = not tower and band < 3 and rng.random() < b["signs"]
                     boxes.append((c, f, n, half))
                     self.houses.append(dict(c=c, f=f, n=n, half=half, high=high, floors=floors, style=style, band=band, shop=shop, board=board, tower=tower,
@@ -458,7 +459,7 @@ def city_materials(g, spec, seed, m):
                  stone=(134, 134, 132), piers=(150, 112, 92), office=(96, 104, 110), slab=(150, 152, 154))
     walls.update(b.get("walls", {}))
     for k, style in enumerate(ct.STYLES):
-        day, glow, relief, slick = ct.facade(style, seed + 20 + k, walls[style], night)
+        day, glow, relief, slick = ct.facade(style, seed + 20 + k, walls.get(style), night)
         m["facade_" + style] = g.material("facade_" + style, day, glow=glow, normal=None if night else relief, slick=None if night else slick, rough=1)
     day, glow = stores.fronts(seed + 30, night)
     m["shops"] = g.material("shops", day, glow=glow, rough=.5)
@@ -600,7 +601,15 @@ def house(lv, bag, b):
         b = {**b, "floors": int((parts[0][4] - base)/ct.FLOOR)}
         top = parts[0][4] - base
         face = c - n*hd
-        if b["style"] == "flats":
+        if b["style"] in fronts.BALCONIES:                     # the slabs stand out, so the balconies have depth from the side
+            for s in range(0 if b["shop"] else 1, b["floors"] + 1):
+                y = base + s*ct.FLOOR
+                box(bag, "parapet", face + up*(y - .05) - n*.28, cw*(hw + .02), up*.10, cd*.30, paint((face + up*y - n*1.2)[None], -n)[0])
+            for s in range(b["floors"]) if b["band"] == 0 else ():
+                for t in np.arange(-hw, hw + .1, ct.BAY*2):
+                    at = face + f*min(max(t, -hw + .05), hw - .05) + up*(base + (s + .5)*ct.FLOOR) - n*.26
+                    box(bag, "parapet", at, cw*.04, up*ct.FLOOR*.5, cd*.28, paint((at - n)[None], -n)[0])
+        elif b["style"] == "flats":
             for s in range(1, b["floors"]):
                 y = (4.0 if b["shop"] else 0) + s*ct.FLOOR
                 col = paint((face + up*y - n*1.2)[None], -n)[0]
