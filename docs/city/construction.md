@@ -132,4 +132,4 @@ Lantern Bay had an English "SLOW" on the road and the oncoming carriageway on th
 - Expressway signs are green and others blue, both in Japanese and Latin letters. Stop is a red triangle standing on its point. Warnings are yellow diamonds ([overview](https://en.wikipedia.org/wiki/Road_signs_in_Japan)).
 - From general knowledge, not checked against the official text: the yellow line and yellow speed numbers, the white diamond before a crossing, the speed and crossing signs, and lying signals with green at the left.
 
-Signs and words are painted by code in `marks()`, `plates()` and `route_signs()` in `citytex.py`. A city in another country needs its own set.
+Signs and words are painted by code in `marks()`, `plates()` and `route_signs()` in `citytex.py`. A city in another country needs its own set: [regions.md](regions.md) has the rules of six more countries and the plan for building them.
