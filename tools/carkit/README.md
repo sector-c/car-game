@@ -13,7 +13,8 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | File | Purpose |
 |---|---|
 | `cars/oso_motor_co_jammer_xt.py`, `cars/laconica_latudis.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
-| `cars/fuslio_arratio.py`, `cars/motogi_tabi.py`, `cars/hontou_vxt.py`, `cars/ichini_sorako_r33.py` | Four more: a flat supercar, a service van, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
+| `cars/fuslio_arratio.py`, `cars/hontou_xeon.py`, `cars/ichini_sorako_r33.py` | Three more: a flat supercar, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
+| `cars/motogi_tabi_100.py`, `cars/motogi_tabi_200.py` | Two Motogi vans with 2.38 m and 2.57 m wheelbases respectively |
 | `cars/confidential_bullit.py`, `cars/moorlin-boyd_170f_evo_3.py` | A late 60s pony car and a square 80s saloon |
 | `cars/okombi_bubbli.py` | A domed two-door with big separate fenders and one round lamp on each |
 | `cars/confidential_coyote.py` | A long-nosed 60s sports coupe with side pipes |
@@ -95,7 +96,7 @@ Rally parts are not welded into the body. Each one is an option of a slot, built
 | `cage` | Roll cage in the cabin: roof rails, windscreen pillar tubes, door bars | `full` |
 | `lamps`, `roof`, `mudflaps`, ... | A car's own extra lamps, roof scoop, flaps, rack, spare wheel | none; the car file names them |
 
-`SPEC["generic"]` limits the bolt-ons a car offers: a list of slots, or slots with their options, such as `{"exhaust": ["sport"], "cage": ["full"]}` for a car that few parts were ever made for. `m.mudflaps(SPEC)` is always the part `mudflaps/rally`. Slot and option names are lower-case letters and digits. A builder that finds no place for its part on a car leaves that option out: the Tabi's short van nose takes a bulge, vents, louvres or a duct, but has no room for a scoop, so `--list` doesn't offer one.
+`SPEC["generic"]` limits the bolt-ons a car offers: a list of slots, or slots with their options, such as `{"exhaust": ["sport"], "cage": ["full"]}` for a car that few parts were ever made for. `m.mudflaps(SPEC)` is always the part `mudflaps/rally`. Slot and option names are lower-case letters and digits. A builder that finds no place for its part on a car leaves that option out: both Tabi models omit generic hood parts to keep their short noses clear. Use `--list` to inspect each van's options.
 
 **Trims.** Every car has six:
 
@@ -158,7 +159,7 @@ Every car wears its maker's badge on the nose and the tail. The badges are drawn
     p.emblem("front", (0, .645), .11)      # in stickers(p): centre on the sheet, height in metres
     p.emblem("rear", (0, .73), .11, style="white")
 
-The emblem belongs to the car, not the livery, so a plain car and every trim keep it. `style="color"` is the default and paints in the `metal` finish, and so does `chrome`, an all-chrome badge; `white` and `black` are sticker `vinyl`. `chrome` and `black` are made from the white badge's outline. Pick `black` where the color badge doesn't stand out from the paint, as on the Motogi Tabi's white body. `maker=` draws another maker's badge, and `angle=` turns it. `build.py` fails a car with no emblem on the front or the rear sheet. Give a badge 7 to 14 cm of height: a grille or the panel between the tail lamps is the usual place, and on most current cars it took the place of the maker's name there. `Painter.emblem` looks up `SPEC["maker"]`, and `paint.EMBLEM_FILE` names the file for a maker whose badge file isn't its full name, such as Oso for Oso Motor Co.
+The emblem belongs to the car, not the livery, so a plain car and every trim keep it. `style="color"` is the default and paints in the `metal` finish, and so does `chrome`, an all-chrome badge; `white` and `black` are sticker `vinyl`. `chrome` and `black` are made from the white badge's outline. Pick `black` where the color badge doesn't stand out from the paint, or `white` on a dark grille as on the Tabi vans. `maker=` draws another maker's badge, and `angle=` turns it. `build.py` fails a car with no emblem on the front or the rear sheet. Give a badge 7 to 14 cm of height: a grille or the panel between the tail lamps is the usual place, and on most current cars it took the place of the maker's name there. `Painter.emblem` looks up `SPEC["maker"]`, and `paint.EMBLEM_FILE` names the file for a maker whose badge file isn't its full name, such as Oso for Oso Motor Co.
 
 ## Lettering
 
@@ -193,3 +194,8 @@ Nothing in this folder contains game data. The paint tables are generated from o
 ## Model identifiers and display names
 
 The owner-approved manufacturer/model catalog is [vehicle-identities.json](vehicle-identities.json). The catalog records the canonical source filename and generated asset stem alongside the previous source/asset names and stable model keys. Sources and newly generated assets use full manufacturer/model filenames. Old build commands are resolved through the legacy source alias; existing model keys and wheel links stay unchanged. Run `python tools/carkit/verify-identities.py` from the repository root to check all model identities and any installed handling rosters.
+
+
+### Tabi builds
+
+Use `python build.py tabi_100 out` for the Tabi 100 and `python build.py tabi out` for the Tabi 200. The 200 keeps the original KDH201V-based Tabi's key. The old `cars/tabi.py` and `cars/motogi_tabi.py` build paths both resolve to the 200. Existing exports need rebuilding. Use `motogi_tabi_100.glb` or `motogi_tabi_200.glb` in place of `motogi_tabi.glb` and copy each matching paint table.

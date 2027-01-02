@@ -6,7 +6,7 @@ one square picture with it, and makes the map of the glass and the relief that c
 
     python3 snaps.py FOLDER [NAME ...]          # FOLDER holds the photos, under the names in SNAPS
 
-The photos themselves stay out of the repository. Commons turns scripts away, so download them by hand. Take only CC0
+The photos themselves stay out of the repository. Commons often turns scripts away, so download them by hand. Take only CC0
 and public domain ones, and pick parts without signs, logos or people.
 """
 import os

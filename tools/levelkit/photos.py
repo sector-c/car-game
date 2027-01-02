@@ -26,7 +26,7 @@ FACADES = {
 CG = dict(asphalt="Asphalt015", concrete="Concrete034", stained="Concrete031", tiles="Tiles107", rock="Rock051", grass="Grass004", moss="Ground037", earth="Ground103",
           gravel="Gravel022", snow="Snow014", bark="Bark012", blocks="PavingStones131")
 HAVEN = dict(paving="concrete_pavement_02", yard="asphalt_02", litter="forest_leaves_03",
-             boards="weathered_brown_planks", shakes="grey_roof_01", plaster="white_plaster_02", cliff="marble_cliff_02")
+             boards="weathered_brown_planks", shakes="grey_roof_01", plaster="white_plaster_02", cliff="marble_cliff_02", rock_face="rock_face_03", sand="gravelly_sand")
 # Walls for the fronts that fronts.py puts together, kept small because a front shows them at 53 pixels per metre
 WALLS = dict(tile_small="rounded_square_tiled_wall", tile_tall="rectangular_facade_tiles", tile_band="rectangular_facade_tiles_02", tile_stripe="square_tiled_wall",
              siding="exterior_wall_cladding_03", brick_tile="exterior_wall_cladding_02", brick_grey="brick_wall_13", profile="box_profile_metal_sheet",

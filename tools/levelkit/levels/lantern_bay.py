@@ -4,8 +4,9 @@ REST = ["mansion_white", "mansion_beige", "mansion_brown", "gallery", "stucco", 
         "curtain", "louvres", "glass", "ribbon", "office", "fins", "piers", "flats", "punched", "brick"]
 SPEC = dict(
     name="lantern_bay", title="Lantern Bay", seed=21, place="city",
-    width=[(0, 12.6), (300, 9.4), (1590, 9.6)],
-    lanes=[(0, 3), (306, 2)],
+    # Three lanes over the roofs, a low tight tunnel, a wide way out of it, and a squeeze between concrete blocks in the old town.
+    width=[(0, 12.6), (300, 9.4), (590, 13), (880, 9.4), (1242, 7.5), (1450, 9.6), (1536, 13), (1712, 8), (1806, 13)],
+    lanes=[(0, 3), (306, 2), (590, 3), (880, 2), (1536, 3), (1712, 2), (1806, 3)],
     line=[
         ("straight", 110), ("right", 60, 70), ("straight", 90), ("left", 90, 45), ("straight", 80), ("right", 150, 50), ("left", 110, 80),
         ("straight", 70), ("right", 80, 95), ("straight", 120), ("left", 130, 60), ("straight", 120), ("right", 170, 50), ("straight", 90),
@@ -14,8 +15,8 @@ SPEC = dict(
     # Height above the street. Above 4.5 the road stands on piers, below 0 it runs in a cutting.
     heights=[(0, 0), (310, 0), (480, 10), (720, 12.5), (960, 10), (1130, 0), (1250, -7.6), (1436, -7.6), (1544, 0), (1900, 0)],
     surface=[(0, "Tarmac"), (1262, "Tunnel"), (1430, "Tarmac")],
-    left=[(0, "event"), (306, "parapet"), (500, "railing"), (660, "parapet"), (860, "panel"), (1010, "parapet"), (1126, "cutting"), (1572, "street")],
-    right=[(0, "event"), (306, "parapet"), (560, "twin"), (900, "fence"), (1010, "parapet"), (1126, "cutting"), (1572, "street")],
+    left=[(0, "event"), (306, "parapet"), (500, "railing"), (660, "parapet"), (860, "panel"), (1010, "parapet"), (1126, "cutting"), (1572, "street"), (1716, "event"), (1804, "street")],
+    right=[(0, "event"), (306, "parapet"), (560, "twin"), (900, "fence"), (1010, "parapet"), (1126, "cutting"), (1572, "street"), (1716, "event"), (1804, "street")],
     setback=dict(left=[(0, 0), (1690, 24)], right=[(0, 26), (215, 0)]),           # a park on one side, a wall of buildings on the other
     trees=.95, tree_gap=8, mix=dict(broadleaf=1), grip=70,
     overheads=[dict(kind="footbridge", at=188), dict(kind="viaduct", at=276, angle=62), dict(kind="viaduct", at=806, angle=48), dict(kind="footbridge", at=1752)],

@@ -1,7 +1,9 @@
 """Frost Hollow: a short, fast snow stage between ploughed banks, with one cleared tarmac stretch in the middle."""
 SPEC = dict(
     name="frost_hollow", title="Frost Hollow", seed=21,
-    width=9.0,
+    # Wide out of the first long bend, then tight between wall and ploughed bank. A bridge over a frozen stream, and room to slide after it.
+    width=[(0, 10.5), (310, 13.5), (428, 7.5), (566, 10.5), (800, 13.5), (905, 10.5)],
+    bridges=[dict(at=730)],
     line=[
         ("straight", 80), ("left", 130, 52), ("straight", 40), ("right", 80, 70), ("right", 48, 44), ("straight", 90),
         ("left", 60, 88), ("straight", 30), ("right", 60, 80), ("straight", 120), ("left", 30, 118), ("straight", 70),
