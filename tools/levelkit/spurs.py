@@ -37,9 +37,11 @@ KINDS = {
     "farm_gate": dict(width=4.2, angle=90, length=24, block=7, barrier="gate", corner=5.0, sides="verge", surface="Dirt"),
     "track_entrance": dict(width=5.0, angle=70, length=40, block=7, barrier="bales", corner=6.0, sides="verge", surface="Gravel"),
     "spectator_lane": dict(width=3.0, angle=90, length=30, block=4, barrier="tape", corner=3.0, sides="verge", surface="Dirt"),
+    # the rest of a paved road that the race leaves or joins, in the mountains
+    "highway": dict(width=10.0, angle=22, length=110, block=18, barrier="banners", corner=0.0, sides="verge", surface="Tarmac", lines=True, fence="none"),
 }
 CITY = ("side_street", "crossroads", "driveway", "parking", "off_ramp", "on_ramp")
-BARRIERS = ("jersey", "boom", "fence", "cones", "tape", "gate", "bales", "logs", "forcefield")
+BARRIERS = ("jersey", "boom", "fence", "cones", "tape", "gate", "bales", "logs", "banners", "forcefield")
 STOP = {"street": .45, "deck": .5, "verge": 1.2}          # how far past the spur's edge its wall stands
 GATE_ANGLE = math.radians(50)                             # below this a corner is a gore: a nose between two roads, not a rounded kerb
 
@@ -555,7 +557,8 @@ def build(lv, g, mats, tint_road, Bag):
         across = np.linspace(-sp.w/2, sp.w/2, 5)
         U = np.stack([np.broadcast_to(across[None]/3, R.shape[:2]), np.repeat(T[:, None]/3, 5, 1)], -1)
         tri = facing_up(Q, strip(R))
-        road.add("road_" + surf, Q, tri, U.reshape(-1, 2), tint_road(Q))
+        worn = .70 if sp.kind == "highway" else 1          # as dark as the racing road with its wear on top
+        road.add("road_" + surf, Q, tri, U.reshape(-1, 2), tint_road(Q)*worn)
         g.mesh(f"drive_{sp.surface}_spur_{sp.n}", [dict(pos=Q, tri=tri, material=0)])
         for s in ("left", "right"):
             if sp.fans[s] is None:
@@ -601,7 +604,9 @@ def gore(sp, s, road, over, lv, tint_road):
     P = np.array(rows)
     P[..., 1] += .006
     t = facing_up(P.reshape(-1, 3), strip(P))
-    road.add("road_" + sp.surface.rstrip("2"), P.reshape(-1, 3), t, P.reshape(-1, 3)[:, [0, 2]]/3, tint_road(P.reshape(-1, 3)))
+    road.add("road_" + sp.surface.rstrip("2"), P.reshape(-1, 3), t, P.reshape(-1, 3)[:, [0, 2]]/3, tint_road(P.reshape(-1, 3))*(.70 if sp.kind == "highway" else 1))
+    if sp.kind == "highway":
+        return
     # hatching: short white bars across the wedge
     for j in range(2, len(P) - 1, 3):
         a, b = P[j, 0], P[j, 1]
@@ -689,7 +694,7 @@ def lines(sp, over, lv):
     """A stop line where the spur meets the road, and a broken line down its middle."""
     t0 = sp.clear_t
     tint = lv.open_tint if hasattr(lv, "open_tint") else lv.tint
-    def bar(ta, tb, u0, u1):
+    def bar(ta, tb, u0, u1, mat="paint"):
         P = []
         for t in (ta, tb):
             c, x = sp.centre_at(t), sp.rs[np.argmin(np.abs(sp.t - t))]
@@ -698,8 +703,15 @@ def lines(sp, over, lv):
         y = sp.height(P.reshape(-1, 2), np.repeat([ta, tb], 2)) + .018
         P3 = np.dstack([P[..., 0], y.reshape(2, 2), P[..., 1]])
         t = facing_up(P3.reshape(-1, 3), strip(P3))
-        over.add("paint", P3.reshape(-1, 3), t, [[0, ta/2], [.14, ta/2], [0, tb/2], [.14, tb/2]],
+        over.add(mat, P3.reshape(-1, 3), t, [[0, ta/2], [.14, ta/2], [0, tb/2], [.14, tb/2]],
                  np.hstack([tint(P3.reshape(-1, 3)), np.full((4, 1), .9)]))
+    if sp.kind == "highway":
+        for t in np.arange(t0 - 8, sp.L - 4, 4.0):
+            for u in (-sp.w/2 + .3, sp.w/2 - .3):
+                bar(t, t + 4, u - .055, u + .055)
+        for t in np.arange(t0, sp.L - 4, 7.0):
+            bar(t, t + 3, -.06, .06, "paint_yellow" if lv.spec.get("yellow_line") else "paint")
+        return
     if sp.kind in ("off_ramp", "on_ramp"):
         for u in (-sp.w/2 + .35, sp.w/2 - .35):
             for t in np.arange(t0, sp.L - 2, 2.0):
@@ -805,6 +817,19 @@ def barrier(sp, bag, field, lv):
         m, d = (a + b)/2, (b - a)/2
         box(bag, "post", m, d, np.cross(f, unit(d))*.045, f*.03, wood*col(m))
         return
+    if kind == "banners":                                  # printed boards on a row of stone blocks
+        n = max(2, int(round(span/2.4)))
+        for k in range(n):
+            p = A + x*(k + .5)*span/n
+            c = col(p)
+            box(bag, "parapet" if "city" in str(type(lv)).lower() else "post", p + up*.17, x*(span/n/2 - .03), up*.17, f*.30, np.array((.66, .64, .60))*c)
+            box(bag, "post", p + up*.72 - f*.02, x*(span/n/2 - .02), up*.40, f*.015, np.array((.3, .3, .3))*c)
+            for way in (1, -1):
+                X, j = np.cross(up, f*way)*(span/n/2 - .02), (sp.n*3 + k) % 8
+                m = p + up*.72 + f*way*.03
+                P = np.array([m - X - up*.40, m + X - up*.40, m + X + up*.40, m - X + up*.40])
+                bag.add("adverts", P, [[0, 1, 2], [0, 2, 3]], [[0, (j + 1)/8], [1, (j + 1)/8], [1, j/8], [0, j/8]], np.repeat([c], 4, 0))
+        return
     if kind in ("bales", "logs"):
         tone = np.array((.86, .74, .42)) if kind == "bales" else np.array((.42, .32, .22))
         for k, p in enumerate(along(1.2)):
@@ -836,7 +861,7 @@ def dress(sp, bag, lv):
         c = c + sp.rs[j]*(sp.w/2 + 1.0)
         plate(lv, bag, "stop", np.array([c[0], sp.y0 + .15, c[1]]), np.array([sp.forward[j][0], 0, sp.forward[j][1]]), 2.3, .44)
     for s in ("left", "right"):
-        if sp.gore.get(s):
+        if sp.gore.get(s) and sp.kind != "highway":
             P, _, out = sp.sides_3d(s)
             X, o = P[0], out[0]
             g = sp.forward[np.argmin(np.abs(sp.t - sp.t_meet[s]))]

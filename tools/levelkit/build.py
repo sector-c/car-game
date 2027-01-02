@@ -36,6 +36,7 @@ from valley import STYLES, Valley
 from valley import materials as valley_materials
 from canyon import Canyon
 from canyon import materials as canyon_materials
+import highway
 from photos import load
 from mesh import Bag, box, panel, strip
 from route import STEP, Lap, outside, pace_notes, surface_height
@@ -86,6 +87,8 @@ def validate(spec):
         if q.get("kind") not in spurs.KINDS:
             wrong.append(f"{tag} kind: {q.get('kind')!r} is not one of {', '.join(spurs.KINDS)}")
             continue
+        if q["kind"] == "highway" and "region" not in spec:
+            wrong.append(f"{tag} kind: highway needs a level with a region")
         if (q["kind"] in spurs.CITY) != city:
             wrong.append(f"{tag} kind: {q['kind']} is for {'city' if q['kind'] in spurs.CITY else 'country and alpine'} levels")
         base = {**spurs.KINDS[q["kind"]], **q}
@@ -318,7 +321,16 @@ def build_chunk(lv, a, b, far, bag, road, over):
             U = road_uv(lv, seg)
         road.add("road_" + name, Q, strip(P), U, road_tint(lv, Q))
     # the next surface fades in over the last 10 m of this one
-    for s in np.flatnonzero(lv.surface[1:] != lv.surface[:-1]) + 1:
+    country_road = isinstance(lv, Valley)
+    if country_road:
+        for s in lv.turnoffs:
+            if a <= s*STEP < b:
+                highway.changeover(lv, s, over)
+        loose = next((n for n in sorted(set(lv.surface)) if not highway.hard(n)), None)
+        if loose:
+            highway.dust(lv, a, b, over, "blend_" + loose.rstrip("2"))
+        highway.markings(lv, a, b, over)
+    for s in [] if country_road else np.flatnonzero(lv.surface[1:] != lv.surface[:-1]) + 1:
         if a <= s*STEP < b and s > 5:
             seg = np.arange(s - 5, s + 1)
             P, U = lv.road_strip(seg, lift=.012)
@@ -379,7 +391,7 @@ def build_chunk(lv, a, b, far, bag, road, over):
     # painted lines, on tarmac only
     half = r.width[i]/2
     hard = np.array([lv.surface[k].startswith(("Tarmac", "Wet", "Tunnel")) for k in i])
-    for k in np.flatnonzero(hard[:-1] & hard[1:]):
+    for k in [] if country_road else np.flatnonzero(hard[:-1] & hard[1:]):
         seg = i[k:k + 2]
         lines = [(u, .07) for u, side in ((-1 + .30/half[k], "left"), (1 - .30/half[k], "right")) if not (lv.mouth[side][seg[0]] and lv.mouth[side][seg[1]])]
         bend = abs(r.curv[seg[0]]) > 1/70
@@ -767,6 +779,7 @@ def main():
         spec["palette"] = {**spec["palette"], **{k: spec["_night"][k] for k in ("sky", "haze", "cloud", "clouds", "fog")}}
     lv = {"city": City, "alpine": (Canyon if "canyon" in spec else Valley) if "region" in spec else Alpine}.get(spec.get("place"), Level)(spec)
     lv.corners = lv.route.corners()
+    lv.turnoffs = highway.turnoffs(lv) if isinstance(lv, Valley) else {}
     notes = pace_notes(lv.route)
     lv.laps = [layout(lv, q) for q in spec.get("layouts", [])]
     for v in lv.roads[1:]:
