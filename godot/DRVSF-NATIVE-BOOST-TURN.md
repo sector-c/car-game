@@ -44,3 +44,7 @@ Browser default: **PS3 native-informed chase**, with V9 data chase, V8 chase and
 Automated checks: check-native-camera-v10.mjs, check-native-camera.mjs, check-camera.mjs, check-boost.mjs, check.mjs, check-models.mjs. All passed, including the eleven original car models, native scalar target samples, zero/slow speed behavior, recurrence, release, reverse, 60/120 Hz comparison, and wall/collision fallback. Browser preview confirmed V9/V10 selection and the original Hontou VXT and Ichini Sorako R33 GLBs loading.
 
 Next investigation: actual physical pressure evolution, native update cadence, final 3D yaw/contact frame and roll, orbit axis mapping, ground/occlusion query and native reference capture. Any differences in driving feel must be isolated from camera changes before modifying physics.
+
+
+## Follow-up: V11 native reference studies
+The physical pressure state machine and final 3D chase assembly now have independent reference implementations and regression tests. See [Native pressure](DRVSF-NATIVE-PRESSURE.md) and [Native orientation](DRVSF-NATIVE-ORIENTATION.md). The live V10 camera and drive-force model have not been changed. Run `node check-native-pressure.mjs` and `node check-native-orientation.mjs` from the browser lab directory.

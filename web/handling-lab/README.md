@@ -23,3 +23,7 @@ V9: PS3 data chase (default) uses the recovered nonlinear lens curve/recurrence 
 
 
 V10: PS3 native-informed chase (default) adds the recovered speed/pressure-dependent boost transfer function, five-position direction recurrence, and a flat-ground drift adaptation. V9/V8 remain selectable; physics unchanged. Run `node check-native-camera-v10.mjs`. See [native boost and turn study](../../godot/DRVSF-NATIVE-BOOST-TURN.md).
+
+
+## Follow-up: V11 native reference studies
+The physical pressure state machine and final 3D chase assembly now have independent reference implementations and regression tests. See [Native pressure](../../godot/DRVSF-NATIVE-PRESSURE.md) and [Native orientation](../../godot/DRVSF-NATIVE-ORIENTATION.md). The live V10 camera and drive-force model have not been changed. Run `node check-native-pressure.mjs` and `node check-native-orientation.mjs` from the browser lab directory.

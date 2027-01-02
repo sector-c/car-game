@@ -52,3 +52,7 @@ The input file and archive were materialized from the owner's supplied files, un
 
 ## Follow-up: native V10 camera
 See [Native boost and turn study](DRVSF-NATIVE-BOOST-TURN.md) for the recovered speed/pressure-dependent camera response and turn/drift primitives. Browser V10 includes these findings; the physical boost solver and native Godot implementation are unchanged.
+
+
+## Follow-up: V11 native reference studies
+The physical pressure state machine and final 3D chase assembly now have independent reference implementations and regression tests. See [Native pressure](DRVSF-NATIVE-PRESSURE.md) and [Native orientation](DRVSF-NATIVE-ORIENTATION.md). The live V10 camera and drive-force model have not been changed. Run `node check-native-pressure.mjs` and `node check-native-orientation.mjs` from the browser lab directory.
