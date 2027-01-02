@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 STEP = 2.0          # metres between samples
+EASE = 19.0         # metres before and after the middle of a change of width, in which the road gets there
 
 
 def smooth(a, metres, loop=False):
@@ -112,7 +113,10 @@ class Route:
             self.grade[[0, -1]] = (self.pos[1, 1] - self.pos[-2, 1])/(2*STEP)
         self.right = np.stack([np.cos(head), np.zeros(self.n), np.sin(head)], 1)
         self.forward = np.stack([np.sin(head), np.zeros(self.n), -np.cos(head)], 1)
-        self.width = smooth_(zones(spec["width"], self.s), 20)
+        width = zones(spec["width"], self.s)
+        for q in spec.get("bridges", []):                 # a bridge is as narrow as it says from end to end
+            width[np.abs(self.s - q["at"]) <= q["length"]/2 + EASE] = q["width"]
+        self.width = smooth_(width, EASE + 1)
         lean = spec.get("camber", .05)
         self.camber = smooth_(np.clip(self.curv*2.2, -lean, lean), 16)        # positive raises the left side
 

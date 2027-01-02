@@ -1,6 +1,11 @@
 """Murmel Ring: a 7 km mountain circuit. Out of a village, up through the wood, a gallery under the wall, gravel over the pass, and a fast run home."""
 SPEC = dict(
-    name="murmel_ring", title="Murmel Ring", seed=33, loop=True, place="alpine", heading=270, width=8.8,
+    name="murmel_ring", title="Murmel Ring", seed=33, loop=True, place="alpine", heading=270,
+    # Wide through the village and tight between its last houses. Narrow under rock, in the gallery, in a notch on the pass and down the esses.
+    # Room out of the slow corners, and in the long bend on the fast run home.
+    width=[(0, 12), (300, 10), (905, 7.5), (996, 10), (1975, 13), (2096, 10), (2862, 7.5), (3088, 10), (3390, 11.5), (3646, 7.5), (3746, 11.5), (4206, 10),
+           (4450, 8), (4706, 13), (4880, 10), (5612, 13), (5740, 10), (6190, 12.5), (6496, 8), (6596, 10), (7086, 7.5), (7216, 12)],
+    bridges=[dict(at=4990, length=36, width=7.5, depth=9)],
     line=[
         # out of the village and up through the wood
         ("straight", 400), ("right", 150, 48), ("left", 90, 44), ("straight", 110), ("right", 60, 92), ("straight", 140), ("left", 130, 44), ("right", 110, 50), ("straight", 130), ("left", 48, 80), ("straight", 120),
@@ -47,11 +52,11 @@ SPEC = dict(
     surface=[(0, "Tarmac"), (3390, "Gravel"), (4206, "Tarmac")],
     left=[(0, "street"), (300, "verge"), (470, "alp"), (600, "rail"), (760, "bank"), (900, "rock"), (1000, "rail"), (1180, "bank"), (1320, "rail"),
           (1560, "wall"), (1775, "rail"), (1980, "rock"), (2120, "bank"), (2230, "alp"), (2430, "bank"), (2560, "rock"), (2760, "bank"), (2870, "wall"),
-          (3080, "rock"), (3270, "bank"), (3390, "verge"), (3620, "bank"), (3800, "verge"), (3960, "drop"), (4170, "drop"), (4420, "rock"), (4520, "drop"),
+          (3080, "rock"), (3270, "bank"), (3390, "verge"), (3620, "bank"), (3656, "rock"), (3736, "bank"), (3800, "verge"), (3960, "drop"), (4170, "drop"), (4420, "rock"), (4520, "drop"),
           (4630, "rail"), (4760, "bank"), (4860, "alp"), (5190, "rail"), (5440, "drop"), (5640, "rock"), (5770, "bank"), (5900, "alp"), (6120, "bank"),
           (6260, "rail"), (6480, "rock"), (6600, "rail"), (6800, "bank"), (6900, "alp"), (7040, "street")],
     right=[(0, "street"), (300, "alp"), (600, "bank"), (700, "rail"), (900, "rail"), (1000, "bank"), (1120, "rail"), (1390, "wall"), (1565, "rail"), (1780, "rock"),
-           (1985, "drop"), (2180, "alp"), (2380, "rail"), (2560, "drop"), (2700, "alp"), (2860, "drop"), (3270, "alp"), (3390, "alp"), (3560, "verge"), (3760, "bank"),
+           (1985, "drop"), (2180, "alp"), (2380, "rail"), (2560, "drop"), (2700, "alp"), (2860, "drop"), (3270, "alp"), (3390, "alp"), (3560, "verge"), (3656, "rock"), (3736, "verge"), (3760, "bank"),
            (3880, "verge"), (4170, "alp"), (4420, "drop"), (4520, "rock"), (4640, "bank"), (4730, "rail"), (4800, "rock"), (4900, "bank"), (5060, "alp"), (5240, "bank"),
            (5420, "alp"), (5640, "drop"), (5780, "alp"), (6000, "rail"), (6200, "bank"), (6320, "alp"), (6480, "rail"), (6620, "bank"), (6780, "alp"), (7040, "street")],
     trees=dict(

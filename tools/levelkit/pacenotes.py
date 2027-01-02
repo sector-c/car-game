@@ -7,6 +7,7 @@ import math
 import numpy as np
 
 from route import STEP, smooth
+from widths import changes
 
 # A corner gets the first number whose radius it stays under, in metres.
 GRADES = ((20, 1), (32, 2), (46, 3), (66, 4), (105, 5), (math.inf, 6))
@@ -35,12 +36,10 @@ def runs(sign):
     return [(int(a), int(b), int(sign[a])) for a, b in zip(edges[:-1], edges[1:]) if sign[a]]
 
 
-def widths(route):
-    """Where the road becomes at least 8% and 0.75 m wider or narrower."""
-    w = np.round(route.width, 3)
-    for a, b, sign in runs(np.sign(np.diff(w)) if route.n > 1 else np.zeros(1)):
-        if abs(w[b] - w[a]) >= max(.75, .08*max(w[a], w[b])):
-            yield "widen" if sign > 0 else "narrow", a, b
+def narrows(route):
+    """Where the road gets narrower or wider by enough to notice."""
+    for q in changes(route):
+        yield "widen" if q["kind"] == "widens" else "narrow", int(q["at"]/STEP), int(q["end"]/STEP)
 
 
 def humps(route):
@@ -83,7 +82,7 @@ def pace_notes(route, surface=None, stop=None, finish=None, extra=()):
 
     def add(kind, at, end):
         out.append(dict(kind=kind, at=float(at), end=float(end), grade=6, side="", radius=0.0, degrees=0, icons=[kind], words=[]))
-    for f in (widths, humps):
+    for f in (narrows, humps):
         for kind, a, b in f(route):
             add(kind, a*STEP, b*STEP)
     for a, b, _ in runs(np.array([str(s).startswith("Water") for s in surface], int)) if surface is not None else []:

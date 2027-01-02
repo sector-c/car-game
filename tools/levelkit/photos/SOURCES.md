@@ -37,6 +37,8 @@ All of them are CC0 1.0, public domain. `photos.py` fetched and prepared them.
 | shakes | [Poly Haven grey_roof_01](https://polyhaven.com/a/grey_roof_01) |
 | plaster | [Poly Haven white_plaster_02](https://polyhaven.com/a/white_plaster_02) |
 | cliff | [Poly Haven marble_cliff_02](https://polyhaven.com/a/marble_cliff_02) |
+| rock_face | [Poly Haven rock_face_03](https://polyhaven.com/a/rock_face_03) |
+| sand | [Poly Haven gravelly_sand](https://polyhaven.com/a/gravelly_sand) |
 | wall_tile_small | [Poly Haven rounded_square_tiled_wall](https://polyhaven.com/a/rounded_square_tiled_wall) |
 | wall_tile_tall | [Poly Haven rectangular_facade_tiles](https://polyhaven.com/a/rectangular_facade_tiles) |
 | wall_tile_band | [Poly Haven rectangular_facade_tiles_02](https://polyhaven.com/a/rectangular_facade_tiles_02) |

@@ -262,6 +262,27 @@ def conifer(seed, dark, light, bark_color, w=512, h=1024):
     return c.done()
 
 
+def pine(seed, dark, light, bark_color, w=512, h=1024):
+    """A whole tall pine from the side: bare trunk, then loose tiers with sky between them."""
+    c = Card(w, h, seed)
+    r, x, base, tall = c.rng, w/2, h - 4, h*.97
+    c.limb([(x, base), (x + 3, base - tall*.5), (x, base - tall*.95)], 15, 3, np.array(bark_color)*.85)
+    for _ in range(5):
+        y, s = base - tall*r.uniform(.2, .4), r.choice((-1, 1))
+        c.limb([(x, y), (x + s*r.uniform(25, 60), y - r.uniform(-8, 14))], 4, 2, np.array(bark_color)*.5)
+    for k in range(15):
+        t = k/14
+        y, reach = base - tall*(.42 + .55*t), w*.44*min(1, .5 + 1.7*t)*(1 - t)**.65 + w*.03
+        for s in (-1, 1):
+            if r.random() < .13 and k < 12:
+                continue
+            q = reach*r.uniform(.6, 1.12)
+            c.limb([(x, y + q*.10), (x + s*q*.8, y)], 5, 2, np.array(bark_color)*.45)
+            c.blob(x + s*q*.55, y - q*.04, q*.50, tall*.017 + q*.085, int(28 + 90*q/(w*.44)), 20, dark, light, kind="sprig")
+    c.blob(x, base - tall*.955, w*.035, tall*.03, 30, 14, dark, light, kind="sprig")
+    return c.done()
+
+
 def _conifer(c, x, base, tall, half, dark, light, bark_color, n=26):
     r = c.rng
     c.limb([(x, base), (x, base - tall*.9)], half*.11, 2, np.array(bark_color)*.55)
@@ -358,13 +379,13 @@ def rail(p, n=256):
     return image(mix(a, (120, 74, 44), step(noise(n, .2, 6, 1.4), .82, .97)*.6))
 
 
-def chevron(right, n=256):
-    im = Image.new("RGB", (n*2, n), (238, 236, 230))
+def chevron(right, n=256, yellow=False):
+    im = Image.new("RGB", (n*2, n), (232, 178, 30) if yellow else (238, 236, 230))
     d = ImageDraw.Draw(im)
     for k in range(3):
         x = 50 + k*150
         pts = [(x, 30), (x + 55, 30), (x + 125, 128), (x + 55, 226), (x, 226), (x + 70, 128)]
-        d.polygon(pts if right else [(2*n - a, b) for a, b in pts], fill=(196, 30, 26))
+        d.polygon(pts if right else [(2*n - a, b) for a, b in pts], fill=(22, 22, 24) if yellow else (196, 30, 26))
     d.rectangle([0, 0, 2*n - 1, n - 1], outline=(40, 40, 42), width=7)
     return im
 
