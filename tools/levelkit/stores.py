@@ -84,7 +84,7 @@ STORES = (
     Store("くろがね商店", "poster", "KUROGANE HARDWARE", "stencil", "金物・工具・合鍵", "金", (210, 206, 196), INK, RED, "flat", "block", "", "8:30–18:30"),
     Store("とうふ しらゆき", "brush", "SHIRAYUKI TOFU", "deco", "豆腐・油揚げ・豆乳", "豆", WHITE, NAVY, NAVY, "awning", "centre", "noren", "6:00–17:00"),
     Store("和菓子 ほしくず", "retro", "HOSHIKUZU SWEETS", "deco", "どら焼き・羊羹・団子", "菓", (100, 40, 62), CREAM, PINK, "box", "centre", "noren"),
-    Store("NORDGRIP", "action", "ノルドグリップ", "action", "スポーツ用品・スキー", "N", GOLD, INK, INK, "tall", "split", ""),
+    Store("NORDGRIP", "race", "ノルドグリップ", "gothic_black", "スポーツ用品・スキー", "N", GOLD, INK, INK, "tall", "split", ""),
     Store("ラリータイム模型", "action", "RALLYTIME HOBBY", "slab", "プラモデル・ラジコン", "模", NAVY, GOLD, RED, "box", "emblem", "stand", "11:00–20:00"),
     Store("ぱりぱり軒", "pop", "GYOZA PARIPARI", "slab", "餃子・炒飯・持ち帰り", "餃", WHITE, RED, GOLD, "tall", "block", "lantern", "11:00–24:00"),
     Store("ドーナツころん", "pop", "KORON DONUTS", "candy", "揚げたて 120円", "ド", (130, 214, 206), (110, 50, 30), PINK, "awning", "centre", "disc stand"),
