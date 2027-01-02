@@ -1,8 +1,8 @@
-"""Hontou VXT: an original 90s mid-engined coupe. A dark canopy set well forward, a long flat tail and a wing that grows out of the flanks."""
+"""Hontou XEON: an original 90s mid-engined coupe. A dark canopy set well forward, a long flat tail and a wing that grows out of the flanks."""
 
 SPEC = {
-    "name": "VXT",
-    "maker": "Hontou", "model_key": "suzaku", "asset_stem": "hontou_vxt", "display_name": "Hontou VXT",
+    "name": "XEON",
+    "maker": "Hontou", "model_key": "suzaku", "asset_stem": "hontou_xeon", "display_name": "Hontou XEON",
     "length": (-2.16, 2.10), "width": 1.84, "height": 1.19,
     "axles": (1.25, -1.28), "track": 1.56, "wheel_radius": .315, "wheel_width": .25, "rim_radius": .23,
     "arch_radius": .38, "flare": .022, "flare_width": .17, "arch_lip": {"width": .05, "out": .020},
@@ -115,7 +115,7 @@ def stickers(p):
         p.poly(s, [(.02, .36), (.44, .36), (.44, .41), (.02, .41)], GOLD); p.text(s, (.23, .385), .035, "MIRREN FUELS", INK, width=.37)
         p.text(s, (.23, .55), .21, "19", VERMILION, font="number")
     p.text("side", (-.50, .305), .070, "HONTOU", WHITE, font="maker", width=.52)
-    p.text("side", (-1.86, .84), .060, "VXT", WHITE, font="maker", width=.44)
+    p.text("side", (-1.86, .84), .060, "XEON", WHITE, font="maker", width=.44)
     p.badge("side", (.58, .665), .058, "Caldo", WHITE, VERMILION, font="script", fill=.85)
     p.badge("side", (.58, .585), .052, "ORRIN", WHITE, INK); p.badge("side", (.56, .505), .052, "VELMA", INK, GOLD)
     p.badge("side", (1.80, .30), .062, "NORDGRIP", INK, GOLD, font="brand"); p.badge("side", (-1.90, .41), .070, "NORDGRIP", INK, GOLD, font="brand")

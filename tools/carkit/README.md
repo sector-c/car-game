@@ -13,7 +13,7 @@ Builds original low-poly rally cars the way Sega Rally 2 built its own: one mirr
 | File | Purpose |
 |---|---|
 | `cars/oso_motor_co_jammer_xt.py`, `cars/laconica_latudis.py` | Two finished cars to copy from: a front-engined hatch and a mid-engined wedge |
-| `cars/fuslio_arratio.py`, `cars/hontou_vxt.py`, `cars/ichini_sorako_r33.py` | Three more: a flat supercar, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
+| `cars/fuslio_arratio.py`, `cars/hontou_xeon.py`, `cars/ichini_sorako_r33.py` | Three more: a flat supercar, a mid-engined coupe and a boxy 80s coupe. [makers.md](makers.md) says who builds them |
 | `cars/motogi_tabi_100.py`, `cars/motogi_tabi_200.py` | Two Motogi vans with 2.38 m and 2.57 m wheelbases respectively |
 | `cars/confidential_bullit.py`, `cars/moorlin-boyd_170f_evo_3.py` | A late 60s pony car and a square 80s saloon |
 | `cars/okombi_bubbli.py` | A domed two-door with big separate fenders and one round lamp on each |

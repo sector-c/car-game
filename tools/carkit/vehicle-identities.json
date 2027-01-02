@@ -31,13 +31,16 @@
   },
   "suzaku": {
     "manufacturer": "Hontou",
-    "model": "VXT",
-    "displayName": "Hontou VXT",
-    "previousName": "Hayado Suzaku",
-    "sourceFile": "cars/hontou_vxt.py",
-    "assetStem": "hontou_vxt",
-    "legacySourceFile": "cars/suzaku.py",
-    "legacyAssetStem": "suzaku"
+    "model": "XEON",
+    "displayName": "Hontou XEON",
+    "previousName": "Hontou VXT",
+    "sourceFile": "cars/hontou_xeon.py",
+    "assetStem": "hontou_xeon",
+    "legacySourceFile": "cars/hontou_vxt.py",
+    "legacyAssetStem": "hontou_vxt",
+    "sourceAliases": [
+      "cars/suzaku.py"
+    ]
   },
   "hibari": {
     "manufacturer": "Motogi",
