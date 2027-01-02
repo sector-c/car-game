@@ -75,7 +75,9 @@ public partial class Level : Node3D
     public IReadOnlyList<Spur> Spurs { get; private set; } = Array.Empty<Spur>();
     /// <summary>How far along the road the followed node is, in meters.</summary>
     public float Progress { get; private set; }
-    public Transform3D Start => At(_startAt);
+    public Transform3D Start => At(_startAt, StartRight);
+    /// <summary>Meters from the middle of the road to the lane the car starts in. Below 0 where traffic keeps left.</summary>
+    public float StartRight { get; private set; }
 
     private const string Whole = "full";
     private Vector3[] _road = Array.Empty<Vector3>();
@@ -268,6 +270,7 @@ public partial class Level : Node3D
         Length = d.GetProperty("length").GetSingle();
         FinishAt = d.GetProperty("finish").GetSingle();
         _startAt = Progress = d.GetProperty("start").GetSingle();
+        StartRight = d.TryGetProperty("start_right", out JsonElement lane) ? lane.GetSingle() : 0;
         IsCircuit = d.TryGetProperty("loop", out JsonElement loop) && loop.GetBoolean();
         _driven = _startAt - FinishAt;
         float[] r = Floats(d.GetProperty("route"));

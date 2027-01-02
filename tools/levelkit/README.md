@@ -17,6 +17,8 @@ Then, in `godot/`: build the C# project, let Godot import, and open `demo/level_
 | `route.py` | Corners and heights to a centre line, plus the co-driver calls |
 | `levelkit.py` | Roadside cross-sections, hills, planting, baked shade, plant models |
 | `city.py` | City levels: roadsides, buildings, signs, tunnels, lamps |
+| `overhead.py` | Footbridges and raised roads that cross above a city road |
+| `gate.py` | The race gantry over the start, the finish and the checkpoints |
 | `alpine.py` | Alpine levels: wide slopes, peaks, chalets, galleries, cable cars, boards, kerbs |
 | `stores.py` | The 48 stores of a city: names, fronts, and the signs they hang out. Lettered with the faces in [signkit](../signkit/README.md) |
 | `photos/`, `photos.py` | Free photo textures (CC0, public domain) from ambientCG and Poly Haven, and the script that fetches and prepares them. [SOURCES.md](photos/SOURCES.md) lists every one |
@@ -45,7 +47,7 @@ Distances are metres along the road. A list such as `[(0, "rail"), (330, "bank")
 | `time` | `day` or `night`. Night takes away the sun and leaf shadows, darkens the fog, adds stars and a moon where `sun` points, and lights the lamps |
 | `lamps` | Metres between street lamps, or a list such as `[(0, 36), (700, 0)]` to leave a stretch dark. 36 at night and none by day unless set |
 | `night` | Overrides for the night look: `sky`, `haze`, `cloud`, `clouds`, `fog`, and the baked `moon` and `lamp` light |
-| `checkpoints` | Distances. Start, checkpoints and finish get a gantry |
+| `checkpoints` | Distances. Start, checkpoints and finish get a gantry: a lattice arch with a lettered board, and start lights at the start |
 | `props` | `dict(scene="res://...", at=, offset=, turn=, scale=)` for your own models. `offset` is metres right of the centre |
 | `palette` | All colours, plus `clouds`, `fog`, `sunlight`, `ambient` (light in the shade), `shadow` (strength of the shadows on the road) and `sky_photo` (`fair` or `dull`; `None` paints a sky instead) |
 
@@ -55,8 +57,8 @@ Set `place="city"`. The ground is flat at height 0, and the road's `heights` dec
 
 | Height | The road | Sides to use |
 |---|---|---|
-| 0 (within 0.45 m) | A street | `street`: kerb, pavement, fence, trees, shops |
-| Above 0 | A ramp, then a deck on piers from 4.5 m up | `parapet` (concrete), `panel` (sound wall), `railing` (open, with a view), `fence` (chain link on a wall), `twin` (a second carriageway beside yours, 10 m wide) |
+| 0 (within 0.45 m) | A street | `street`: kerb, pavement, fence, trees, shops. `event`: the same street closed for a race, with concrete blocks, a catch fence and banners |
+| Above 0 | A ramp, then a deck on piers from 4.5 m up | `parapet` (concrete), `panel` (sound wall), `railing` (open, with a view), `fence` (chain link on a wall), `twin` (a second carriageway beside yours, 10 m wide, on the right only) |
 | Below 0 | A cutting between tiled walls | `cutting` |
 | -6.2 or lower | A tunnel, wherever `surface` is `Tunnel` | Set for you |
 
@@ -67,6 +69,15 @@ Set `place="city"`. The ground is flat at height 0, and the road's `heights` dec
 | `crossings` | Distances of zebra crossings with signals. Put them on streets |
 | `signs_names` | Up to sixteen names for the billboards, in any script. A name from `BILLBOARDS` in `citytex.py` keeps its design. Leave it out for all sixteen |
 | `lamps` | 30 by day and night unless set |
+| `lanes` | Lanes across the road, 2 unless set, or a list along it. A street with 2 carries both directions. With 3 or more, and on decks and in tunnels, all lanes run your way |
+| `setback` | Metres that the buildings of a street stand back, such as `dict(left=0, right=[(0, 26), (215, 0)])`. Grass and rows of trees fill the space. 0 unless set |
+| `overheads` | What crosses above: `dict(kind="footbridge", at=188)`, which needs a pavement on both sides, or `dict(kind="viaduct", at=276, angle=62)`, a raised road on piers. `wide`, `reach`, `clear` and `deep` change their size in metres |
+| `grip` | Brown anti-skid tarmac in corners under this radius, with bars in front of them. None unless set |
+| `tree_gap` | Metres between street trees, 13 unless set |
+
+The palette can also have `grass` (two colours, for `setback`) and `grip` (one).
+
+The roads follow Japanese rules, because the stores and signs are Japanese. Traffic keeps left, so the car starts in the left lane (`Level.StartRight`), `twin` lies on the right and ramps leave on the left unless told otherwise. Words on the road are `スピード落せ`, `急カーブ` and `止まれ`. Direction signs are green on expressways and blue on streets. [docs/city/construction.md](../../docs/city/construction.md#japanese-roads) has the list and the sources.
 
 Facade styles: `glass`, `ribbon`, `office`, `fins`, `piers`, `slab`, `flats`, `punched`, `stone`, `brick`. `walls` sets the colour of their solid parts. The palette needs no grass, rock, bush or tuft colours, but `road` needs a colour for `Tunnel` if there is one. Keep 50 m or more between stretches of road, so that buildings fit.
 

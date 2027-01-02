@@ -369,11 +369,6 @@ def chevron(right, n=256):
     return im
 
 
-def checker(n=256):
-    a = (np.add.outer(np.arange(n)*4//n, np.arange(n*4)*16//(n*4)) % 2)[..., None]*225 + 15
-    return image(np.repeat(a, 3, 2))
-
-
 def sky(p, seed, sun, w=2048, night=False, city=False, ridges=True):
     """Panorama with a haze band, clouds on a flat layer and two far ridges. sun is a unit vector toward the sun, or the moon."""
     h = w//2

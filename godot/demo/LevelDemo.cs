@@ -160,7 +160,7 @@ public partial class LevelDemo : Node3D
         for (int i = 0; i < stops.Length; i++)
         {
             float s = stops[i];
-            _car.Place(_level.At(s + 9, 1.6f));
+            _car.Place(_level.At(s + 9, _level.StartRight < 0 ? -_level.WidthAt(s + 9) / 4 : 1.6f));
             _camera.GlobalPosition = _level.At(s).Origin + Vector3.Up * 2.3f;
             _camera.LookAt(_level.At(s + 16).Origin + Vector3.Up * 1.2f);
             if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("look=")) is { } look)
